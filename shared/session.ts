@@ -1,6 +1,17 @@
 import type { ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential } from "./work";
 export interface WorkspaceData extends WorkSnapshot {
+  nominations: {
+    id: string;
+    uid: string;
+    role: import("./work").WorkRole;
+    title: string;
+    state:
+      "offered" | "accepted" | "declined" | "inquiry" | "cancelled" | "expired";
+    reason: string;
+    itemId: string;
+    linkId?: string;
+  }[];
   sessionTag: string;
   code: string;
   organization: string;

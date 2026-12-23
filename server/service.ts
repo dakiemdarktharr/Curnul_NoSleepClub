@@ -1,4 +1,11 @@
 import { parseSample, type ImportStats } from "../shared/import.js";
+import {
+  nominate,
+  nominations,
+  reconcile,
+  closeForCorrection,
+  cancelPending,
+} from "./nominations.js";
 import { intake, inbox } from "./intake.js";
 import { reservations, reserve, cancelReservations } from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
@@ -74,6 +81,7 @@ function view(
     ),
     actor,
     inbox: admin ? inbox(db, actor) : null,
+    nominations: nominations(db, actor),
     slots: admin ? reservations(db, actor) : [],
     members: admin
       ? (db
@@ -226,11 +234,27 @@ export async function execute(
       }
       let invite: string | undefined, credential;
       let stats: ImportStats | undefined;
-      if (a === "import" || a === "sync" || a === "link" || a === "unlink") {
+      if (
+        [
+          "nominate",
+          "acceptNomination",
+          "declineNomination",
+          "inquireNomination",
+          "cancelNomination",
+        ].includes(a)
+      ) {
+        nominate(db, user, input);
+      } else if (
+        a === "import" ||
+        a === "sync" ||
+        a === "link" ||
+        a === "unlink"
+      ) {
         if (user.role !== "owner") fail("FORBIDDEN");
         const command =
           a === "import" ? { action: a, ...parseSample(input.batch) } : input;
         stats = intake(db, user, command) || undefined;
+        if (a !== "link") reconcile(db, user);
         log(
           db,
           user.name,
@@ -298,6 +322,7 @@ export async function execute(
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
           cancelReservations(db, id);
+          if (a === "remove" || role === "viewer") cancelPending(db, id);
           if (a === "remove" || role === "viewer")
             unpublishDeparting(db, user, id);
           if (a === "remove")
@@ -348,6 +373,8 @@ export async function execute(
           }
         }
         const record = work(db, user, a, input);
+        if (a === "changes" || a === "decline")
+          closeForCorrection(db, record.id);
         credential = record.credential;
       }
       return {
@@ -363,6 +390,9 @@ export async function execute(
     dir,
     [
       "logout",
+      "cancelNomination",
+      "declineNomination",
+      "unlink",
       "login",
       "release",
       "remove",

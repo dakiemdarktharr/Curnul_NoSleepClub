@@ -331,6 +331,136 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
       403,
       'FORBIDDEN',
     )
+    // A nomination is private until acceptance and is never a publication grant.
+    const fresh = (await success(request, { action: 'state' })).workspace.inbox!
+    const linkedAgain = (
+      await success(request, {
+        ...owner,
+        action: 'link',
+        ...pair,
+        revision: fresh.revision,
+      })
+    ).workspace.inbox!.links[0]
+    const proposal = {
+      action: 'nominate',
+      linkId: linkedAgain.linkId,
+      uid: author.actorId,
+      role: 'test',
+      title: 'Demo tested settlement flow',
+    }
+    await refused(member, { ...author, ...proposal }, 403, 'FORBIDDEN')
+    const offered = (await success(request, { ...owner, ...proposal }))
+      .workspace.nominations[0]
+    expect(
+      (await success(viewer, { action: 'state' })).workspace.nominations,
+    ).toEqual([])
+    const employee = (await success(member, { action: 'state' })).workspace
+    expect(employee.nominations[0]).not.toHaveProperty('linkId')
+    expect(employee.items).toHaveLength(0)
+    const acceptance = { ...author, action: 'acceptNomination', id: offered.id }
+    let current = (await success(member, acceptance)).workspace
+    await refused(member, acceptance, 409, 'INVALID_STATE')
+    const correction = await success(request, {
+      ...owner,
+      action: 'changes',
+      ...decision(current),
+      note: 'Clarify scope',
+    })
+    expect(correction.workspace.nominations[0].state).toBe('cancelled')
+    const newOffer = (
+      await success(request, {
+        ...owner,
+        ...proposal,
+        title: 'Demo revised summary',
+      })
+    ).workspace.nominations[0]
+    expect(newOffer.id).not.toBe(offered.id)
+    expect(
+      (await success(member, { action: 'state' })).workspace.items,
+    ).toHaveLength(1)
+    current = (await success(member, { ...acceptance, id: newOffer.id }))
+      .workspace
+    expect(current.items[0]).toMatchObject({
+      linked: true,
+      confirmed: false,
+      granted: false,
+      shared: false,
+    })
+    await refused(
+      member,
+      {
+        ...author,
+        action: 'revise',
+        ...decision(current),
+        ...fields,
+        source: current.items[0].source,
+        role: current.items[0].role,
+      },
+      409,
+      'INVALID_STATE',
+    )
+    current = (
+      await success(request, {
+        ...owner,
+        action: 'verify',
+        ...decision(current),
+      })
+    ).workspace
+    current = (
+      await success(request, {
+        ...owner,
+        action: 'grant',
+        ...decision(current),
+      })
+    ).workspace
+    current = (
+      await success(member, {
+        ...author,
+        action: 'confirm',
+        ...decision(current),
+      })
+    ).workspace
+    current = (
+      await success(member, {
+        ...author,
+        action: 'share',
+        ...decision(current),
+      })
+    ).workspace
+    const exportCall = {
+      ...author,
+      action: 'export',
+      requestId: randomUUID(),
+      ...decision(current),
+    }
+    await success(member, exportCall)
+    expect(
+      (await success(viewer, { action: 'state' })).workspace.credentials,
+    ).toEqual([{ name: 'Synthetic member', role: 'test', version: 1 }])
+    await success(request, {
+      ...owner,
+      action: 'sync',
+      source: 'ticket',
+      edition: 2,
+    })
+    const invalidated = (await success(member, { action: 'state' })).workspace
+    expect(invalidated.items[0]).toMatchObject({
+      state: 'expired',
+      granted: false,
+      shared: false,
+      confirmed: false,
+      version: 2,
+    })
+    expect(
+      (await success(viewer, { action: 'state' })).workspace.credentials,
+    ).toEqual([])
+    await refused(member, exportCall, 409, 'STALE_VERSION')
+    await refused(
+      request,
+      { ...owner, action: 'verify', ...decision(invalidated) },
+      409,
+      'INVALID_STATE',
+    )
     const { workspace } = await success(member, {
       ...author,
       action: 'create',

@@ -44,7 +44,7 @@ Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm m
 
 Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Hai bộ mẫu có sẵn gồm ba phiếu và năm quy trình. Đánh dấu Dùng mẫu cập nhật để thử phiên bản 2 của bản ghi đầu mỗi nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
 
-Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa kết nối hệ thống ngoài. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
+Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa kết nối hệ thống ngoài. Ghép cặp cho phép đề cử. Việc này chưa cấp quyền hay công bố chứng nhận.
 
 Khi hủy lịch duyệt, gửi thêm trường `booking` lấy từ lịch hiện tại. Nếu người khác đã hủy và đặt lại lịch, mã cũ không thể xóa lịch mới.
 
@@ -67,6 +67,16 @@ Dùng `sop` và `DEMO-S-001` cho quy trình. Mã kết thúc bằng ba chữ s�
 | Phiên bản cao hơn | Lưu thay đổi và hủy liên kết cũ nếu có. Cần xác nhận lại ngay cả khi tiêu đề giữ nguyên |
 
 Chủ nhóm xem tối đa 100 thay đổi gần nhất và 100 lần gỡ gần nhất. Các dòng trước vẫn ở SQLite và chiếm dung lượng. Hiện nguồn chỉ có mã, tiêu đề và phiên bản. Chưa so sánh nội dung tệp SOP gốc. Thao tác ở đây chưa thay đổi các phiếu đóng góp được tạo thủ công.
+
+## Đề cử và xác nhận vai trò
+
+1. Chủ nhóm chọn một cặp nguồn đã xác nhận trong mục Đóng góp, chọn thành viên hoặc người duyệt, chọn vai trò và viết tóm tắt giả lập tối đa 100 ký tự. Máy chủ chặn một số mã, địa chỉ và tiêu đề trùng nguồn. Chủ nhóm phải tự kiểm tra vì bộ lọc không thể phát hiện mọi thông tin nhạy cảm.
+2. Chỉ chủ nhóm và người được đề cử thấy đề nghị. Người nhận có thể hỏi lại về vai trò, phạm vi hoặc vấn đề khác. Khi có câu hỏi, chủ nhóm hủy và gửi đề nghị đã sửa. Nếu nhân viên từ chối, hệ thống chặn đề cử lại cùng vai trò cho người đó trên cùng hai mã nguồn, kể cả sau khi ghép lại.
+3. Đồng ý chỉ tạo phiếu chờ duyệt. Người có quyền xét duyệt thấy tóm tắt và vai trò. Hệ thống không đưa cặp mã gốc vào phiếu. Chủ nhóm hoặc người duyệt khác tác giả có thể xác minh. Người đề cử có thể đồng thời là người duyệt nếu không phải tác giả. Bản thử chưa có chính sách bắt buộc người duyệt thứ ba. Khi yêu cầu sửa hoặc bác bỏ, phiếu đóng và chủ nhóm cần gửi đề cử mới để người nhận quyết định lại.
+4. Sau xác minh, người đóng góp chủ động nhận ghi công và chọn chia sẻ sau khi có quyền xuất. Vai trò đóng góp không thay đổi quyền tài khoản. Người xem chỉ nhận tên, vai trò và phiên bản.
+5. Khi hủy cặp hoặc một nguồn tăng phiên bản, máy chủ đóng đề nghị liên quan và vô hiệu hóa phiếu đã nhận trong cùng giao dịch. Phiếu giữ lịch sử và mất quyền xuất, xác nhận, chia sẻ. Trình duyệt khác thấy thay đổi khi làm mới. Tệp đã tải không thể bị thu hồi. Tạo lại cặp không khôi phục sự đồng ý cũ.
+
+API dùng `nominate` với `uid`, `linkId`, `role`, `title`. Gửi mã đề cử `id` khi gọi `acceptNomination`, `declineNomination`, `cancelNomination` hoặc `inquireNomination`. Khi hỏi lại, thêm `reason` là `role`, `scope` hoặc `other`. Đây là lựa chọn chủ đề, chưa có hội thoại trực tiếp.
 
 ## Tranh chấp ghi và khôi phục
 

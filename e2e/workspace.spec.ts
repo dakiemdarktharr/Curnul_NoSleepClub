@@ -121,6 +121,31 @@ test('Server workspace: private invitation, independent review, sharing and cros
     const otherTab = await member.context().newPage()
     await otherTab.goto(url.href)
     await expect(otherTab.getByRole('article')).toContainText(title)
+    await button(page, 'Import samples').click()
+    await page.getByRole('combobox', { name: 'Ticket' }).selectOption('T-01')
+    await page.getByRole('combobox', { name: 'SOP' }).selectOption('SOP-01')
+    await page.getByLabel(/I confirm both records/).check()
+    await button(page, 'Link records').click()
+    await expect(page.getByText('Confirmed links · 1')).toBeVisible()
+    await button(page, 'Contributions').click()
+    await page.getByLabel('Confirmed pair').selectOption({ index: 1 })
+    await page.getByLabel('Nominee').selectOption({ label: 'Test Writer' })
+    await page.getByLabel('Proposed role').selectOption('test')
+    await page.getByLabel('Synthetic summary').fill('Demo workflow check')
+    await button(page, 'Send nomination').click()
+    await expect(page.getByText(/Awaiting response/)).toBeVisible()
+    await member.reload()
+    await expect(button(member, 'Accept nomination')).toBeVisible()
+    await button(member, 'Accept nomination').click()
+    await expect(
+      member
+        .getByRole('article')
+        .filter({
+          has: member.getByRole('heading', { name: 'Demo workflow check' }),
+        }),
+    ).toContainText('In review')
+    await fit(member)
+    await button(member, 'VI').click()
     await button(member, 'Đăng xuất').click()
     for (const tab of [member, otherTab]) {
       await expect(tab.getByLabel(/Password|Mật khẩu/)).toBeVisible()

@@ -153,7 +153,11 @@ function apply(
     if (item.authorId === actor.id) fail('SELF_REVIEW')
   } else if (item.authorId !== actor.id) fail('FORBIDDEN')
   if (input.version !== item.version) fail('STALE_VERSION')
+  if (item.state === 'expired') fail('INVALID_STATE')
   if (action === 'revise') {
+    if (item.linked) fail('INVALID_STATE')
+    if (String(input.source).trim().startsWith('evidence:'))
+      fail('INVALID_INPUT')
     Object.assign(item, fields(input))
     item.version++
     item.state = 'pending'
@@ -282,6 +286,8 @@ export function work(
   let item: RecordData
   let note = ''
   if (action === 'create') {
+    if (String(input.source).trim().startsWith('evidence:'))
+      fail('INVALID_INPUT')
     item = {
       id: randomUUID(),
       authorId: actor.id,
@@ -351,7 +357,9 @@ function persistEvent(
     note,
   }
   const revision =
-    action === 'create' || action === 'revise' ? JSON.stringify(item) : null
+    action === 'create' || action === 'revise' || action === 'expireEvidence'
+      ? JSON.stringify(item)
+      : null
   db.prepare(
     'INSERT INTO work_history(item,actor,actor_role,event,revision) VALUES(?,?,?,?,?)',
   ).run(item.id, actor.id, actor.role, JSON.stringify(event), revision)
@@ -384,4 +392,54 @@ export function unpublishDeparting(
     db.exec('ROLLBACK TO unpublish_departing; RELEASE unpublish_departing')
     throw error
   }
+}
+
+// Only the nomination state machine calls this helper. No request-supplied
+// source, grant, identity or retry ID is accepted here.
+export function createFromEvidence(
+  db: DatabaseSync,
+  actor: Actor,
+  proposal: { title: string; role: WorkRole; nominationId: string },
+): string {
+  if (actor.role !== 'member' && actor.role !== 'reviewer') fail('FORBIDDEN')
+  const item: RecordData = {
+    id: randomUUID(),
+    authorId: actor.id,
+    author: actor.name,
+    linked: true,
+    ...fields({
+      title: proposal.title,
+      role: proposal.role,
+      source: 'evidence:' + randomUUID(),
+      evidence: proposal.title,
+    }),
+    version: 1,
+    state: 'pending',
+    reviewer: '',
+    note: '',
+    granted: false,
+    shared: false,
+    confirmed: false,
+    updated: new Date().toISOString(),
+  }
+  persistEvent(db, item, actor, 'create', '')
+  return item.id
+}
+
+export function invalidateEvidence(
+  db: DatabaseSync,
+  actor: Actor,
+  itemId: string,
+): void {
+  if (actor.role !== 'owner') fail('FORBIDDEN')
+  const item = load(db, itemId)
+  if (!item.linked) fail('INVALID_STATE')
+  if (item.state === 'expired') return
+  item.state = 'expired'
+  item.version++
+  item.updated = new Date().toISOString()
+  item.note = ''
+  item.reviewer = ''
+  resetPermissions(item)
+  persistEvent(db, item, actor, 'expireEvidence', '')
 }

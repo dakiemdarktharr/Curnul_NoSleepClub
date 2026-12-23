@@ -14,7 +14,7 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 
 ## VI 02 · MVP và cách đánh giá
 ### Kiến trúc dự kiến
-Mỗi nhóm có SQLite riêng tại /#workspace. Chủ nhóm có thể giữ một lịch duyệt 30 phút cho mỗi phiếu đang chờ. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Chủ nhóm nhập JSON mẫu và ghép phiếu với SOP. Khi một nguồn có phiên bản mới, cặp liên quan trở về hàng chờ xét lại. Mỗi nhóm tối đa 4 MiB và 50 tài khoản. Chỉ dùng dữ liệu giả.
+Mỗi nhóm có SQLite riêng tại /#workspace. Chủ nhóm có thể giữ một lịch duyệt 30 phút cho mỗi phiếu đang chờ. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Từ cặp phiếu và SOP mẫu, chủ nhóm đề cử vai trò. Nhân viên có thể hỏi lại, từ chối hoặc nhận để gửi duyệt. Nguồn thay đổi sẽ dừng chia sẻ chứng nhận liên quan. Mỗi nhóm tối đa 4 MiB và 50 tài khoản. Chỉ dùng dữ liệu giả.
 ### AI chịu trách nhiệm gì?
 Danh mục cuộc thi có SmartBot và OCR SmartReader [1]. Máy chủ có bộ kết nối cho một câu hỏi mẫu, mặc định tắt, chờ tài liệu API và thông tin xác thực. Chưa gọi thật hay tích hợp OCR. So văn bản, luật, AI và AI kết hợp luật trên phủ định và ngoại lệ. Người kiểm tra quyết định.
 ### Phạm vi vòng 2
@@ -47,7 +47,7 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 
 ## EN 02 · MVP and evaluation
 ### Proposed architecture
-Each team has its own SQLite file at /#workspace. Owners can reserve one 30-minute review per pending item. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. Owners import sample JSON and pair tickets with SOPs. A newer version returns the affected pair to the review queue. Each workspace allows 4 MiB and 50 accounts. Use synthetic records only.
+Each team has its own SQLite file at /#workspace. Owners can reserve one 30-minute review per pending item. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. Owners nominate contributors from paired tickets and SOPs. Employees can ask, decline or accept for review. Source updates stop credential sharing. Each workspace allows 4 MiB and 50 accounts. Use synthetic records only.
 ### AI boundaries
 The contest lists SmartBot and SmartReader OCR [1]. The server adapter for one sample question is disabled pending API specifications and credentials. No live request or OCR integration yet. Compare text differences, rules, AI and AI with rules on negation and exceptions. Humans decide.
 ### Round two scope

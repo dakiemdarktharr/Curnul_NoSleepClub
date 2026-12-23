@@ -22,6 +22,7 @@ import "./workspace.css";
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
 import type { ImportStats } from "../shared/import";
+import Nominations from "./Nominations";
 import Intake from "./Intake";
 type Panel = "intake" | "items" | "members" | "audit" | "vnpt";
 
@@ -298,12 +299,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     approve: t("Approved", "Phê duyệt"),
   };
   const states = {
+    expired: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     pending: t("In review", "Chờ duyệt"),
     changes: t("Changes requested", "Cần sửa"),
     declined: t("Declined", "Đã từ chối"),
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     create: t("Submit for review", "Gửi xét duyệt"),
     revise: t("Submit revision", "Gửi bản sửa"),
     verify: t("Verify role", "Xác nhận vai trò"),
@@ -426,6 +429,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           {item.author} · {work[item.role]} · v{item.version} ·{" "}
           {time(item.updated)}
         </p>
+        {item.linked && (
+          <p className="ws-hint">
+            {["expired", "changes", "declined"].includes(item.state)
+              ? t(
+                  "This version is closed. Any correction requires a new nomination and acceptance.",
+                  "Phiên bản này đã đóng. Nếu sửa, cần đề cử và xác nhận lại.",
+                )
+              : t(
+                  "Linked to a confirmed pair. A correction requires a new nomination.",
+                  "Đã liên kết với cặp nguồn. Nếu sửa, cần đề cử mới.",
+                )}
+          </p>
+        )}
         {owner && pending && (
           <details>
             <summary>
@@ -511,7 +527,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           <summary>
             {t("Evidence and history", "Bằng chứng và lịch sử")}
           </summary>
-          <strong>{item.source}</strong>
+          <strong>
+            {item.linked
+              ? t(
+                  "Confirmed ticket and SOP pair",
+                  "Cặp phiếu và SOP đã xác nhận",
+                )
+              : item.source}
+          </strong>
           <p className="ws-text">{item.evidence}</p>
           {item.history.map((event, i) => (
             <p className="ws-event" key={i}>
@@ -611,7 +634,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </div>
           </>
         )}
-        {mine && (
+        {mine && !item.linked && item.state !== "expired" && (
           <details>
             <summary>{t("Edit and resubmit", "Chỉnh sửa và gửi lại")}</summary>
             {editor(item)}
@@ -807,6 +830,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {panel === "items" && (
                   <>
+                    {data.actor.role !== "viewer" && (
+                      <Nominations
+                        key={data.sessionTag}
+                        vi={vi}
+                        data={data}
+                        send={request}
+                        busy={busy}
+                      />
+                    )}
                     {data.actor.role !== "viewer" && (
                       <details className="panel ws-box">
                         <summary>

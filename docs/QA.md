@@ -80,3 +80,7 @@ Kiểm tra lô bị ngắt giữa chừng, mở lại SQLite, gửi đảo thứ
 ## Đổi phiên bản nguồn
 
 Dùng hai tệp tải từ tab Nhập dữ liệu mẫu. Xác nhận từng tệp, ghép cặp và giữ một tab cũ. Tăng phiên bản phiếu, nhập lại và kiểm tra cặp mất hiệu lực, hai mã quay lại hàng chờ, lý do gỡ và tiêu đề trước/sau được ghi. Thử gửi xác nhận từ tab cũ và nhập lại phiên bản cũ. Cả hai đều không được khôi phục cặp cũ. Tạo lô có dòng đầu hợp lệ và dòng sau trùng phiên bản nhưng khác tiêu đề, kiểm tra toàn lô bị hủy. Thử tài khoản thành viên và đối chiếu hàng chờ giữa hai nhóm.
+
+## Từ đề cử đến thu hồi chứng nhận
+
+Bài HTTP kiểm tra quyền theo nhóm, ẩn nguồn trước khi nhận, từ chối sửa nội dung đã gắn với cặp nguồn, yêu cầu đề cử mới sau khi người duyệt yêu cầu sửa, xét duyệt và xuất. Sau khi người xem thấy một chứng nhận, đổi phiên bản ticket. Người xem phải thấy danh sách rỗng khi đọc lại và yêu cầu xuất phát lại phải thất bại. Playwright dùng chủ nhóm và thành viên ở hai ngữ cảnh trình duyệt để kiểm tra việc nhận đề cử. Kiểm thử SQLite bao gồm từ chối sau khi hỏi lại, hủy cặp đã công bố và hoàn tác giao dịch.
