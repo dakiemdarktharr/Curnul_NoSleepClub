@@ -1,3 +1,4 @@
+import type { ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential } from "./work";
 export interface WorkspaceData extends WorkSnapshot {
   sessionTag: string;
@@ -5,13 +6,26 @@ export interface WorkspaceData extends WorkSnapshot {
   organization: string;
   actor: Actor;
   inbox: {
-    pending: { source: "ticket" | "sop"; id: string; title: string }[];
+    pending: {
+      source: "ticket" | "sop";
+      id: string;
+      title: string;
+      version: number;
+    }[];
+    changes: {
+      source: "ticket" | "sop";
+      id: string;
+      before: string;
+      after: string;
+      version: number;
+      at: string;
+    }[];
     revision: number;
     links: { ticket: string; sop: string; linkId: string }[];
     history: {
       ticket: string;
       sop: string;
-      reason: "wrong_pair" | "duplicate" | "other";
+      reason: "source_changed" | "wrong_pair" | "duplicate" | "other";
       at: string;
     }[];
   } | null;
@@ -24,6 +38,7 @@ export type ResponseData =
   | {
       ok: true;
       workspace: WorkspaceData | null;
+      stats?: ImportStats;
       invite?: string;
       credential?: Credential;
       ai?: string;

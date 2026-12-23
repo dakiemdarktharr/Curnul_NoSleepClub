@@ -52,7 +52,7 @@ async function read(req: IncomingMessage & { body?: unknown }) {
     !data ||
     Array.isArray(data) ||
     typeof data !== "object" ||
-    JSON.stringify(data).length > 16384
+    Buffer.byteLength(JSON.stringify(data), "utf8") > 16384
   )
     throw Error("INVALID_INPUT");
   return data as Record<string, unknown>;

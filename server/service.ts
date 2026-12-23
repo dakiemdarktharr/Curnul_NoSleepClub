@@ -1,3 +1,4 @@
+import { parseSample, type ImportStats } from "../shared/import.js";
 import { intake, inbox } from "./intake.js";
 import { reservations, reserve, cancelReservations } from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
@@ -224,15 +225,18 @@ export async function execute(
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
       let invite: string | undefined, credential;
-      if (a === "sync" || a === "link" || a === "unlink") {
+      let stats: ImportStats | undefined;
+      if (a === "import" || a === "sync" || a === "link" || a === "unlink") {
         if (user.role !== "owner") fail("FORBIDDEN");
-        intake(db, user, input);
+        const command =
+          a === "import" ? { action: a, ...parseSample(input.batch) } : input;
+        stats = intake(db, user, command) || undefined;
         log(
           db,
           user.name,
           a,
-          a === "sync"
-            ? String(input.source)
+          a === "sync" || a === "import"
+            ? String(command.source)
             : String(input.ticket) + " / " + String(input.sop),
         );
       } else if (a === "reserve" || a === "release") {
@@ -351,6 +355,7 @@ export async function execute(
           ok: true,
           workspace: view(db, user, code, cookie),
           invite,
+          stats,
           credential,
         },
       };
@@ -370,6 +375,7 @@ export async function execute(
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||
       a === "sync" ||
+      a === "import" ||
       a === "logout",
   ).catch((e) => {
     if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "join")

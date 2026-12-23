@@ -264,6 +264,55 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
       revision: corrected.revision,
     })
     await refused(request, { ...owner, ...undo }, 409, 'CONFLICT')
+    const updated = (
+      await success(request, {
+        ...owner,
+        action: 'sync',
+        source: 'sop',
+        edition: 2,
+      })
+    ).workspace.inbox!
+    expect(updated.links).toHaveLength(0)
+    expect(updated.history[0].reason).toBe('source_changed')
+    expect(updated.changes[0]).toMatchObject({ id: pair.sop, version: 2 })
+    const row = { id: 'DEMO-T-009', title: 'Demo Mẫu', version: 1 }
+    const payload = {
+      action: 'import',
+      batch: { source: 'ticket', rows: [row] },
+    }
+    await refused(member, { ...author, ...payload }, 403, 'FORBIDDEN')
+    await refused(
+      request,
+      { ...owner, ...payload, batch: { ...payload.batch, action: 'create' } },
+      400,
+      'INVALID_INPUT',
+    )
+    const imported = await success(request, { ...owner, ...payload })
+    expect(imported.stats?.added).toBe(1)
+    expect(
+      (await success(request, { ...owner, ...payload })).stats?.unchanged,
+    ).toBe(1)
+    await refused(
+      request,
+      {
+        ...owner,
+        action: 'import',
+        batch: {
+          source: 'ticket',
+          rows: [
+            { ...row, id: 'DEMO-T-008' },
+            { ...row, title: 'Demo Revised' },
+          ],
+        },
+      },
+      409,
+      'CONFLICT',
+    )
+    const saved = (await success(request, { action: 'state' })).workspace
+    expect(
+      saved.inbox?.pending.filter((x) => x.id.startsWith('DEMO-')),
+    ).toEqual([{ source: 'ticket', ...row }])
+    expect(JSON.stringify(saved.audit)).not.toContain(row.title)
     expect(
       (await success(member, { action: 'state' })).workspace.inbox,
     ).toBeNull()

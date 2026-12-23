@@ -38,6 +38,6 @@ Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kế
 
 ## Tiến độ K và mốc 3
 
-Đã có hai bộ dữ liệu cố định, hàng chờ bền vững, phát lại và ghép thủ công từng cặp và gỡ liên kết có lịch sử. Trước khi nhận dữ liệu ngoài cần quản lý thay đổi cùng mã, thử gián đoạn trên kết nối được cấp phép.
+Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem kết quả phát lại, ghép và gỡ liên kết. Khi nguồn đổi phiên bản, cặp đã ghép phải được xác nhận lại. Còn thiếu kết nối ngoài được cấp phép, đối chiếu nội dung tài liệu và luồng chuyển từ cặp đã ghép sang xác nhận vai trò.
 
 Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Đã thử phục hồi phiếu vào kho cách ly. Cần đo tải kéo dài khi nhiều máy ghi, phục hồi toàn hệ thống sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.

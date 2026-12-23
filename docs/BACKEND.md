@@ -42,11 +42,31 @@ Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm m
 
 ## Nhập và đối chiếu hai nguồn mẫu
 
-Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Máy chủ chỉ đọc ba phiếu và năm quy trình cố định trong mã nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
+Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Hai bộ mẫu có sẵn gồm ba phiếu và năm quy trình. Đánh dấu Dùng mẫu cập nhật để thử phiên bản 2 của bản ghi đầu mỗi nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
 
-Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa có nguồn ngoài hoặc cập nhật nội dung cùng mã. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
+Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa kết nối hệ thống ngoài. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
 
 Khi hủy lịch duyệt, gửi thêm trường `booking` lấy từ lịch hiện tại. Nếu người khác đã hủy và đặt lại lịch, mã cũ không thể xóa lịch mới.
+
+## Nhập tệp có phiên bản
+
+Chủ nhóm có thể tải hai tệp JSON mẫu trong tab Nhập dữ liệu mẫu, xem trước và xác nhận trước khi gửi. Mỗi tệp UTF-8 tối đa 12 KiB, 1–20 dòng, mỗi mã chỉ xuất hiện một lần. Chỉ dùng dữ liệu giả. Kiểm tra định dạng không thể bảo đảm nội dung an toàn. Không ghi dữ liệu vào hệ thống nguồn. API nhận `action` là `import`, kèm phiên và trường `batch` chứa đối tượng sau.
+
+```json
+{"source":"ticket","rows":[{"id":"DEMO-T-001","title":"Demo Đối soát","version":1}]}
+```
+
+Dùng `sop` và `DEMO-S-001` cho quy trình. Mã kết thúc bằng ba chữ số, tiêu đề bắt đầu bằng `Demo ` và tối đa 100 ký tự, phiên bản nguyên 1–9999. Giới hạn 200 mã nhập thêm cho cả nhóm, độc lập với tám mã mẫu tích hợp. Máy chủ chỉ chấp nhận trường đã khai báo.
+
+| Trường hợp | Kết quả |
+|---|---|
+| Mã mới | Thêm vào hàng chờ |
+| Cùng phiên bản và tiêu đề | Giữ nguyên |
+| Phiên bản cũ | Bỏ qua và báo số bản cũ |
+| Cùng phiên bản nhưng khác tiêu đề | Từ chối toàn bộ lô, kể cả thay đổi trước dòng lỗi |
+| Phiên bản cao hơn | Lưu thay đổi và hủy liên kết cũ nếu có. Cần xác nhận lại ngay cả khi tiêu đề giữ nguyên |
+
+Chủ nhóm xem tối đa 100 thay đổi gần nhất và 100 lần gỡ gần nhất. Các dòng trước vẫn ở SQLite và chiếm dung lượng. Hiện nguồn chỉ có mã, tiêu đề và phiên bản. Chưa so sánh nội dung tệp SOP gốc. Thao tác ở đây chưa thay đổi các phiếu đóng góp được tạo thủ công.
 
 ## Tranh chấp ghi và khôi phục
 

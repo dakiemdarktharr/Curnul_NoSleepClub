@@ -76,3 +76,7 @@ Kiểm tra lô bị ngắt giữa chừng, mở lại SQLite, gửi đảo thứ
 - Mô phỏng hai lần ghi Blob cạnh tranh. Trường hợp thứ nhất cần giữ được lô SOP đã ghi và phiếu mới. Trường hợp thứ hai chủ nhóm đã đăng xuất giữa hai lần thử. Bản ghi muộn phải bị từ chối.
 - Thử nghiệm trực tiếp trên e90b581 với bốn yêu cầu tạo phiếu giả đồng thời cho một nhóm cho kết quả một lần thành công và ba phản hồi 409. Gửi lại tuần tự lưu đủ bốn. Phép thử nhỏ này chưa đánh giá năng lực tải doanh nghiệp.
 - Thử khôi phục sau khi thu hồi quyền và xóa thành viên. Kiểm tra mã nhóm nguồn, đích, tệp hỏng, chống ghi đè, số hàng, quyền chia sẻ, phiên cũ và tính toàn vẹn SQLite. So sánh nội dung tệp đang hoạt động trước và sau diễn tập.
+
+## Đổi phiên bản nguồn
+
+Dùng hai tệp tải từ tab Nhập dữ liệu mẫu. Xác nhận từng tệp, ghép cặp và giữ một tab cũ. Tăng phiên bản phiếu, nhập lại và kiểm tra cặp mất hiệu lực, hai mã quay lại hàng chờ, lý do gỡ và tiêu đề trước/sau được ghi. Thử gửi xác nhận từ tab cũ và nhập lại phiên bản cũ. Cả hai đều không được khôi phục cặp cũ. Tạo lô có dòng đầu hợp lệ và dòng sau trùng phiên bản nhưng khác tiêu đề, kiểm tra toàn lô bị hủy. Thử tài khoản thành viên và đối chiếu hàng chờ giữa hai nhóm.

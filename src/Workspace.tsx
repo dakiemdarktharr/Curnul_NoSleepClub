@@ -21,11 +21,13 @@ import "./workspace.css";
 
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
+import type { ImportStats } from "../shared/import";
 import Intake from "./Intake";
 type Panel = "intake" | "items" | "members" | "audit" | "vnpt";
 
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
+  const [stats, setStats] = useState<ImportStats>();
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [mode, setMode] = useState<Auth>("login");
   const [panel, setPanel] = useState<Panel>("items");
@@ -113,6 +115,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       setBusy(true);
       setError("");
       setFeedback("");
+      setStats(undefined);
       const clear = () => {
         setData(null);
         setInvite("");
@@ -136,7 +139,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       if (action === "invite") setInvite("");
       if (action === "analyze") setAnswer("");
       try {
-        const payload = { action, ...input, ...session };
+        const payload =
+          action === "import"
+            ? { action, batch: input, ...session }
+            : { ...input, action, ...session };
         const workAction = [
           "create",
           "revise",
@@ -199,6 +205,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           channel.current?.postMessage("session");
         }
         if (action !== "logout") setData(next);
+        setStats(result.stats);
         if (result.invite) setInvite(result.invite);
         if (result.ai) setAnswer(result.ai);
         if (result.credential) {
@@ -828,6 +835,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "intake" && (
                   <Intake
+                    key={data.sessionTag}
+                    stats={stats}
                     vi={vi}
                     busy={busy}
                     inbox={data.inbox}

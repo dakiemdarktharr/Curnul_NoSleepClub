@@ -1,22 +1,152 @@
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
 
-type Source = "ticket" | "sop";
-type Inbox = {
-  revision: number;
-  pending: { source: Source; id: string; title: string }[];
-  links: { ticket: string; sop: string; linkId: string }[];
-  history: { ticket: string; sop: string; reason: string; at: string }[];
-};
+import { parseSample, type ImportStats, type Sample } from "../shared/import";
+import type { WorkspaceData } from "../shared/session";
+
+type Source = Sample["source"];
+type Inbox = NonNullable<WorkspaceData["inbox"]>;
 type Props = {
   vi: boolean;
+  stats?: ImportStats;
   inbox: Inbox | null | undefined;
   send: (action: string, fields: Record<string, unknown>) => void;
   busy: boolean;
 };
 
-export default function Intake({ vi, inbox, send, busy }: Props) {
+function sampleUrl(source: Source) {
+  const sample: Sample = {
+    source,
+    rows: [
+      {
+        id: source === "ticket" ? "DEMO-T-001" : "DEMO-S-001",
+        title: "Demo reconciliation check",
+        version: 1,
+      },
+    ],
+  };
+  return (
+    "data:application/json;charset=utf-8," +
+    encodeURIComponent(JSON.stringify(sample, null, 2))
+  );
+}
+
+async function readSample(file: File): Promise<Sample> {
+  if (!file.size || file.size > 12 * 1024) throw Error("size");
+  const value = JSON.parse(
+    new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()),
+  );
+  return parseSample(value);
+}
+
+function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [sample, setSample] = useState<Sample | null>(null);
+  const [approved, setApproved] = useState(false);
+  const [error, setError] = useState("");
+  const request = useRef(0);
+  const consentId = useId();
+
+  async function select(file?: File) {
+    const sequence = ++request.current;
+    setSample(null);
+    setApproved(false);
+    setError("");
+    if (!file) return;
+    try {
+      const next = await readSample(file);
+      if (sequence === request.current) setSample(next);
+    } catch (e) {
+      if (sequence === request.current)
+        setError(e instanceof Error ? e.message : "format");
+    }
+  }
+
+  return (
+    <section className="panel ws-box ws-stack">
+      <h2>{t("Import a JSON sample", "Nhập tệp JSON mẫu")}</h2>
+      <p>
+        {t(
+          "Choose a fictional file up to 12 KiB with 1–20 rows. Review it locally before sending it to this workspace. A source update can unlink a pair.",
+          "Chọn tệp giả lập tối đa 12 KiB, gồm 1–20 dòng. Kiểm tra trên máy trước khi gửi vào không gian này. Cập nhật nguồn có thể tự gỡ liên kết.",
+        )}
+      </p>
+      <div className="ws-row">
+        <a download="demo-ticket.json" href={sampleUrl("ticket")}>
+          {t("Download ticket sample", "Tải mẫu ticket")}
+        </a>
+        <a download="demo-sop.json" href={sampleUrl("sop")}>
+          {t("Download SOP sample", "Tải mẫu SOP")}
+        </a>
+      </div>
+      <label>
+        {t("Sample JSON file", "Tệp JSON mẫu")}
+        <input
+          type="file"
+          accept=".json,application/json"
+          onChange={(e) => void select(e.target.files?.[0])}
+        />
+      </label>
+      {error && (
+        <p role="alert" className="ws-error">
+          {error === "size"
+            ? t(
+                "Choose a nonempty file up to 12 KiB.",
+                "Chọn tệp có dữ liệu, tối đa 12 KiB.",
+              )
+            : t(
+                "Invalid sample. Use the example format, unique IDs like DEMO-T-001 or DEMO-S-001, titles starting with “Demo ” up to 100 characters and versions 1–9999.",
+                "Tệp không hợp lệ. Dùng đúng mẫu, mã riêng như DEMO-T-001 hoặc DEMO-S-001, tiêu đề bắt đầu bằng “Demo ” tối đa 100 ký tự và phiên bản 1–9999.",
+              )}
+        </p>
+      )}
+      {sample && (
+        <>
+          <div role="status">
+            <b>
+              {sample.source === "ticket" ? "Ticket" : "SOP"} ·{" "}
+              {sample.rows.length}
+            </b>
+            {sample.rows.map((row) => (
+              <p key={row.id} className="ws-event">
+                <code>{row.id}</code> · v{row.version} · {row.title}
+              </p>
+            ))}
+          </div>
+          <div className="ws-row">
+            <input
+              type="checkbox"
+              id={consentId}
+              checked={approved}
+              onChange={(e) => setApproved(e.target.checked)}
+            />
+            <label htmlFor={consentId}>
+              {t(
+                "I confirm this file contains synthetic records only.",
+                "Tôi xác nhận tệp này chỉ chứa dữ liệu giả lập.",
+              )}
+            </label>
+          </div>
+          <button
+            className="btn primary"
+            type="button"
+            disabled={busy || !approved}
+            onClick={() => {
+              setApproved(false);
+              send("import", { source: sample.source, rows: sample.rows });
+            }}
+          >
+            {t("Import JSON", "Nhập JSON")}
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
+export default function Intake({ vi, inbox, send, busy, stats }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [reverse, setReverse] = useState(false);
+  const [updated, setUpdated] = useState(false);
   const [selected, setSelected] = useState({ ticket: "", sop: "" });
   const [confirmed, setConfirmed] = useState("");
   const [correction, setCorrection] = useState<{
@@ -25,11 +155,13 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
     approved: boolean;
   } | null>(null);
   const reverseId = useId();
+  const updatedId = useId();
   const confirmId = useId();
   const unlinkId = useId();
   const pending = inbox?.pending ?? [];
   const links = inbox?.links ?? [];
-  const history = inbox?.history ?? [];
+  const history = inbox?.history?.slice(0, 100) ?? [];
+  const changes = inbox?.changes?.slice(0, 100) ?? [];
   const revision = inbox?.revision;
   const reasons = [
     ["wrong_pair", t("Wrong pair", "Liên kết nhầm")],
@@ -42,13 +174,21 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
   const sop = sops.find((row) => row.id === selected.sop);
   const pair =
     ticket && sop
-      ? JSON.stringify([revision, ticket.id, ticket.title, sop.id, sop.title])
+      ? JSON.stringify([
+          revision,
+          ticket.id,
+          ticket.title,
+          ticket.version,
+          sop.id,
+          sop.title,
+          sop.version,
+        ])
       : "";
 
   function sync(source: Source) {
     setConfirmed("");
     setCorrection(null);
-    send("sync", { source, reverse });
+    send("sync", { source, reverse, edition: updated ? 2 : 1 });
   }
 
   function picker(source: Source, rows: Inbox["pending"]) {
@@ -77,7 +217,7 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
           </option>
           {rows.map((row) => (
             <option key={row.id} value={row.id}>
-              {row.id} · {row.title}
+              {row.id} · v{row.version} · {row.title}
             </option>
           ))}
         </select>
@@ -95,6 +235,25 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
             "Hai nguồn mô phỏng chỉ cho phép đọc. Không kết nối hệ thống hay dữ liệu thật. Liên kết không tự công khai chứng nhận.",
           )}
         </p>
+        <div className="ws-row">
+          <input
+            id={updatedId}
+            type="checkbox"
+            checked={updated}
+            onChange={(e) => setUpdated(e.target.checked)}
+          />
+          <label htmlFor={updatedId}>
+            {t("Use updated sample", "Dùng mẫu đã cập nhật")}
+          </label>
+        </div>
+        {updated && (
+          <small>
+            {t(
+              "A changed source automatically unlinks the affected pair. Review both records again.",
+              "Khi nguồn thay đổi, hệ thống tự gỡ cặp liên quan. Hãy đối chiếu lại hai bản ghi.",
+            )}
+          </small>
+        )}
         <div className="ws-row">
           <button type="button" className="btn" onClick={() => sync("ticket")}>
             {t("Sync tickets", "Đồng bộ ticket")}
@@ -119,6 +278,16 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
         </div>
       </section>
 
+      {stats && (
+        <p className="ws-hint" role="status">
+          <b>{t("Last import", "Lần nhập gần nhất")}</b> ·{" "}
+          {t("Added", "Thêm mới")} {stats.added} · {t("Updated", "Cập nhật")}{" "}
+          {stats.updated} · {t("Unchanged", "Giữ nguyên")} {stats.unchanged} ·{" "}
+          {t("Older versions ignored", "Bỏ qua phiên bản cũ")} {stats.older}
+        </p>
+      )}
+      <SampleFile key={revision} vi={vi} busy={busy} send={send} />
+
       <section className="panel ws-box ws-stack">
         <h2>{t("Review a pair", "Đối chiếu hai bản ghi")}</h2>
         <p role="status">
@@ -139,10 +308,10 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
           <>
             <div className="ws-hint">
               <p>
-                <b>{ticket.id}</b> · {ticket.title}
+                <b>{ticket.id}</b> · v{ticket.version} · {ticket.title}
               </p>
               <p>
-                <b>{sop.id}</b> · {sop.title}
+                <b>{sop.id}</b> · v{sop.version} · {sop.title}
               </p>
             </div>
             <div className="ws-row">
@@ -279,13 +448,54 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
 
       <section className="panel ws-box">
         <h2>
+          {t("Source changes", "Lịch sử thay đổi nguồn")} · {changes.length}
+        </h2>
+        <small>
+          {t(
+            "Up to 100 recent changes, newest first.",
+            "Tối đa 100 thay đổi gần nhất, mới nhất ở trên.",
+          )}
+        </small>
+        {changes.map(({ source, id, before, after, version, at }) => (
+          <div key={JSON.stringify([source, id, version])} className="ws-event">
+            <b>
+              {source === "ticket" ? "Ticket" : "SOP"} <code>{id}</code> · v
+              {version}
+            </b>{" "}
+            ·{" "}
+            <time dateTime={at}>
+              {new Date(at).toLocaleString(vi ? "vi-VN" : "en-US")}
+            </time>
+            <p>
+              {t("Before", "Trước")} · {before}
+            </p>
+            <p>
+              {t("After", "Sau")} · {after}
+            </p>
+          </div>
+        ))}
+      </section>
+
+      <section className="panel ws-box">
+        <h2>
           {t("Unlink history", "Lịch sử gỡ liên kết")} · {history.length}
         </h2>
+        <small>
+          {t(
+            "Up to 100 recent corrections, newest first.",
+            "Tối đa 100 lần gỡ gần nhất, mới nhất ở trên.",
+          )}
+        </small>
         {history.map(({ ticket, sop, at, reason }, i) => (
           <p className="ws-event" key={i}>
             <code>{ticket}</code> ↔ <code>{sop}</code> ·{" "}
-            {reasons.find(([value]) => value === reason)?.[1] ??
-              t("Unknown reason", "Chưa rõ lý do")}{" "}
+            {reason === "source_changed"
+              ? t(
+                  "Source changed · unlinked automatically",
+                  "Nguồn thay đổi · tự động gỡ liên kết",
+                )
+              : (reasons.find(([value]) => value === reason)?.[1] ??
+                t("Unknown reason", "Chưa rõ lý do"))}{" "}
             ·{" "}
             <time dateTime={at}>
               {new Date(at).toLocaleString(vi ? "vi-VN" : "en-US")}
