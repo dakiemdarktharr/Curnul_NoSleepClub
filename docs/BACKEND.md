@@ -229,9 +229,9 @@ Cờ controlled của createProject chỉ đặt lúc tạo. Dự án cũ và ph
 
 ## Đồng bộ hai nguồn mẫu qua GitHub
 
-Chỉ chủ nhóm gọi `pullFeeds` với release bằng 1 hoặc 2, revision của inbox và rowCount bằng số bản ghi chờ cộng hai lần số cặp. Kèm actorId và sessionTag. Không nhận URL, khóa hoặc nội dung từ người gọi. Trước khi tải, máy chủ kiểm tra phiên, vai trò và hàng chờ. Sau khi tải, kiểm tra lại trong giao dịch ghi. Thêm bản ghi mới làm đổi số lượng kể cả khi revision chưa đổi. Cập nhật nội dung và thay đổi liên kết làm đổi revision.
+Chỉ chủ nhóm gọi `pullFeeds` với release bằng 1, 2 hoặc 3, revision của inbox và rowCount bằng số bản ghi chờ cộng số mã đã rút cộng hai lần số cặp. Kèm actorId và sessionTag. Không nhận URL, khóa hoặc nội dung từ người gọi. Trước khi tải, máy chủ kiểm tra phiên, vai trò và hàng chờ. Sau khi tải, kiểm tra lại trong giao dịch ghi. Thêm bản ghi mới làm đổi số lượng kể cả khi revision chưa đổi. Cập nhật nội dung và thay đổi liên kết làm đổi revision.
 
-Hai yêu cầu GET song song đọc tệp công khai trong [bộ mẫu cố định](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/531cebdf3011b950f648cbf5b8b0333712337b07/samples/feeds). Không chuyển tiếp cookie hoặc dữ liệu nhóm. Từ chối chuyển hướng, tệp quá 12.288 byte, sai nội dung đã duyệt hoặc sai cấu trúc. Cả hai nguồn dùng chung thời gian chờ 7 giây. FEED_UNAVAILABLE nghĩa là chưa chuyển dữ liệu sang bước ghi. Nếu không xác định được kết quả ghi, tải lại trạng thái và kiểm tra trước khi thử lại.
+Hai yêu cầu GET song song đọc tệp công khai trong [bộ mẫu cố định](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Không chuyển tiếp cookie hoặc dữ liệu nhóm. Từ chối chuyển hướng, tệp quá 12.288 byte, sai nội dung đã duyệt hoặc sai cấu trúc. Cả hai nguồn dùng chung thời gian chờ 7 giây. FEED_UNAVAILABLE nghĩa là chưa chuyển dữ liệu sang bước ghi. Nếu không xác định được kết quả ghi, tải lại trạng thái và kiểm tra trước khi thử lại.
 
 Mỗi lần thành công ghi một sự kiện kiểm toán và thống kê thêm, sửa, trùng, cũ theo nguồn. feedSync dành riêng cho chủ nhóm, ghi lần lấy gần nhất, không đại diện cho phiên bản của mọi bản ghi. Bản cũ bị bỏ qua, bản trùng giữ nguyên, cùng phiên bản khác nội dung hủy cả lô. Không suy ra xóa bản ghi từ việc vắng mặt trong một tệp. Xác nhận liên kết vẫn do người dùng thực hiện.
 
@@ -270,3 +270,9 @@ Chủ nhóm chọn Stop reason rồi Stop comparison, xác nhận sự cố nghi
 ### Độ mới của biểu đồ
 
 Mỗi phản hồi workspace có tiêu đề HTTP X-Curnul-Snapshot-At. Mốc này chỉ dùng cho hiển thị thời gian. Mọi thao tác vẫn kiểm tra quyền và phiên bản trên máy chủ. Tín hiệu records và trial-stop giữa các tab không mang dữ liệu phiếu, danh tính hoặc lý do dừng. Không có đồng bộ đẩy giữa các thiết bị. Khi nghi ngờ sai lệch hoặc chưa nhận cập nhật, tải lại trước khi đối chiếu.
+
+### Rút bản ghi nguồn
+
+Bản 3 giữ nguyên bản 2 ngoại trừ việc rút DEMO-T-801 và DEMO-S-802 ở phiên bản 3. Tệp JSON mẫu có thể chứa dòng `{"id":"DEMO-T-801","version":3,"withdrawn":true}` trong rows của nguồn ticket. Không thêm title. Khi có dòng rút, yêu cầu import phải kèm revision và rowCount ngoài batch theo cùng quy ước với pullFeeds. Kiểm tra lại khi danh sách đổi. Chủ nhóm phải xem trước rồi xác nhận.
+
+Khi giao dịch thành công, bản ghi rút không còn để ghép, liên kết cũ hết hiệu lực, đề cử liên quan hết hạn, chia sẻ và quyền xuất bị thu hồi. Bản tải trước đó vẫn tồn tại. Khi CAPACITY hoặc không xác định được kết quả, kiểm tra danh sách trên máy chủ. Nếu cần, khóa chia sẻ và gỡ cặp thủ công bằng dung lượng dự phòng. Việc gỡ thủ công không tự ghi nhận phiên bản rút. Sau khi giải quyết dung lượng, nhập lại và xác minh. Không triển khai máy chủ đời cũ đọc tiêu đề trống như bản ghi có thể ghép.

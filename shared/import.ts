@@ -2,7 +2,10 @@ import { assertPublicText } from "./privacy.js";
 
 export type Sample = {
   source: "ticket" | "sop";
-  rows: { id: string; title: string; version: number }[];
+  rows: (
+    | { id: string; title: string; version: number; withdrawn?: never }
+    | { id: string; version: number; withdrawn: true; title?: never }
+  )[];
 };
 export type ImportStats = {
   added: number;
@@ -47,7 +50,8 @@ export function parseSample(value: unknown): Sample {
   return {
     source,
     rows: rows.map((row) => {
-      shape(row, ["id", "title", "version"]);
+      const withdrawn = row?.withdrawn === true;
+      shape(row, ["id", withdrawn ? "withdrawn" : "title", "version"]);
       const { id, title, version } = row;
       if (
         typeof id !== "string" ||
@@ -56,7 +60,12 @@ export function parseSample(value: unknown): Sample {
         typeof version !== "number" ||
         !Number.isInteger(version) ||
         version < 1 ||
-        version > 9999 ||
+        version > 9999
+      )
+        invalid();
+      seen.add(id);
+      if (withdrawn) return { id, version, withdrawn: true as const };
+      if (
         typeof title !== "string" ||
         title.length > 100 ||
         title.trim() !== title ||
@@ -65,7 +74,6 @@ export function parseSample(value: unknown): Sample {
       )
         invalid();
       assertPublicText(title);
-      seen.add(id);
       return { id, title: title.normalize("NFC"), version };
     }),
   };

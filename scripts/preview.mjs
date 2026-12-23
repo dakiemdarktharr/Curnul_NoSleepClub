@@ -18,7 +18,7 @@ if (port === 4176) {
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://raw.githubusercontent.com/'))
       return realFetch(url, init)
-    const match = /\/samples\/feeds\/(v[12])\/(ticket|sop)\.json$/.exec(
+    const match = /\/samples\/feeds\/(v[123])\/(ticket|sop)\.json$/.exec(
       String(url),
     )
     if (!match) throw Error('Unexpected feed path')

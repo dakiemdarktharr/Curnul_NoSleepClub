@@ -434,3 +434,187 @@ it('limits both views to the latest 100 events but preserves the full audit trai
     db.prepare('SELECT count(*) AS n FROM intake_corrections').get()?.n,
   ).toBe(1)
 })
+
+const withdrawn = (id: string, version: number) => ({
+  id,
+  version,
+  withdrawn: true,
+})
+const upload = (source: 'ticket' | 'sop', ...rows: unknown[]) =>
+  intake(db, owner, { action: 'import', source, rows })
+
+it.each(['ticket', 'sop'] as const)(
+  'withdraws a paired %s once and requires fresh confirmation after restoration',
+  (source) => {
+    sync('ticket')
+    sync('sop')
+    intake(db, owner, link)
+    const original = inbox(db, owner)!.links[0]
+    const id = pair[source]
+    const tombstone = withdrawn(id, 3)
+    expect(upload(source, tombstone)).toEqual({
+      added: 0,
+      updated: 1,
+      unchanged: 0,
+      older: 0,
+    })
+    const result = inbox(db, owner)!
+    expect(result).toMatchObject({
+      revision: 2,
+      links: [],
+      withdrawn: [{ source, id, version: 3 }],
+      history: [{ ...pair, reason: 'source_changed', at: expect.any(String) }],
+      changes: [
+        {
+          source,
+          id,
+          version: 3,
+          before: 'Exception approval threshold',
+          after: '',
+          at: expect.any(String),
+        },
+      ],
+    })
+    expect(result.pending).toHaveLength(7)
+    expect(result.pending.some((r) => r.id === id)).toBe(false)
+    expect(
+      result.pending.some(
+        (r) => r.id === pair[source === 'sop' ? 'ticket' : 'sop'],
+      ),
+    ).toBe(true)
+    expect(() => intake(db, owner, { ...link, revision: 1 })).toThrow(
+      'CONFLICT',
+    )
+    expect(() => intake(db, owner, { ...link, revision: 2 })).toThrow(
+      'NOT_FOUND',
+    )
+    expect(upload(source, tombstone)).toMatchObject({ unchanged: 1 })
+    expect(upload(source, { id, title: 'Stale', version: 2 })).toMatchObject({
+      older: 1,
+    })
+    expect(() => upload(source, { id, title: 'Equal', version: 3 })).toThrow(
+      'CONFLICT',
+    )
+    sync(source, true)
+    expect(inbox(db, owner)).toEqual(result)
+    expect(upload(source, { id, version: 4, title: 'Restored' })).toMatchObject(
+      { updated: 1 },
+    )
+    const restored = inbox(db, owner)!
+    expect(restored).not.toHaveProperty('withdrawn')
+    expect(restored.links).toHaveLength(0)
+    expect(restored.pending).toContainEqual({
+      source,
+      id,
+      version: 4,
+      title: 'Restored',
+    })
+    expect(restored.changes[0]).toMatchObject({
+      source,
+      id,
+      version: 4,
+      before: '',
+      after: 'Restored',
+    })
+    expect(restored.history).toEqual(result.history)
+    expect(upload(source, tombstone)).toMatchObject({ older: 1 })
+    expect(() => upload(source, withdrawn(id, 4))).toThrow('CONFLICT')
+    expect(() => intake(db, owner, { ...link, revision: 2 })).toThrow(
+      'CONFLICT',
+    )
+    intake(db, owner, { ...link, revision: 3 })
+    expect(inbox(db, owner)!.links[0].linkId).not.toEqual(original.linkId)
+  },
+)
+
+it('reserves unseen withdrawals in source and ID order and rejects malformed withdrawal shapes', () => {
+  expect(upload('sop', withdrawn('B', 3), withdrawn('A', 3))).toEqual({
+    added: 2,
+    updated: 0,
+    unchanged: 0,
+    older: 0,
+  })
+  upload('ticket', withdrawn('A', 2))
+  expect(inbox(db, owner)).toEqual({
+    ...empty,
+    withdrawn: [
+      { source: 'ticket', id: 'A', version: 2 },
+      { source: 'sop', id: 'A', version: 3 },
+      { source: 'sop', id: 'B', version: 3 },
+    ],
+  })
+  expect(upload('sop', withdrawn('A', 4), withdrawn('B', 2))).toEqual({
+    added: 0,
+    updated: 1,
+    unchanged: 0,
+    older: 1,
+  })
+  const result = inbox(db, owner)!
+  expect(result.revision).toBe(1)
+  expect(result.changes).toEqual([
+    {
+      source: 'sop',
+      id: 'A',
+      before: '',
+      after: '',
+      version: 4,
+      at: expect.any(String),
+    },
+  ])
+  for (const actor of ['member', 'viewer', 'reviewer'] as const)
+    expect(inbox(db, { ...owner, role: actor })).toBeNull()
+  for (const row of [
+    { id: 'A', version: 5, title: '' },
+    { id: 'A', version: 5, title: '   ' },
+    { id: 'A', version: 5 },
+    { ...withdrawn('A', 5), title: undefined },
+    { ...withdrawn('A', 5), title: 'Fake' },
+    { ...withdrawn('A', 5), extra: 1 },
+    { ...withdrawn('A', 5), withdrawn: false },
+    { ...withdrawn('A', 5), withdrawn: 'true' },
+    withdrawn('A', 0),
+    withdrawn('A', 1.5),
+    withdrawn(' ', 5),
+  ])
+    expect(() => upload('sop', row)).toThrow('INVALID_INPUT')
+  expect(inbox(db, owner)).toEqual(result)
+})
+
+it('rolls back an earlier withdrawal, unlink and history if a later row conflicts', () => {
+  sync('ticket')
+  sync('sop')
+  intake(db, owner, link)
+  const before = inbox(db, owner)
+  expect(() =>
+    upload(
+      'ticket',
+      withdrawn('T-01', 2),
+      withdrawn('X', 1),
+      withdrawn('T-02', 1),
+    ),
+  ).toThrow('CONFLICT')
+  expect(inbox(db, owner)).toEqual(before)
+  db.exec('BEGIN IMMEDIATE')
+  upload('ticket', withdrawn('T-01', 2))
+  expect(inbox(db, owner)!.links).toHaveLength(0)
+  db.exec('ROLLBACK')
+  expect(inbox(db, owner)).toEqual(before)
+})
+
+it('counts all withdrawals against capacity and permits later versions in place', () => {
+  upload(
+    'ticket',
+    ...Array.from({ length: 200 }, (_, i) => withdrawn('R-' + i, 1)),
+  )
+  sync('ticket')
+  sync('sop')
+  const original = inbox(db, owner)!
+  expect(original.pending).toHaveLength(8)
+  expect(original.withdrawn).toHaveLength(200)
+  expect(() => upload('sop', withdrawn('R-0', 1))).toThrow('CAPACITY')
+  expect(inbox(db, owner)).toEqual(original)
+  expect(
+    upload('ticket', { id: 'R-0', version: 2, title: 'Returned' }),
+  ).toMatchObject({ added: 0, updated: 1 })
+  expect(inbox(db, owner)!.withdrawn).toHaveLength(199)
+})

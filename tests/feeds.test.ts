@@ -3,14 +3,14 @@ import { it, expect, vi, afterEach } from 'vitest'
 import { fetchFeeds } from '../server/feeds'
 
 const root =
-  'https://raw.githubusercontent.com/dakiemdarktharr/Curnul_NoSleepClub/531cebdf3011b950f648cbf5b8b0333712337b07/'
+  'https://raw.githubusercontent.com/dakiemdarktharr/Curnul_NoSleepClub/103facfd9d15bd5fe41933e16f166a7f8274790a/'
 const fixture = (url: string) =>
   readFileSync(url.slice(root.length), 'utf8').replaceAll('\r\n', '\n')
 afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-it.each([1, 2] as const)(
+it.each([1, 2, 3] as const)(
   'requests only the approved release %i with no credentials',
   async (release) => {
     const fetch = vi.fn(async (url: string, options: RequestInit) => {
@@ -31,14 +31,14 @@ it.each([1, 2] as const)(
         (source) => root + 'samples/feeds/v' + release + '/' + source + '.json',
       ),
     )
-    expect(pair.ticket.rows).toHaveLength(release + 2)
-    expect(pair.sop.rows).toHaveLength(release + 2)
+    expect(pair.ticket.rows).toHaveLength(release === 1 ? 3 : 4)
+    expect(pair.sop.rows).toHaveLength(release === 1 ? 3 : 4)
   },
 )
 it('rejects unknown release without making a request', async () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  await expect(fetchFeeds(3 as 1)).rejects.toThrow('INVALID_INPUT')
+  await expect(fetchFeeds(4 as 1)).rejects.toThrow('INVALID_INPUT')
   expect(fetch).not.toHaveBeenCalled()
 })
 it.each([

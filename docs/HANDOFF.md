@@ -97,3 +97,7 @@ Khi tập duyệt, chủ nhóm chỉ mở lô sau khi những người thử đ�
 ### Xem thống kê từ máy chủ
 
 Đăng nhập, tạo phiếu mẫu và chọn Đóng góp. Chọn một trạng thái, chọn ngày hoặc khoảng ngày và mở phiếu từ bảng. Người xem chứng nhận không có bảng này. Tab cùng phiên trên trình duyệt hỗ trợ BroadcastChannel tự tải lại sau khi nhận tín hiệu thay đổi. Thiết bị khác cần tải lại. Tổng quan ở trang gốc vẫn là demo cục bộ.
+
+### Phát hành nguồn mẫu
+
+Ba bản nguồn được ghim tại [103facf](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Khi thêm bản mới, commit dữ liệu giả trước, đối chiếu từng tệp và cập nhật mã băm, danh sách phiên bản, giao diện và kiểm thử. Không trỏ tới nhánh thay đổi. Khi phục hồi phải đối chiếu các nguồn đã rút sau lúc sao lưu trước khi cấp lại quyền.

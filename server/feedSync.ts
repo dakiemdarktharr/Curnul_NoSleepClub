@@ -23,10 +23,23 @@ export function checkPull(
   input: Record<string, unknown>,
 ) {
   if (actor.role !== "owner") throw Error("FORBIDDEN");
-  const { release, revision, rowCount } = input;
+  const { release } = input;
   if (
     Object.keys(input).some((k) => !fields.has(k)) ||
-    (release !== 1 && release !== 2) ||
+    (release !== 1 && release !== 2 && release !== 3)
+  )
+    throw Error("INVALID_INPUT");
+  checkInbox(db, actor, input);
+  return release;
+}
+
+export function checkInbox(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  const { revision, rowCount } = input;
+  if (
     typeof revision !== "number" ||
     !Number.isSafeInteger(revision) ||
     revision < 0 ||
@@ -36,15 +49,17 @@ export function checkPull(
   )
     throw Error("INVALID_INPUT");
   // New source IDs do not advance the revision. Each link hides exactly
-  // two distinct rows from pending, and neither projection is paginated.
+  // two distinct rows. Count explicitly retired IDs too, including unseen withdrawals.
   const current = inbox(db, actor);
   if (
     !current ||
     current.revision !== revision ||
-    current.pending.length + 2 * current.links.length !== rowCount
+    current.pending.length +
+      (current.withdrawn?.length ?? 0) +
+      2 * current.links.length !==
+      rowCount
   )
     throw Error("STALE_VERSION");
-  return release;
 }
 
 // Only called in the service's second write transaction. Both sources,
@@ -91,9 +106,9 @@ export function latestFeedSync(db: DatabaseSync, actor: Actor) {
   if (row?.action !== "pullFeeds") return;
   try {
     const { release, ticket, sop } = JSON.parse(String(row.target));
-    if (release !== 1 && release !== 2) return;
+    if (release !== 1 && release !== 2 && release !== 3) return;
     return {
-      release: release as 1 | 2,
+      release: release as 1 | 2 | 3,
       at: String(row.at),
       ticket: stats(ticket),
       sop: stats(sop),

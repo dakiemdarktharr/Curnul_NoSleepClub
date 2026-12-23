@@ -191,3 +191,7 @@ Kiểm tra dừng thủ công, quyền chủ nhóm, xác nhận và hủy, gửi
 ### Biểu đồ phiếu
 
 Đối chiếu số phiếu theo lần cập nhật cuối với bảng, gồm ngày sát nửa đêm ở Việt Nam, ngày nhuận và thời điểm tương lai. Chạy workspace.spec.ts ở 375 px với ba khoảng thời gian, lọc trạng thái và chuyển tiêu điểm đến phiếu. Kiểm tra cập nhật ở tab thứ hai khi tạo phiếu, phân công người duyệt và dừng lô SOP.
+
+### Rút nguồn
+
+Từ bản 2 ghép DEMO-T-801 và DEMO-S-802, đề cử, nhận, duyệt, cấp quyền, xác nhận rồi chia sẻ. Nhập bản 3 và thử lại bản 2. Phải còn sáu bản ghi chờ, hai mã đã rút, không có liên kết và chứng nhận không còn hiển thị với người xem. Thử nhập tệp có lệnh rút sau khi tab khác tạo cặp, kỳ vọng STALE_VERSION. Thử xung đột ở nguồn thứ hai và kiểm tra chứng nhận vẫn chia sẻ khi lô bị hủy.

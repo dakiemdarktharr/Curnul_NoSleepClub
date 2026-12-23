@@ -96,6 +96,17 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   await expect(page.getByText('Last successful pull · Release 1')).toBeVisible()
   await expect(page.getByText(/Older ignored 1/).first()).toBeVisible()
   await fit()
+  const withdrawn = (await pull(3)).workspace
+  expect(withdrawn.inbox.pending).toHaveLength(6)
+  expect(withdrawn.inbox.withdrawn).toHaveLength(2)
+  await expect(
+    page.getByRole('heading', { name: 'Withdrawn records · 2' }),
+  ).toBeVisible()
+  await expect(page.locator('option[value="DEMO-T-801"]')).toHaveCount(0)
+  await expect(page.locator('option[value="DEMO-S-802"]')).toHaveCount(0)
+  await fit()
+  expect((await pull(3)).workspace.inbox).toEqual(withdrawn.inbox)
+  expect((await pull(2)).workspace.inbox).toEqual(withdrawn.inbox)
   if (outage) {
     let writes = 0
     await page.route('**/api/workspace', async (route) => {
@@ -116,6 +127,26 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
     ).toBeVisible()
     expect(writes).toBe(1)
   }
+  await page.unrouteAll({ behavior: 'wait' })
+  await page.getByLabel('Sample JSON file').setInputFiles({
+    name: 'withdraw.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        source: 'ticket',
+        rows: [{ id: 'DEMO-T-803', version: 4, withdrawn: true }],
+      }),
+    ),
+  })
+  await expect(page.getByText('Withdraw record', { exact: true })).toBeVisible()
+  await page.getByLabel(/I confirm this file/).check()
+  page.once('dialog', (d) => d.dismiss())
+  await button('Import JSON').click()
+  expect((await call({ action: 'state' })).inbox.withdrawn).toHaveLength(2)
+  page.once('dialog', (d) => d.accept())
+  const local = await submit('Import JSON', 'import')
+  expect(local.workspace.inbox.withdrawn).toHaveLength(3)
+  await fit()
   await call({
     action: 'logout',
     actorId: w.actor.id,

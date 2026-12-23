@@ -84,7 +84,7 @@ K05 đã có kiểm tra hạn mức từng phiếu giả lập trong dự án b�
 
 ## Đồng bộ hai nguồn mẫu qua GitHub
 
-Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ động chọn bản phát hành, có thể thử lại sau lỗi. Chưa có kết nối với hệ thống phiếu và kho SOP của doanh nghiệp. Cần kiểm tra quyền dịch vụ, phân trang, xóa bản ghi, lịch đồng bộ, độ mới và đối chiếu danh mục từ hai hệ thống độc lập trước khi nghiệm thu.
+Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ động chọn bản phát hành, có thể thử lại sau lỗi. Chưa có kết nối với hệ thống phiếu và kho SOP của doanh nghiệp. Đã có rút bản ghi theo phiên bản cho hai nguồn mẫu, giữ lịch sử và ngăn liên kết lại khi phát lại bản cũ. Cần kiểm tra quyền dịch vụ, phân trang, quy trình xóa theo chính sách, lịch đồng bộ, độ mới và đối chiếu danh mục từ hai hệ thống độc lập trước khi nghiệm thu.
 
 ## Cảnh báo nội dung nhạy cảm
 

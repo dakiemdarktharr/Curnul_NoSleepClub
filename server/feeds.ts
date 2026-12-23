@@ -4,8 +4,12 @@ import { parseSample, type Sample } from '../shared/import.js'
 // Only these public synthetic files may enter the demo. Publishing a release
 // requires reviewing and pinning its exact bytes, independently of GitHub HEAD.
 const root =
-  'https://raw.githubusercontent.com/dakiemdarktharr/Curnul_NoSleepClub/531cebdf3011b950f648cbf5b8b0333712337b07/samples/feeds'
+  'https://raw.githubusercontent.com/dakiemdarktharr/Curnul_NoSleepClub/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds'
 const manifests = {
+  3: {
+    ticket: 'f6fd6146da60f1b61b5d4072ff26eb06c6b789aef9ff4b9af4dcefcacec3bc9e',
+    sop: 'a22ffe7a74d85a5cbcea4fad4322812c2f20df473cdc4f493116d6310a52b475',
+  },
   1: {
     ticket: '2687fd8c8e359863253ad7256f764f917612ec1e397ab9d4a34eb01e201e0c45',
     sop: '6025b26737f7597a4582df6ed4a4aca940e1ee87640cde76ffff3061a57cefe1',
@@ -17,7 +21,7 @@ const manifests = {
 }
 const maxBytes = 12288
 async function read(
-  release: 1 | 2,
+  release: 1 | 2 | 3,
   source: Sample['source'],
   signal: AbortSignal,
 ) {
@@ -59,8 +63,8 @@ async function read(
   if (sample.source !== source) throw Error('Unexpected source')
   return sample
 }
-export async function fetchFeeds(release: 1 | 2) {
-  if (release !== 1 && release !== 2) throw Error('INVALID_INPUT')
+export async function fetchFeeds(release: 1 | 2 | 3) {
+  if (release !== 1 && release !== 2 && release !== 3) throw Error('INVALID_INPUT')
   const pair = new AbortController()
   const signal = AbortSignal.any([pair.signal, AbortSignal.timeout(7000)])
   try {

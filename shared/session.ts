@@ -14,7 +14,7 @@ export type ActivityEvent = {
 export interface WorkspaceData extends WorkSnapshot {
   pilot: { locked: boolean; revision: number };
   feedSync?: {
-    release: 1 | 2;
+    release: 1 | 2 | 3;
     at: string;
     ticket: ImportStats;
     sop: ImportStats;
@@ -54,6 +54,7 @@ export interface WorkspaceData extends WorkSnapshot {
   organization: string;
   actor: Actor;
   inbox: {
+    withdrawn?: { id: string; source: "ticket" | "sop"; version: number }[];
     pending: {
       source: "ticket" | "sop";
       id: string;

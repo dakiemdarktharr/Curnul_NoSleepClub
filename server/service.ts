@@ -9,7 +9,12 @@ import {
 import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
-import { checkPull, importFeeds, latestFeedSync } from "./feedSync.js";
+import {
+  checkInbox,
+  checkPull,
+  importFeeds,
+  latestFeedSync,
+} from "./feedSync.js";
 import {
   beginTotp,
   clearPending,
@@ -665,8 +670,10 @@ export async function execute(
         a === "unlink"
       ) {
         if (user.role !== "owner") fail("FORBIDDEN");
-        const command =
-          a === "import" ? { action: a, ...parseSample(input.batch) } : input;
+        const batch = a === "import" ? parseSample(input.batch) : null;
+        if (batch?.rows.some((row) => row.withdrawn))
+          checkInbox(db, user, input);
+        const command = batch ? { action: a, ...batch } : input;
         stats = intake(db, user, command) || undefined;
         if (a !== "link") reconcile(db, user);
         log(

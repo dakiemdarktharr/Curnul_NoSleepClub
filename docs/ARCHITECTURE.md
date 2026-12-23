@@ -115,3 +115,7 @@ Máy chủ ghi trial_stops theo phiên bản bộ ca trong cùng giao dịch v�
 ### Phạm vi thống kê
 
 Máy chủ trả tiêu đề HTTP X-Curnul-Snapshot-At theo mili giây cùng các phiếu đã lọc theo tài khoản, dự án và hạn mức. Máy khách kiểm tra lại hạn quyền, dùng chung tập phiếu với danh sách và tính theo ngày Việt Nam. Cột 7 và 30 ngày gom từng ngày, cột 90 ngày gom 6 ngày. Mỗi phiếu thuộc một cột, kể cả khi có nhiều phiên bản. Lịch cá nhân dùng sự kiện theo ngày và có thể có tổng khác. Không lưu nội dung hoặc bộ lọc vào bộ nhớ trình duyệt.
+
+### Rút nguồn có phiên bản
+
+Chỉ chấp nhận cờ withdrawn bằng true với mã và phiên bản hợp lệ. SQLite dành riêng title rỗng cho mã đã rút. Mã này vẫn tính vào giới hạn 200 và số lượng kiểm tra khi đồng bộ. Thống kê added tính mã mới kể cả khi nhận lệnh rút trước bản đầu. updated tính phiên bản mới hơn. Các bản ghi đang rút nằm riêng trong inbox.withdrawn của chủ nhóm. Cùng phiên bản khác nội dung làm hủy cả giao dịch. Phiên bản mới hơn có tiêu đề hợp lệ mở lại bản ghi chờ, cần xác nhận cặp mới và không tự cấp lại quyền. Lịch sử vẫn giữ tiêu đề cũ. Rút nguồn không phải xóa dữ liệu theo yêu cầu.

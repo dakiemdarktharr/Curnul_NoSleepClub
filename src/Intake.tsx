@@ -7,6 +7,7 @@ import type { WorkspaceData } from "../shared/session";
 
 type Source = Sample["source"];
 type Inbox = NonNullable<WorkspaceData["inbox"]>;
+type Release = NonNullable<WorkspaceData["feedSync"]>["release"];
 type Props = {
   vi: boolean;
   stats?: ImportStats;
@@ -16,6 +17,11 @@ type Props = {
   busy: boolean;
 };
 
+const withdrawalWarning = (vi: boolean) =>
+  vi
+    ? "Bản ghi đã rút không thể liên kết. Việc rút có thể gỡ cặp, thu hồi quyền xuất và ngừng chia sẻ chứng nhận liên quan. Nhập phiên bản cũ hơn không khôi phục bản ghi."
+    : "Withdrawn records cannot be linked. Withdrawal can unlink a pair, revoke export permissions and stop sharing affected credentials. Older versions cannot restore a record.";
+
 function GitHubSamples({
   vi,
   feedSync,
@@ -23,24 +29,36 @@ function GitHubSamples({
   pull,
 }: Pick<Props, "vi" | "feedSync"> & {
   disabled: boolean;
-  pull: (release: 1 | 2) => void;
+  pull: (release: Release) => void;
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
-  const [release, setRelease] = useState<1 | 2>(feedSync?.release ?? 1);
-  const warning = t(
-    "Both sources are imported together or neither is saved. Changes can unlink records, revoke export permissions and stop sharing affected credentials.",
-    "Hệ thống nhập cả hai nguồn cùng lúc hoặc không lưu nguồn nào. Thay đổi có thể gỡ liên kết, thu hồi quyền xuất và ngừng chia sẻ chứng nhận liên quan.",
-  );
-  const sample =
-    release === 1
-      ? t(
-          "Release 1 contains three tickets (DEMO-T-801 to 803) and three procedures (DEMO-S-801 to 803).",
-          "Bản 1 có ba ticket (DEMO-T-801 đến 803) và ba quy trình (DEMO-S-801 đến 803).",
-        )
+  const [release, setRelease] = useState<Release>(feedSync?.release ?? 1);
+  const warning = [
+    t(
+      "Both sources are imported together or neither is saved.",
+      "Hệ thống nhập cả hai nguồn cùng lúc hoặc không lưu nguồn nào.",
+    ),
+    release === 3
+      ? withdrawalWarning(vi)
       : t(
-          "Release 2 updates DEMO-T-801 and DEMO-S-802 and adds DEMO-T-804 and DEMO-S-804.",
-          "Bản 2 cập nhật DEMO-T-801 và DEMO-S-802, đồng thời thêm DEMO-T-804 và DEMO-S-804.",
-        );
+          "Changes can unlink records, revoke export permissions and stop sharing affected credentials.",
+          "Thay đổi có thể gỡ liên kết, thu hồi quyền xuất và ngừng chia sẻ chứng nhận liên quan.",
+        ),
+  ].join(" ");
+  const sample = {
+    1: t(
+      "Release 1 contains three tickets (DEMO-T-801 to 803) and three procedures (DEMO-S-801 to 803).",
+      "Bản 1 có ba ticket (DEMO-T-801 đến 803) và ba quy trình (DEMO-S-801 đến 803).",
+    ),
+    2: t(
+      "Release 2 updates DEMO-T-801 and DEMO-S-802 and adds DEMO-T-804 and DEMO-S-804.",
+      "Bản 2 cập nhật DEMO-T-801 và DEMO-S-802, đồng thời thêm DEMO-T-804 và DEMO-S-804.",
+    ),
+    3: t(
+      "Release 3 withdraws DEMO-T-801 and DEMO-S-802 at v3. Other rows match release 2.",
+      "Bản 3 rút DEMO-T-801 và DEMO-S-802 ở phiên bản v3. Các dòng khác giữ nguyên như bản 2.",
+    ),
+  }[release];
   return (
     <section className="panel ws-box ws-stack">
       <h2>{t("GitHub samples", "Mẫu từ GitHub")}</h2>
@@ -55,13 +73,19 @@ function GitHubSamples({
         <select
           aria-label={t("Sample release", "Bản mẫu")}
           value={release}
-          onChange={(event) => setRelease(event.target.value === "2" ? 2 : 1)}
+          onChange={(event) => {
+            const next = Number(event.target.value);
+            if (next === 1 || next === 2 || next === 3) setRelease(next);
+          }}
         >
           <option value="1">{t("Release 1", "Bản 1")}</option>
           <option value="2">{t("Release 2", "Bản 2")}</option>
+          <option value="3">{t("Release 3", "Bản 3")}</option>
         </select>
       </label>
-      <p aria-live="polite">{sample}</p>
+      <p aria-live="polite" className={release === 3 ? "ws-error" : undefined}>
+        {sample}
+      </p>
       <small>{warning}</small>
       <button
         className="btn primary"
@@ -172,6 +196,7 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
   const [error, setError] = useState("");
   const request = useRef(0);
   const consentId = useId();
+  const withdrawn = sample?.rows.filter((row) => row.withdrawn) ?? [];
 
   async function select(file?: File) {
     const sequence = ++request.current;
@@ -208,6 +233,18 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
           {t("Download SOP sample", "Tải mẫu SOP")}
         </a>
       </div>
+      <details>
+        <summary>
+          {t("Withdraw a record in JSON", "Rút bản ghi bằng JSON")}
+        </summary>
+        <p>
+          {t(
+            "Keep the ID, increase the version and replace the title field with withdrawn set to true.",
+            "Giữ mã bản ghi, tăng phiên bản và thay trường title bằng withdrawn với giá trị true.",
+          )}
+        </p>
+        <code>{'{"id":"DEMO-T-001","version":2,"withdrawn":true}'}</code>
+      </details>
       <label>
         {t("Sample JSON file", "Tệp JSON mẫu")}
         <input
@@ -235,8 +272,8 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
                 "Chọn tệp có dữ liệu, tối đa 12 KiB.",
               )
             : t(
-                "Invalid sample. Use the example format, unique IDs like DEMO-T-001 or DEMO-S-001, titles starting with “Demo ” up to 100 characters and versions 1–9999.",
-                "Tệp không hợp lệ. Dùng đúng mẫu, mã riêng như DEMO-T-001 hoặc DEMO-S-001, tiêu đề bắt đầu bằng “Demo ” tối đa 100 ký tự và phiên bản 1–9999.",
+                "Invalid sample. Use a unique ID such as DEMO-T-001 or DEMO-S-001 and a version from 1 to 9999. Include either a title starting with “Demo ” up to 100 characters or withdrawn set to true.",
+                "Tệp không hợp lệ. Dùng mã riêng như DEMO-T-001 hoặc DEMO-S-001 và phiên bản 1–9999. Chọn một trong hai trường, title bắt đầu bằng “Demo ” tối đa 100 ký tự hoặc withdrawn có giá trị true.",
               )}
         </p>
       )}
@@ -249,10 +286,22 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
             </b>
             {sample.rows.map((row) => (
               <p key={row.id} className="ws-event">
-                <code>{row.id}</code> · v{row.version} · {row.title}
+                <code>{row.id}</code> · v{row.version} ·{" "}
+                {row.withdrawn ? (
+                  <b className="ws-danger">
+                    {t("Withdraw record", "Rút bản ghi")}
+                  </b>
+                ) : (
+                  row.title
+                )}
               </p>
             ))}
           </div>
+          {withdrawn.length > 0 && (
+            <p role="status" className="ws-error">
+              {withdrawalWarning(vi)}
+            </p>
+          )}
           <div className="ws-row">
             <input
               type="checkbox"
@@ -272,6 +321,19 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
             type="button"
             disabled={busy || !approved}
             onClick={() => {
+              if (
+                withdrawn.length &&
+                !window.confirm(
+                  [
+                    t("Import these withdrawals?", "Nhập các yêu cầu rút này?"),
+                    withdrawn
+                      .map((row) => row.id + " · v" + row.version)
+                      .join("\n"),
+                    withdrawalWarning(vi),
+                  ].join("\n\n"),
+                )
+              )
+                return;
               setApproved(false);
               send("import", { source: sample.source, rows: sample.rows });
             }}
@@ -307,10 +369,13 @@ export default function Intake({
   const confirmId = useId();
   const unlinkId = useId();
   const pending = inbox?.pending ?? [];
+  const withdrawn = inbox?.withdrawn ?? [];
+  const withdrawnHeading = useId();
   const links = inbox?.links ?? [];
   const history = inbox?.history?.slice(0, 100) ?? [];
   const changes = inbox?.changes?.slice(0, 100) ?? [];
   const revision = inbox?.revision;
+  const rowCount = pending.length + 2 * links.length + withdrawn.length;
   const reasons = [
     ["wrong_pair", t("Wrong pair", "Liên kết nhầm")],
     ["duplicate", t("Duplicate", "Trùng lặp")],
@@ -387,7 +452,7 @@ export default function Intake({
           send("pullFeeds", {
             release,
             revision,
-            rowCount: inbox.pending.length + 2 * inbox.links.length,
+            rowCount,
           });
         }}
       />
@@ -450,7 +515,26 @@ export default function Intake({
           {t("Older versions ignored", "Bỏ qua phiên bản cũ")} {stats.older}
         </p>
       )}
-      <SampleFile key={revision} vi={vi} busy={busy} send={send} />
+      <SampleFile
+        key={revision + "-" + rowCount}
+        vi={vi}
+        busy={busy || revision === undefined}
+        send={(action, batch) => send(action, { batch, revision, rowCount })}
+      />
+
+      {withdrawn.length > 0 && (
+        <section className="panel ws-box" aria-labelledby={withdrawnHeading}>
+          <h2 id={withdrawnHeading}>
+            {t("Withdrawn records", "Bản ghi đã rút")} · {withdrawn.length}
+          </h2>
+          {withdrawn.map((row) => (
+            <p className="ws-event" key={row.source + row.id}>
+              {row.source === "ticket" ? "Ticket" : "SOP"} ·{" "}
+              <code>{row.id}</code> · v{row.version}
+            </p>
+          ))}
+        </section>
+      )}
 
       <section className="panel ws-box ws-stack">
         <h2>{t("Review a pair", "Đối chiếu hai bản ghi")}</h2>
@@ -631,10 +715,10 @@ export default function Intake({
               {new Date(at).toLocaleString(vi ? "vi-VN" : "en-US")}
             </time>
             <p>
-              {t("Before", "Trước")} · {before}
+              {t("Before", "Trước")} · {before || t("Withdrawn", "Đã rút")}
             </p>
             <p>
-              {t("After", "Sau")} · {after}
+              {t("After", "Sau")} · {after || t("Withdrawn", "Đã rút")}
             </p>
           </div>
         ))}

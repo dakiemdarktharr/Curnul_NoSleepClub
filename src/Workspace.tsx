@@ -137,9 +137,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "GitHub samples unavailable. Neither source was imported. Try again.",
       "Không lấy được mẫu từ GitHub. Chưa nhập nguồn nào. Hãy thử lại.",
     ),
+    FEED_CAPACITY: t(
+      "Import failed. Check affected shares and manually unlink withdrawn records before retrying.",
+      "Không đủ dung lượng để nhập. Kiểm tra chứng nhận đang chia sẻ và gỡ thủ công cặp có nguồn đã rút trước khi thử lại.",
+    ),
     FEED_STALE: t(
-      "The inbox changed and has been refreshed. Review the selected release before pulling both sources again.",
-      "Dữ liệu nguồn đã thay đổi và được tải lại. Hãy kiểm tra bản mẫu trước khi lấy lại cả hai nguồn.",
+      "The inbox changed and has been refreshed. Review the source changes before importing again.",
+      "Dữ liệu nguồn đã thay đổi và được tải lại. Kiểm tra thay đổi trước khi nhập lại.",
     ),
     FEED_CONFLICT: t(
       "The import conflicted with existing data. Check the refreshed records for different content at the same version before retrying.",
@@ -330,10 +334,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       if (action === "invite") setInvite("");
       if (action === "analyze") setAnswer("");
       try {
-        const payload =
-          action === "import"
-            ? { action, batch: input, ...session }
-            : { ...input, action, ...session };
+        const payload = { ...input, action, ...session };
         const workAction = [
           "create",
           "revise",
@@ -417,6 +418,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             setError(result.error || "UNAVAILABLE");
             return false;
           }
+          if (
+            current &&
+            (action === "pullFeeds" || action === "import") &&
+            result.error === "CAPACITY"
+          ) {
+            missingRecord = "FEED_CAPACITY";
+            return false;
+          }
           if (current && action === "setPilot" && result.error === "CAPACITY") {
             missingRecord = "PILOT_CAPACITY";
             return false;
@@ -441,7 +450,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             return false;
           }
           if (
-            action === "pullFeeds" &&
+            (action === "pullFeeds" || action === "import") &&
             current &&
             (result.error === "STALE_VERSION" || result.error === "CONFLICT")
           ) {

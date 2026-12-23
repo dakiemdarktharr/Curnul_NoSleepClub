@@ -48,3 +48,24 @@ it("rejects invalid batch structure, extra fields, duplicates and out-of-scope s
   ])
     expect(() => parseSample(value)).toThrow("INVALID_INPUT");
 });
+
+it("requires explicit withdrawals without a title and rejects mixed versions for the same ID", () => {
+  const tombstone = { id: row.id, version: 2, withdrawn: true };
+  const batch = { ...sample, rows: [tombstone] };
+  expect(parseSample(batch)).toEqual(batch);
+  for (const bad of [
+    { ...tombstone, title: row.title },
+    { ...tombstone, withdrawn: false },
+    { ...tombstone, withdrawn: 1 },
+    { ...tombstone, id: "DEMO-S-001" },
+    { ...tombstone, version: 0 },
+    { ...tombstone, extra: "x" },
+  ]) {
+    expect(() => parseSample({ ...batch, rows: [bad] })).toThrow(
+      "INVALID_INPUT",
+    );
+  }
+  expect(() => parseSample({ ...batch, rows: [row, tombstone] })).toThrow(
+    "INVALID_INPUT",
+  );
+});

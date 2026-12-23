@@ -12,6 +12,7 @@ export type IntakeStats = {
 }
 export type Inbox = {
   pending: (Row & { source: Source })[]
+  withdrawn?: { source: Source; id: string; version: number }[]
   changes: {
     source: Source
     id: string
@@ -145,12 +146,17 @@ export function inbox(db: DatabaseSync, actor: Actor): Inbox | null {
     .prepare(
       `
     SELECT source,id,title,version FROM intake_events e
-    WHERE NOT EXISTS (SELECT 1 FROM intake_links WHERE
+    WHERE e.title<>'' AND NOT EXISTS (SELECT 1 FROM intake_links WHERE
       (e.source='ticket' AND ticket=e.id) OR (e.source='sop' AND sop=e.id))
     ORDER BY source DESC,id
   `,
     )
     .all() as Inbox['pending']
+  const withdrawn = db
+    .prepare(
+      "SELECT source,id,version FROM intake_events WHERE title='' ORDER BY source DESC,id",
+    )
+    .all() as NonNullable<Inbox['withdrawn']>
   const links = db
     .prepare(
       'SELECT ticket,sop,link_id AS linkId FROM intake_links ORDER BY ticket',
@@ -169,7 +175,43 @@ export function inbox(db: DatabaseSync, actor: Actor): Inbox | null {
       'SELECT source,id,before,after,version,at FROM intake_changes ORDER BY revision DESC LIMIT 100',
     )
     .all() as Inbox['changes']
-  return { pending, links, history, changes, revision: revision(db) }
+  return {
+    pending,
+    ...(withdrawn.length ? { withdrawn } : {}),
+    links,
+    history,
+    changes,
+    revision: revision(db),
+  }
+}
+
+// A blank internal title reserves the ID and version of a withdrawal. Never
+// accept that sentinel as a public title or infer withdrawal from omission.
+function storedRow(value: unknown): Row {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    throw Error('INVALID_INPUT')
+  const row = value as Record<string, unknown>
+  const { id, version, title } = row
+  if (
+    typeof id !== 'string' ||
+    !id.trim() ||
+    typeof version !== 'number' ||
+    !Number.isSafeInteger(version) ||
+    version < 1
+  )
+    throw Error('INVALID_INPUT')
+  if (Object.hasOwn(row, 'withdrawn')) {
+    if (
+      row.withdrawn !== true ||
+      Object.keys(row).length !== 3 ||
+      !Object.hasOwn(row, 'id') ||
+      !Object.hasOwn(row, 'version')
+    )
+      throw Error('INVALID_INPUT')
+    return { id, version, title: '' }
+  }
+  if (typeof title !== 'string' || !title.trim()) throw Error('INVALID_INPUT')
+  return { id, version, title }
 }
 
 function stage(
@@ -201,17 +243,7 @@ function stage(
   const remove = db.prepare('DELETE FROM intake_links WHERE link_id=?')
   let current = revision(db)
   for (const row of rows) {
-    if (
-      !row ||
-      typeof row.id !== 'string' ||
-      !row.id.trim() ||
-      typeof row.title !== 'string' ||
-      !row.title.trim() ||
-      !Number.isSafeInteger(row.version) ||
-      row.version < 1
-    )
-      throw Error('INVALID_INPUT')
-    const { id, title, version } = row as Row
+    const { id, title, version } = storedRow(row)
     const prior = find.get(source, id)
     if (!prior) {
       add.run(source, id, title, version)
@@ -315,7 +347,7 @@ function changePair(
     return
   if (expected !== current || prior) throw Error('CONFLICT')
   const staged = db.prepare(
-    'SELECT 1 FROM intake_events WHERE source=? AND id=?',
+    "SELECT 1 FROM intake_events WHERE source=? AND id=? AND title<>''",
   )
   if (!staged.get('ticket', ticket) || !staged.get('sop', sop))
     throw Error('NOT_FOUND')
