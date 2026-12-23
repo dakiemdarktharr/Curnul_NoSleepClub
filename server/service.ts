@@ -1,3 +1,4 @@
+import { planReviews } from "./planReviews.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
 import { assignReviewer, clearAssignments } from "./scope.js";
@@ -15,7 +16,12 @@ import {
   cancelPending,
 } from "./nominations.js";
 import { intake, inbox } from "./intake.js";
-import { reservations, reserve, cancelReservations } from "./reservations.js";
+import {
+  reservations,
+  reserve,
+  cancelReservations,
+  assignedSlots,
+} from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access } from "./storage.js";
@@ -81,6 +87,7 @@ function view(
   sid: string,
 ): WorkspaceData {
   const admin = actor.role === "owner";
+  const visible = snapshot(db, actor);
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     code,
@@ -106,7 +113,8 @@ function view(
       : [],
     signing: signingRequired(),
     vnptReady: admin && allowedAI(code),
-    ...snapshot(db, actor),
+    assignedSlots: assignedSlots(db, actor, visible.items),
+    ...visible,
   };
 }
 export async function execute(
@@ -340,11 +348,26 @@ export async function execute(
             ? String(input.id) + " → " + String(input.reviewer)
             : String(input.id),
         );
-      } else if (a === "reserve" || a === "release") {
+      } else if (a === "reserve" || a === "release" || a === "planReviews") {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");
         try {
-          reserve(db, user, input);
+          if (a === "planReviews") {
+            const entries = planReviews(db, user, input);
+            for (const entry of entries) {
+              log(
+                db,
+                user.name,
+                "assignReviewer",
+                entry.id + " → " + entry.reviewer,
+              );
+              log(db, user.name, "reserve", entry.id);
+            }
+            log(db, user.name, a, String(entries.length));
+          } else {
+            reserve(db, user, input);
+            log(db, user.name, a, String(input.id));
+          }
           db.exec("RELEASE booking");
         } catch (error) {
           db.exec("ROLLBACK TO booking; RELEASE booking");
@@ -362,7 +385,6 @@ export async function execute(
           log(db, user.name, a + "_denied", error.message);
           return { body: { ok: false, error: error.message } };
         }
-        log(db, user.name, a, String(input.id));
       } else if (["invite", "remove", "setRole", "analyze"].includes(a)) {
         if (user.role !== "owner") fail("FORBIDDEN");
         const role = String(input.role);

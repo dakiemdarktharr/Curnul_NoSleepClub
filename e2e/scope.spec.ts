@@ -77,6 +77,102 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
     ).toHaveCount(0)
     const result = await call(page, { action: 'state' })
     expect(result.workspace.items[0].state).toBe('pending')
+    await call(page, {
+      ...owner,
+      action: 'create',
+      title: 'Another pending item',
+      source: 'Example 03',
+      role: 'write',
+      evidence: 'Synthetic only',
+    })
+    await button(page, 'Refresh').click()
+    await button(page, 'Plan reviews').click()
+    await page
+      .getByLabel('Review window', { exact: true })
+      .selectOption({ index: 2 })
+    await page.getByLabel('Select ' + title, { exact: true }).check()
+    const other = page.getByLabel('Select Another pending item', {
+      exact: true,
+    })
+    await other.check()
+    await page.getByLabel('Available Demo Peer', { exact: true }).check()
+    await button(page, 'Preview assignments').click()
+    await expect(page.getByText(/Unmatched/).first()).toBeVisible()
+    await expect(button(page, 'Confirm and book')).toHaveCount(0)
+    await other.uncheck()
+    await button(page, 'Preview assignments').click()
+    await expect(button(page, 'Confirm and book')).toBeVisible()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    // Another owner tab fills the same window after preview.
+    const snap = (await call(page, { action: 'state' })).workspace
+    const competing = snap.items.find(
+      (i: { title: string }) => i.title === 'Another pending item',
+    )
+    const start = Number(
+      await page.getByLabel('Review window', { exact: true }).inputValue(),
+    )
+    const reviewer = snap.members.find(
+      (m: { role: string }) => m.role === 'reviewer',
+    ).id
+    await call(page, {
+      ...owner,
+      action: 'planReviews',
+      entries: [
+        {
+          id: competing.id,
+          reviewer,
+          start,
+          version: competing.version,
+          revision: competing.history.length,
+        },
+      ],
+    })
+    const conflict = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/workspace') &&
+        r.request().postDataJSON()?.action === 'planReviews',
+    )
+    await button(page, 'Confirm and book').click()
+    expect((await conflict).status()).toBe(409)
+    await expect(button(page, 'Confirm and book')).toHaveCount(0)
+    await button(page, 'Plan reviews').click()
+    const window = page.getByLabel('Review window', { exact: true })
+    await window.selectOption(String(start))
+    const available = page.getByLabel('Available Demo Peer', { exact: true })
+    await expect(available).toBeDisabled()
+    await window.selectOption(String(start + 1800000))
+    await page.getByLabel('Select ' + title, { exact: true }).check()
+    await available.check()
+    await button(page, 'Preview assignments').click()
+    const booked = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/workspace') &&
+        r.request().postDataJSON()?.action === 'planReviews',
+    )
+    await button(page, 'Confirm and book').click()
+    expect((await booked).ok()).toBeTruthy()
+    const saved = (await call(page, { action: 'state' })).workspace
+    expect(saved.slots).toHaveLength(2)
+    expect(saved.slots[1].start).toBe(start + 1800000)
+    expect(
+      saved.items.find((i: { title: string }) => i.title === title)
+        .assignedReviewer,
+    ).toBe(saved.slots[1].reviewer)
+    await button(peer, 'Refresh').click()
+    await expect(
+      peer.getByRole('article').filter({ hasText: title }),
+    ).toBeVisible()
+    await expect(
+      peer.locator(
+        'article time[datetime="' +
+          new Date(saved.slots[1].start).toISOString() +
+          '"]',
+      ),
+    ).toBeVisible()
   } finally {
     await peer.close()
   }

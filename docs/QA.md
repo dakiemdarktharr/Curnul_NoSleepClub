@@ -131,3 +131,9 @@ Kiểm tra nâng cấp lược đồ cũ có phiếu, lịch sử, yêu cầu ph
 Đặt một thành viên toàn nhóm làm người duyệt A, thành viên B và người xem C. Kiểm tra cùng phản hồi chứa phiếu được giao ở A, phiếu tự viết ở B và ba trường chứng nhận ở C. Không trả bằng chứng C, danh sách vai trò của người khác hoặc quyền đánh giá SOP. Thử đặt lịch, xác minh và đọc hoạt động ở A. Hạ xuống thành viên, kiểm tra lịch cùng phân công mất hiệu lực và quyền tác giả giữ nguyên. Hạ tiếp xuống chỉ xem, kiểm tra đề cử, xuất lẻ phát lại và xuất lô. Tăng quyền lại không được tự phục hồi quyền đã thu hồi.
 
 Trên hai phiên Chromium ở 375 px, thử đặt vai trò ngay lúc thêm lại tác giả cũ với quyền chỉ xem. Lần đọc đầu tiên không được trả phiếu cũ. Thử cấp quyền duyệt, giao phiếu, xác minh, hạ quyền và kiểm tra lịch sử quyết định vẫn còn. Nhật ký SQLite ghi vai trò tại dự án cho cả phiếu nhận qua đề cử lẫn quyết định duyệt. Thử hạ quyền khi tác giả đã chọn tệp trong ví. Bấm tải phải nhận 409, không tải tệp và xóa nội dung không còn quyền xem.
+
+## Phân công một lô phiếu duyệt
+
+Đối chiếu đủ 512 ma trận ba người và ba phiếu với liệt kê toàn bộ cách ghép. Kiểm tra ưu tiên phủ đủ trước kinh nghiệm, người trùng, người bận, tự duyệt và giới hạn mỗi lô. Thử 12 phiếu cùng ca, sai phiên bản ở giữa lô, đổi quyền theo dự án, ca khác nhau và va chạm lịch. Không được lưu một phần lô lỗi.
+
+Ở 375 px, chọn hai phiếu với một người rảnh. Không hiện nút xác nhận khi còn thiếu. Bớt phiếu, xem trước rồi dùng phiên chủ nhóm đặt ca đó cho phiếu khác. Xác nhận bản cũ phải trả 409, xóa lựa chọn và hiển thị người đã bận khi chọn lại giờ. Đặt ca kế tiếp và kiểm tra giờ trên tài khoản người nhận.

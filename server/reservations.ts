@@ -1,6 +1,6 @@
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
-import type { Actor } from '../shared/work'
+import type { Actor, Item } from '../shared/work'
 
 export type Slot = {
   booking: string
@@ -79,6 +79,28 @@ export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
       reviewer: String(row.reviewer),
       start: Number(row.start),
     }))
+}
+
+// Keep booking identifiers and other reviewers' schedules owner-only.
+export function assignedSlots(
+  db: DatabaseSync,
+  actor: Actor,
+  items: readonly Item[],
+): { item: string; start: number }[] {
+  if (actor.role === 'owner' || actor.role === 'viewer') return []
+  const visible = new Set(
+    items
+      .filter((item) => item.assignedReviewer === actor.id)
+      .map((item) => item.id),
+  )
+  if (!visible.size || !initialized(db)) return []
+  return db
+    .prepare(
+      `SELECT item,start FROM review_slots WHERE reviewer=? AND rowid IN (${active(db)}) ORDER BY start,item`,
+    )
+    .all(actor.id, Date.now() - halfHour)
+    .filter((row) => visible.has(String(row.item)))
+    .map((row) => ({ item: String(row.item), start: Number(row.start) }))
 }
 
 // Call inside the transaction that changes or disables the account. A later

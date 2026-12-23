@@ -39,3 +39,7 @@ Chạy `npm run load:local` riêng sau các kiểm thử chức năng trên Node
 ## Vai trò toàn nhóm và dự án
 
 Đọc [quy tắc chuyển vai trò](BACKEND.md#vai-trò-riêng-cho-từng-dự-án). Giữ vai trò tài khoản khi xác thực phiên. Dùng server/projectPolicy.ts và server/projects.ts để kiểm tra riêng quyền tác giả, quyền duyệt và quyền xem chứng nhận. Không sử dụng vai trò dự án để mở quản trị nhóm hay SOP. Tệp nhóm cũ có thể chưa có cột role trong project_members. Kiểm thử cả lược đồ cũ và mới, bao gồm bộ chọn bản xuất và lịch duyệt.
+
+## Phân công một lô phiếu duyệt
+
+Chủ nhóm mở mục Lên lịch duyệt, chọn một ca 30 phút, các phiếu đang chờ chưa có người duyệt và những người xác nhận rảnh. Chọn Xem trước phân công. Nếu thiếu người, thêm người hoặc bớt phiếu. Chỉ sau khi xác nhận, người được giao mới thấy nội dung và giờ hẹn. Khi đổi ca sau khi lưu, gỡ lịch và quyền cũ ở từng phiếu theo nhu cầu. Thử bằng hai phiên riêng với dữ liệu giả.

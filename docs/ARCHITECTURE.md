@@ -81,3 +81,7 @@ Tác nhân chỉ ghi bản nháp. Tách nội dung tài liệu khỏi chỉ dẫ
 - Tách môi trường phát triển, thử nghiệm và vận hành. Chỉ dùng dữ liệu giả trong bản web tĩnh và CI. Giữ bí mật kết nối ở phía máy chủ. Kiểm tra chéo hai tổ chức và thử tình huống người tạo phiếu tự duyệt trước mỗi đợt phát hành.
 - Theo dõi độ trễ API, tuổi phiếu lâu nhất, lỗi đồng bộ, chi phí mỗi hồ sơ và số ca chuyển người theo nguyên nhân. Dùng mã tương quan để điều tra. Loại nội dung nguồn, danh tính và khóa truy cập khỏi log kỹ thuật.
 - Chuẩn bị công tắc tắt từng kết nối và AI. Khi có sự cố, dừng phát sinh yêu cầu mới, giữ hàng chờ, quay lại quy trình thủ công và đối chiếu mã sự kiện trước khi phát lại. Kiểm thử phục hồi bản sao lưu trên môi trường tách biệt. Chỉ mở lại sau khi chủ dữ liệu và vận hành xác nhận số liệu.
+
+## Phân công một lô phiếu duyệt
+
+Trình duyệt chủ nhóm dùng quy hoạch động trên các tập con của tối đa 12 phiếu. Với từng người rảnh, xét các phiếu đúng quyền, loại người tự duyệt và ca đã giữ. Tối đa hóa số phiếu ghép được rồi tối đa hóa số cặp có ít nhất một đóng góp đã xác minh cùng vai trò và dự án. Khối lượng đóng góp không tăng trọng số. Hai phiếu ngoài dự án cùng thuộc phạm vi chung. Chỉ xét lịch sử hiện có trong nhóm. Đây là tín hiệu tham khảo, không xác nhận trình độ hoặc hạn mức nghiệp vụ. Máy chủ kiểm tra quyền và lịch cho lô chủ nhóm xác nhận. Máy chủ không áp đặt lựa chọn theo kinh nghiệm.

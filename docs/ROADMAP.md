@@ -57,3 +57,7 @@ Máy chủ giới hạn người duyệt theo từng phiếu được giao và k
 ## Mốc 6 · Tranh chấp và tải
 
 Đã chạy kịch bản cục bộ một nhóm rồi mười nhóm đồng thời, mỗi nhóm 20 phiên giả lập. Hàng đợi giảm xung đột khi nhiều phiên dùng chung một tiến trình. Cần đo các tiến trình độc lập cùng ghi một nhóm, độ trễ của kho từ xa, thời gian chờ kéo dài và chi phí đọc ghi trên tải thực tế được cấp phép. Chưa dùng kết quả SQLite cục bộ làm căn cứ mở rộng pilot.
+
+## Phân công một lô phiếu duyệt
+
+Đã ghép phiếu theo quyền và kinh nghiệm có bằng chứng, kiểm tra trùng ca nội bộ và lưu nguyên lô sau xác nhận. Chủ nhóm khai báo người rảnh cho một ca. K05 còn cần đối chiếu lịch ngoài, độ mới dữ liệu, kỹ năng và hạn mức được đơn vị công nhận. Chưa nghiệm thu phân công chuỗi nghiệp vụ nhiều bước trên dữ liệu thật.

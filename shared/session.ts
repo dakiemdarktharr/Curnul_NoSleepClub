@@ -62,6 +62,7 @@ export interface WorkspaceData extends WorkSnapshot {
       at: string;
     }[];
   } | null;
+  assignedSlots?: { item: string; start: number }[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only

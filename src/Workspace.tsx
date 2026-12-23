@@ -27,6 +27,7 @@ import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
+import ReviewPlanner from "./ReviewPlanner";
 import Projects, {
   canContribute,
   memberRole,
@@ -41,6 +42,7 @@ type Panel =
   | "items"
   | "members"
   | "projects"
+  | "planner"
   | "audit"
   | "vnpt";
 
@@ -214,6 +216,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           if (
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
+              action === "planReviews" ||
               (action === "wallet" && result.error === "STALE_VERSION")) &&
             current &&
             action !== "state" &&
@@ -272,6 +275,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (action !== "state") setFeedback(action);
         return true;
       } catch {
+        if (action === "planReviews" && current) {
+          clear();
+          missingRecord = "UNAVAILABLE";
+          return false;
+        }
         if (action === "state" || action === "profile") clear();
         setError(action === "logout" ? "LOGOUT_FAILED" : "UNAVAILABLE");
         return false;
@@ -398,6 +406,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    planner: t("Plan reviews", "Lên lịch duyệt"),
     assessment: t("SOP review", "Đánh giá SOP"),
     profile: t("My profile", "Hồ sơ của tôi"),
     intake: t("Import samples", "Nhập dữ liệu mẫu"),
@@ -489,6 +498,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   );
   function record(item: Item) {
     const slot = data?.slots?.find((row) => row.item === item.id);
+    const appointment = data?.assignedSlots?.find(
+      (row) => row.item === item.id,
+    );
     const project = projects.find((p) => p.id === item.projectId);
     const reviewers =
       data?.members.filter(
@@ -541,6 +553,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           {item.author} · {work[item.role]} · v{item.version} ·{" "}
           {time(item.updated)}
         </p>
+        {!owner && reviewer && pending && appointment && (
+          <p className="ws-hint">
+            {t("Your review slot", "Lịch duyệt của bạn")} ·{" "}
+            <time dateTime={new Date(appointment.start).toISOString()}>
+              {time(new Date(appointment.start).toISOString())}
+            </time>{" "}
+            · {t("30 minutes, local time", "30 phút, giờ trên thiết bị")}
+          </p>
+        )}
         {item.linked && (
           <p className="ws-hint">
             {["expired", "changes", "declined"].includes(item.state)
@@ -1149,6 +1170,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "projects" && (
                   <Projects vi={vi} data={data} busy={busy} send={request} />
+                )}
+                {owner && panel === "planner" && (
+                  <ReviewPlanner
+                    vi={vi}
+                    data={data}
+                    busy={busy}
+                    send={request}
+                  />
                 )}
                 {owner && panel === "members" && (
                   <>

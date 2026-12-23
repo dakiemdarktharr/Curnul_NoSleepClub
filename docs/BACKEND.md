@@ -166,3 +166,9 @@ Trong **Dự án**, chọn vai trò ngay trước khi thêm một người hoặ
 | Người xem (viewer) | Chỉ xem tên, vai trò đóng góp và phiên bản chứng nhận được chia sẻ | Ẩn bằng chứng và hoạt động, hủy đề cử đang chờ, xóa phân công liên quan, thu hồi xác nhận, quyền xuất và chia sẻ của tác giả ở dự án này. |
 
 Khi đổi vai trò dự án, phiên đăng nhập giữ nguyên. Máy chủ xét quyền mới trong lần yêu cầu tiếp theo. Nội dung đã tải có thể còn trên thiết bị cho đến khi làm mới. Lệnh xuất bị từ chối do lựa chọn cũ sẽ tải lại phạm vi hiện hành. Nhóm cũ dùng vai trò toàn nhóm cho tới khi có vai trò dự án cụ thể. Cột mới được thêm trong giao dịch quản trị dự án. Bản khôi phục xóa các thành viên dự án cùng quyền riêng.
+
+## Phân công một lô phiếu duyệt
+
+Chỉ chủ nhóm gọi `planReviews` với `entries` gồm 1–12 đối tượng `{id, reviewer, start, version, revision}`. Cả lô dùng cùng mốc UTC tính bằng mili giây, tròn nửa giờ trong 14 ngày tới. Một người chỉ nhận một phiếu trong ca. Giới hạn 12 áp dụng cho mỗi lô. Các lô khác có thể dùng cùng giờ với người khác.
+
+Trong giao dịch SQLite, kiểm tra lại từng phiếu chưa giao và đang chờ, quyền hiện tại, tác giả, phiên bản và số sự kiện. Giao quyền xem trước khi giữ lịch ở số sự kiện mới. Nếu bất kỳ mục nào lỗi, hoàn tác toàn bộ lô. Xung đột có thể để lại nhật ký từ chối. Tải lại trạng thái khi kết quả không chắc chắn trước khi thử lại. `slots` đầy đủ chỉ dành cho chủ nhóm. Người duyệt nhận `assignedSlots` gồm mã phiếu và giờ bắt đầu cho lịch còn hiệu lực của mình.
