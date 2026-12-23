@@ -193,11 +193,20 @@ test('Scoped review authority does not grant workspace access and ends on downgr
     }
     await update('reviewer')
     await button(page, 'Contributions').click()
+    const sibling = await page.context().newPage()
+    await sibling.goto(page.url())
+    await expect(
+      sibling.getByText('Assigned · 0', { exact: true }),
+    ).toBeVisible()
     await page
       .getByLabel('Assign reviewer')
       .selectOption({ label: 'Demo Reader' })
     await button(page, 'Save assignment').click()
     await expect(button(page, 'Clear assignment')).toBeVisible()
+    await expect(
+      sibling.getByText('Assigned · 1', { exact: true }),
+    ).toBeVisible()
+    await sibling.close()
     await button(peer, 'Refresh').click()
     await expect(button(peer, 'Verify role')).toBeVisible()
     await expect(button(peer, 'SOP review')).toHaveCount(0)

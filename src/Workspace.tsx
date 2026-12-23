@@ -31,6 +31,7 @@ import { RecoverForm } from "./Recovery";
 import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
+import RecordInsights from "./RecordInsights";
 import WorkspaceStats from "./WorkspaceStats";
 import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
@@ -65,6 +66,7 @@ type Panel =
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [stats, setStats] = useState<ImportStats>();
+  const [snapshotAt, setSnapshotAt] = useState(Date.now);
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [mode, setMode] = useState<Auth>("login");
   const [panel, setPanel] = useState<Panel>("items");
@@ -547,7 +549,43 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           logoutIdentity.current = null;
           channel.current?.postMessage("session");
         }
-        if (action !== "logout") setData(next);
+        if (action !== "logout") {
+          const stamp = Number(res.headers.get("X-Curnul-Snapshot-At"));
+          setSnapshotAt(
+            Number.isSafeInteger(stamp) &&
+              stamp > 0 &&
+              stamp <= 8640000000000000
+              ? stamp
+              : Date.now(),
+          );
+          setData(next);
+        }
+        // Broadcast invalidation only. Each tab reloads its own authorized view.
+        const affectsRecords =
+          workAction ||
+          [
+            "acceptNomination",
+            "assignReviewer",
+            "planReviews",
+            "wallet",
+            "setAuthority",
+            "setAmount",
+            "reserve",
+            "release",
+            "setProjectMember",
+            "setProjectRole",
+            "createProject",
+            "setRole",
+            "remove",
+            "link",
+            "unlink",
+            "sync",
+            "import",
+            "pullFeeds",
+          ].includes(action);
+        if (next && affectsRecords) channel.current?.postMessage("records");
+        if (trialWrite && next?.trial?.stopped)
+          channel.current?.postMessage("trial-stop");
         if (
           action === "issueRecovery" ||
           action === "revokeRecovery" ||
@@ -700,6 +738,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return;
         if (event.data === "invites") {
           setInvite("");
+          return;
+        }
+        if (event.data === "records" || event.data === "trial-stop") {
+          const affected =
+            event.data === "records"
+              ? ["items", "profile"].includes(activePanel.current)
+              : activePanel.current === "assessment";
+          if (identity.current && affected) refresh();
           return;
         }
         if (event.data === "pilot") {
@@ -877,6 +923,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           data.actor.id,
         ),
     ) ?? [];
+  const records = visibleItems.filter((item) =>
+    canContribute(
+      item.projectId
+        ? projects.find((p) => p.id === item.projectId)?.role
+        : data?.actor.role,
+    ),
+  );
   const visibleIds = new Set(visibleItems.map((item) => item.id));
   const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
     <option key={r} value={r}>
@@ -1018,6 +1071,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     );
     return (
       <article
+        tabIndex={-1}
+        id={"record-" + item.id}
+        style={{ scrollMarginTop: "6rem" }}
         className="panel ws-box ws-stack"
         key={item.id + "-" + item.version + "-" + item.state}
       >
@@ -1720,17 +1776,28 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 {panel === "items" && (
                   <>
                     {data.actor.role !== "viewer" && (
-                      <WorkspaceStats
-                        vi={vi}
-                        items={visibleItems.filter((item) =>
-                          canContribute(
-                            item.projectId
-                              ? projects.find((p) => p.id === item.projectId)
-                                  ?.role
-                              : data.actor.role,
-                          ),
+                      <>
+                        <WorkspaceStats
+                          vi={vi}
+                          items={records}
+                          now={snapshotAt}
+                        />
+                        {records.length > 0 && (
+                          <RecordInsights
+                            key={data.sessionTag}
+                            vi={vi}
+                            items={records}
+                            now={snapshotAt}
+                            onOpen={(id) => {
+                              const target = document.getElementById(
+                                "record-" + id,
+                              );
+                              target?.focus({ preventScroll: true });
+                              target?.scrollIntoView({ block: "start" });
+                            }}
+                          />
                         )}
-                      />
+                      </>
                     )}
                     {!owner && projects.length > 0 && (
                       <section className="panel ws-box ws-stack">
@@ -1778,7 +1845,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         {editor()}
                       </details>
                     )}
-                    {visibleItems.map(record)}
+                    {records.map(record)}
                     {credentials.length > 0 && (
                       <h2>
                         {t("Shared credentials", "Chứng nhận được chia sẻ")}

@@ -117,6 +117,9 @@ export default async function handler(
           (result.cookie ? lifetime : 0) +
           (secure ? "; Secure" : ""),
       );
+    // Keep the server clock separate from the immutable workspace snapshot.
+    if (result.body.ok && result.body.workspace)
+      res.setHeader("X-Curnul-Snapshot-At", String(Date.now()));
     send(result.body.ok ? 200 : status[result.body.error] || 400, result.body);
   } catch (e) {
     const message = e instanceof Error ? e.message : "";

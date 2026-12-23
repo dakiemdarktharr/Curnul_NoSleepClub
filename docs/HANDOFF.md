@@ -93,3 +93,7 @@ Bật khóa trong Thành viên, kiểm tra lại trạng thái bằng phiên kh�
 Trang gốc dùng lịch 3D, nút 2D và phím mũi tên cho các ngày bị che. Đổi nhóm trên biểu đồ tròn, đổi tuần và tháng ở biểu đồ cột. Các số trong demo đến từ dữ liệu trình duyệt. Vào `/#workspace` để kiểm tra dữ liệu theo quyền máy chủ. Xem [quy trình tính giờ](BACKEND.md#diễn-tập-so-sánh-sop) và [QA](QA.md) trước khi sửa phương pháp, gợi ý, cách tính thời gian hoặc cơ chế chuyển ca.
 
 Khi tập duyệt, chủ nhóm chỉ mở lô sau khi những người thử đã sẵn sàng. Hành động mở là một lần duy nhất. Không chạy song song phiên bản cũ chưa kiểm tra mốc mở trên cùng nhóm. Nếu thiết bị còn bản cũ, tải lại trang trước khi nhận ca. Sau phục hồi, chỉ mở lô mới nếu lô nguồn chưa bị dừng. Đối chiếu sổ sự cố ngoài hệ thống trước khi mở vì bản sao không ghi nhận sự cố xảy ra sau lúc sao lưu. Lô cũ đang chạy giữ thời gian từ lúc nhận và để trống phần chưa đo.
+
+### Xem thống kê từ máy chủ
+
+Đăng nhập, tạo phiếu mẫu và chọn Đóng góp. Chọn một trạng thái, chọn ngày hoặc khoảng ngày và mở phiếu từ bảng. Người xem chứng nhận không có bảng này. Tab cùng phiên trên trình duyệt hỗ trợ BroadcastChannel tự tải lại sau khi nhận tín hiệu thay đổi. Thiết bị khác cần tải lại. Tổng quan ở trang gốc vẫn là demo cục bộ.

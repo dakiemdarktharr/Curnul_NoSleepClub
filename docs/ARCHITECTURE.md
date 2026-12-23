@@ -111,3 +111,7 @@ Bảng SQLite `trial_releases` ghi một mốc mở hàng đợi trên mỗi phi
 ### Trạng thái dừng SOP
 
 Máy chủ ghi trial_stops theo phiên bản bộ ca trong cùng giao dịch với quyết định và nhật ký. Đổi thuật toán không mở lại lô. Khi gần đầy, giao dịch dừng được dùng vùng dự phòng trong giới hạn 4 MiB. Trạng thái cuối loại bỏ nhiệm vụ, gợi ý và điểm ở cả hai đường đọc. Người duyệt chỉ nhận thời điểm dừng. Phục hồi giữ chốt và kiểm tra quyết định cũ trước khi xóa hàng đợi. Định dạng cũ chỉ hỗ trợ một lô có một bộ nhãn đã khóa. Dữ liệu mơ hồ khiến phục hồi bị từ chối.
+
+### Phạm vi thống kê
+
+Máy chủ trả tiêu đề HTTP X-Curnul-Snapshot-At theo mili giây cùng các phiếu đã lọc theo tài khoản, dự án và hạn mức. Máy khách kiểm tra lại hạn quyền, dùng chung tập phiếu với danh sách và tính theo ngày Việt Nam. Cột 7 và 30 ngày gom từng ngày, cột 90 ngày gom 6 ngày. Mỗi phiếu thuộc một cột, kể cả khi có nhiều phiên bản. Lịch cá nhân dùng sự kiện theo ngày và có thể có tổng khác. Không lưu nội dung hoặc bộ lọc vào bộ nhớ trình duyệt.

@@ -220,6 +220,14 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     ).toBeVisible()
     await mobile.getByLabel('Hourly assumption (VND)').fill('100000')
     // A late incident can retire a completed report without republishing its scores.
+    const sibling = await page.context().newPage()
+    peers.push(sibling)
+    await sibling.goto(origin + '/#workspace')
+    await btn(sibling, 'SOP review').click()
+    await btn(sibling, 'Timed comparison').click()
+    await expect(
+      sibling.getByRole('heading', { name: 'Comparison summary' }),
+    ).toBeVisible()
     const stopButton = btn(page, 'Stop comparison')
     await expect(stopButton).toBeDisabled()
     await page
@@ -233,6 +241,12 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await expect(
       page.getByRole('heading', { name: 'Comparison stopped' }),
     ).toBeVisible()
+    await expect(
+      sibling.getByRole('heading', { name: 'Comparison stopped' }),
+    ).toBeVisible()
+    await expect(
+      sibling.getByRole('heading', { name: 'Comparison summary' }),
+    ).toHaveCount(0)
     const ended = await owner('stopTrials', {
       trialRevision,
       releasedAt,

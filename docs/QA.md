@@ -187,3 +187,7 @@ Kiểm tra quyền mở lô, hủy xác nhận, mở lặp, lệnh nhận thiế
 ### Dừng lô
 
 Kiểm tra dừng thủ công, quyền chủ nhóm, xác nhận và hủy, gửi lại, bắt lỗi tự động, bảo vệ điểm và nhãn, từ chối nhiệm vụ cũ. Chạy tests/dr.test.ts với bản đã có chốt và bản cũ chứa quyết định trước khi áp dụng quy tắc. Kiểm tra cả khi vượt ngưỡng ghi thường. Trong e2e/trials.spec.ts, sau 90 lượt, dừng và tải lại từ phiên người duyệt để kiểm tra kết quả biến mất.
+
+### Biểu đồ phiếu
+
+Đối chiếu số phiếu theo lần cập nhật cuối với bảng, gồm ngày sát nửa đêm ở Việt Nam, ngày nhuận và thời điểm tương lai. Chạy workspace.spec.ts ở 375 px với ba khoảng thời gian, lọc trạng thái và chuyển tiêu điểm đến phiếu. Kiểm tra cập nhật ở tab thứ hai khi tạo phiếu, phân công người duyệt và dừng lô SOP.

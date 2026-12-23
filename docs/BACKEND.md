@@ -266,3 +266,7 @@ Lô cũ đã có lượt nhận nhưng thiếu mốc mở được tiếp tục 
 ### Xử lý sự cố diễn tập
 
 Chủ nhóm chọn Stop reason rồi Stop comparison, xác nhận sự cố nghiệp vụ, quyền riêng tư hoặc tính trùng. Có thể dừng cả sau lượt thứ 90. Khi máy chủ tự dừng, kiểm tra nhật ký stopTrials. Ghi nhận nguyên nhân và biện pháp khắc phục trong sổ sự cố hạn chế truy cập. Không điền dữ liệu cá nhân vào nhật ký. Yêu cầu các phiên khác tải lại và ngừng dùng kết quả cũ. Dừng lô không thu hồi bản tải xuống và không khóa chia sẻ toàn nhóm. Nếu cần, bật khóa pilot riêng. Kiểm tra sổ sự cố khi khôi phục bản lưu trước thời điểm dừng. Cách ly nhóm phục hồi nếu thiếu chốt. Không tái sử dụng bộ ca đã dừng. Chỉ chạy lại sau khi điều tra, sửa và có bộ ca độc lập.
+
+### Độ mới của biểu đồ
+
+Mỗi phản hồi workspace có tiêu đề HTTP X-Curnul-Snapshot-At. Mốc này chỉ dùng cho hiển thị thời gian. Mọi thao tác vẫn kiểm tra quyền và phiên bản trên máy chủ. Tín hiệu records và trial-stop giữa các tab không mang dữ liệu phiếu, danh tính hoặc lý do dừng. Không có đồng bộ đẩy giữa các thiết bị. Khi nghi ngờ sai lệch hoặc chưa nhận cập nhật, tải lại trước khi đối chiếu.

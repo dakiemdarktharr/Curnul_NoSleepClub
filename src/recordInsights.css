@@ -1,0 +1,253 @@
+.ws .ri {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  color: #1f1e20;
+}
+.ri [data-state="pending"] {
+  --ri-state: #ff743e;
+}
+.ri [data-state="verified"] {
+  --ri-state: #b6a4ff;
+}
+.ri [data-state="changes"] {
+  --ri-state: #e6b339;
+}
+.ri [data-state="declined"] {
+  --ri-state: #363139;
+}
+.ri [data-state="expired"] {
+  --ri-state: #8499a1;
+}
+.ri-line,
+.ri-ranges,
+.ri-legend,
+.ri-pages,
+.ri-state,
+.ri-open,
+.ri-clear,
+.ri-legend button {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ri-line {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.ri .ri-line h2 {
+  font-size: 20px;
+  font-weight: 575;
+  letter-spacing: -0.04em;
+}
+.ri-ranges {
+  border-radius: 24px;
+  background: #eae7e2;
+  padding: 3px;
+  gap: 2px;
+}
+.ri-ranges button,
+.ri-legend button,
+.ri-clear {
+  padding: 6px 12px;
+  border-radius: 24px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.5;
+  min-height: 32px;
+}
+.ri-ranges button[aria-pressed="true"] {
+  background: #222124;
+  color: #fff;
+}
+.ri-legend {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.ri-legend button {
+  padding-inline: 9px;
+  border: 1px solid transparent;
+}
+.ri-legend button:hover,
+.ri-ranges button:hover:not([aria-pressed="true"]),
+.ri-pages button:hover:enabled {
+  background: #eae6e2;
+}
+.ri-legend button[aria-pressed="true"] {
+  border-color: #413e42;
+}
+.ri-dot {
+  width: 10px;
+  height: 10px;
+  flex: none;
+  border-radius: 3px;
+  background: var(--ri-state);
+}
+.ri-chart {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px;
+  font-size: 11px;
+  color: #625d61;
+}
+.ri-axis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-align: right;
+  height: 128px;
+  margin-top: 14px;
+}
+.ri-scroller {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+}
+.ri-columns {
+  display: grid;
+  background: linear-gradient(#d9d4ce 1px, transparent 1px) 0 22px/100% 56px;
+}
+.ri-columns button {
+  min-width: 0;
+  display: grid;
+  grid-template-rows: 112px 30px;
+  padding-top: 22px;
+  justify-items: center;
+  border-radius: 9px;
+  position: relative;
+}
+.ri-columns button:hover {
+  background: rgb(25 22 30 / 5%);
+}
+.ri-columns button[aria-pressed="true"] {
+  background: rgb(182 164 255 / 21%);
+  box-shadow: inset 0 0 0 1px #51416d;
+}
+.ws .ri-columns button:focus-visible {
+  outline: 2px solid #251e34;
+  outline-offset: -2px;
+}
+.ri-stack {
+  display: flex;
+  flex-direction: column-reverse;
+  width: min(70%, 56px);
+}
+.ri-stack span {
+  flex: none;
+  background: var(--ri-state);
+}
+.ri-stack span:last-of-type {
+  border-radius: 5px 5px 0 0;
+}
+.ri-stack b {
+  font-size: 11px;
+  font-weight: 640;
+  color: #252329;
+  height: 20px;
+  flex: none;
+}
+.ri-tick {
+  align-self: center;
+  white-space: nowrap;
+}
+.ri-result,
+.ri-empty {
+  font-size: 13px;
+}
+.ri-result {
+  min-height: 32px;
+}
+.ri-clear {
+  background: #e6dfff;
+}
+.ri table {
+  font-size: 13px;
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  margin-top: -12px;
+}
+.ri :is(th, td) {
+  padding: 5px 0;
+  border-bottom: 1px solid #dedad4;
+}
+.ri th {
+  font-size: 12px;
+  font-weight: 520;
+  color: #645e61;
+}
+.ri th:first-child {
+  width: 18%;
+}
+.ri th:last-child {
+  width: 24%;
+}
+.ri-open {
+  min-height: 36px;
+  max-width: 96%;
+  font-weight: 580;
+  text-align: left;
+}
+.ri-open span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.ri-open:hover span {
+  text-decoration: underline;
+}
+.ri-state {
+  line-height: 1.25;
+  font-size: 12px;
+}
+.ri-pages {
+  justify-content: flex-end;
+  font-size: 12px;
+}
+.ri-pages button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid #cbc6be;
+}
+@media (max-width: 660px) {
+  .ri .ri-line h2 {
+    font-size: 17px;
+  }
+  .ri-ranges button {
+    padding-inline: 8px;
+  }
+  .ri-legend {
+    gap: 2px;
+  }
+  .ri-legend button {
+    padding-inline: 7px;
+  }
+  .ri th:first-child {
+    width: 22%;
+  }
+  .ri th:last-child {
+    width: 33%;
+  }
+  .ri-open span {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .ri-state {
+    gap: 5px;
+  }
+  .ri time {
+    font-size: 12px;
+  }
+  .ri-tick {
+    font-size: 10px;
+  }
+}

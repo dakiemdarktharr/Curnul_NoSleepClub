@@ -101,3 +101,7 @@ K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cù
 ### Điều kiện dừng diễn tập
 
 Đã có chốt dừng theo bộ ca. Quy ước nội bộ ban đầu coi hai tình huống là nghiêm trọng khi chốt câu trả lời. Người duyệt kết luận không đổi dù nhãn chuẩn có thay đổi, hoặc kết luận có hay không thay đổi khi nhãn chuẩn chưa đủ căn cứ. Chuyển ca không kích hoạt chốt. Chủ nhóm vẫn phải theo dõi các sự cố khác. Cần đơn vị nghiệp vụ xác nhận tiêu chí, điều tra nguyên nhân và chuẩn bị bộ ca độc lập trước lần đo tiếp theo.
+
+### Mốc 1 · Biểu đồ của nhóm đã đăng nhập
+
+Trong mục Đóng góp, xem các phiếu theo lần cập nhật cuối và trạng thái hiện tại trong 7, 30 hoặc 90 ngày. Có thể đi từ một cột đến từng phiếu. Đây là ảnh chụp trạng thái tại thời điểm tải. Không dùng biểu đồ để kết luận về năng suất của từng người.

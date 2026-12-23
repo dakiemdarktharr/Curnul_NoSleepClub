@@ -1,27 +1,21 @@
 import type { Item } from "../shared/work";
 import "./workspaceStats.css";
 
-// Each visible record contributes to at most one bar, by its latest update.
-function recentUpdates(items: Item[]) {
-  const day = (ms: number) => Math.floor((ms + 7 * 3600000) / 86400000);
-  const today = day(Date.now());
-  const days = Array<number>(7).fill(0);
-  for (const item of items) {
-    const ago = today - day(Date.parse(item.updated));
-    if (ago >= 0 && ago < days.length) days[days.length - 1 - ago]++;
-  }
-  return days;
-}
+import { recordInsights } from "./recordInsightsData";
 
 export default function WorkspaceStats({
   vi,
   items,
+  now,
 }: {
   vi: boolean;
   items: Item[];
+  now: number;
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
-  const days = recentUpdates(items);
+  const days = recordInsights(items, 7, now).buckets.map(
+    (bucket) => bucket.ids.length,
+  );
   const peak = Math.max(1, ...days);
   const updated = days.reduce((total, n) => total + n, 0);
   const pending = items.filter((item) => item.state === "pending");
