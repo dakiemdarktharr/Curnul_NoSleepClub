@@ -1,3 +1,4 @@
+import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import {
   effectiveScopes,
@@ -76,6 +77,14 @@ function fields(input: Input) {
     evidence: text(input.evidence, 1500),
   }
 }
+// Generated evidence sources are opaque IDs; only manual sources carry user text.
+function manualFields(input: Input) {
+  const values = fields(input)
+  assertPublicText(values.title)
+  assertPublicText(values.source)
+  assertPublicText(values.evidence)
+  return values
+}
 function canReview(actor: Actor) {
   return actor.role === 'reviewer' || actor.role === 'owner'
 }
@@ -132,11 +141,16 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     `,
       )
       .all(allowed.view)
-    result.credentials = rows.map((row) => ({
-      name: String(row.name),
-      role: row.role as WorkRole,
-      version: Number(row.version),
-    }))
+    result.credentials = rows
+      .filter(
+        (row) =>
+          typeof row.name === 'string' && !privacyFindings(row.name).length,
+      )
+      .map((row) => ({
+        name: String(row.name),
+        role: row.role as WorkRole,
+        version: Number(row.version),
+      }))
   }
   if (actor.role === 'viewer') return result
   if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
@@ -205,7 +219,7 @@ function apply(
     if (item.linked) fail('INVALID_STATE')
     if (String(input.source).trim().startsWith('evidence:'))
       fail('INVALID_INPUT')
-    Object.assign(item, fields(input))
+    Object.assign(item, manualFields(input))
     delete item.assignedReviewer
     delete item.amount
     item.version++
@@ -225,6 +239,7 @@ function apply(
       action === 'changes' || (action === 'decline' && input.note)
         ? text(input.note, 600)
         : ''
+    if (item.note) assertPublicText(item.note)
     item.reviewer = actor.name
     item.state =
       action === 'verify'
@@ -257,6 +272,7 @@ function apply(
       break
     case 'share':
       if (!item.granted || !item.confirmed || item.shared) fail('INVALID_STATE')
+      assertPublicText(item.author)
       item.shared = true
       break
     case 'unshare':
@@ -265,6 +281,7 @@ function apply(
       break
     case 'export':
       if (!privateCredential(item)) fail('INVALID_STATE')
+      assertPublicText(item.author)
       break
     default:
       fail('INVALID_INPUT')
@@ -331,6 +348,7 @@ export function work(
         id: String(entry.item),
         version: Number(entry.version),
       }
+      if (action === 'share') assertPublicText(current.author)
       // Never cache or replay a revoked credential. Reauthorize against the current row.
       if (action === 'export') {
         apply(current, actor, 'export', input)
@@ -350,7 +368,7 @@ export function work(
       id: randomUUID(),
       authorId: actor.id,
       author: actor.name,
-      ...fields(input),
+      ...manualFields(input),
       ...(projectId ? { projectId } : {}),
       version: 1,
       state: 'pending',
@@ -481,6 +499,7 @@ export function createFromEvidence(
   },
 ): string {
   if (actor.role !== 'member' && actor.role !== 'reviewer') fail('FORBIDDEN')
+  assertPublicText(proposal.title)
   const role = projectRole(db, actor, proposal.projectId)
   if (role !== 'member' && role !== 'reviewer') fail('FORBIDDEN')
   const item: RecordData = {

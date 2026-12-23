@@ -1,3 +1,5 @@
+import { assertPublicText } from "./privacy.js";
+
 export type Sample = {
   source: "ticket" | "sop";
   rows: { id: string; title: string; version: number }[];
@@ -62,6 +64,7 @@ export function parseSample(value: unknown): Sample {
         /\d{7}/.test(title)
       )
         invalid();
+      assertPublicText(title);
       seen.add(id);
       return { id, title: title.normalize("NFC"), version };
     }),

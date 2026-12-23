@@ -1,3 +1,4 @@
+import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { checkPull, importFeeds, latestFeedSync } from "./feedSync.js";
 import {
@@ -283,7 +284,12 @@ export async function execute(
             /[\p{Cc}\p{Cf}\p{Cs}]/u.test(name))
         )
           fail("INVALID_INPUT");
-        if (a === "register") init(db, field(input.organization), code);
+        if (a !== "login") assertPublicText(name);
+        if (a === "register") {
+          const organization = field(input.organization);
+          assertPublicText(organization);
+          init(db, organization, code);
+        }
         let actor: Actor;
         if (a === "login") {
           const user = db

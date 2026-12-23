@@ -6,6 +6,7 @@ import {
   dropAuthorities,
   type Authority,
 } from './authority.js'
+import { assertPublicText } from '../shared/privacy.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
@@ -273,6 +274,7 @@ export function mutateProject(
         throw Error('INVALID_INPUT')
       if (!name || name.length > 80 || /[\u0000-\u001f\u007f]/.test(name))
         throw Error('INVALID_INPUT')
+      assertPublicText(name)
       if (
         db
           .prepare('SELECT name FROM projects')

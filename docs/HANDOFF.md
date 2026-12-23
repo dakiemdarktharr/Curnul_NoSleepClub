@@ -73,3 +73,7 @@ Chỉ nhập số tiền giả. Việc duyệt xác nhận phần đóng góp tr
 Đăng nhập chủ nhóm, mở mục nhập mẫu và chọn Mẫu từ GitHub. Lấy bản 1, đối chiếu sáu bản ghi rồi xác nhận ghép DEMO-T-801 với DEMO-S-801. Lấy bản 2 và kiểm tra liên kết vừa tạo đã được gỡ vì phiếu đổi nội dung. Lấy lại bản 2 không tạo thêm kết quả. Lấy bản 1 lần nữa không hạ phiên bản mới hơn.
 
 Để phát hành bộ mẫu khác, rà dữ liệu giả trước, ghim commit riêng trong server/feeds.ts và cập nhật giá trị SHA-256 theo đúng byte từ Git. Cập nhật bài kiểm thử, mô phỏng ở scripts/preview.mjs và mô tả trên giao diện cùng lúc. Không thêm địa chỉ hệ thống thật vào luồng demo.
+
+## Cảnh báo nội dung nhạy cảm
+
+Tạo phiếu bằng dữ liệu giả. Thử nhập demo@example.invalid vào bằng chứng. Trình duyệt báo loại dữ liệu cần bỏ và giữ bản nháp cho người viết tự sửa. Với tệp mẫu, cảnh báo nêu số dòng cần kiểm tra. Sau khi đổi tệp, phải xác nhận lại. Nếu tên trên chứng nhận cũ bị chặn, vẫn có thể ngừng chia sẻ hoặc rút quyền. Chưa có quy trình sửa tên đã được xác minh. Không sử dụng dữ liệu thật để thử bộ lọc.

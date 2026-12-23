@@ -1,3 +1,5 @@
+import { privacyFindings } from "../shared/privacy";
+import { PrivacyWarning } from "./Privacy";
 import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { WorkRole } from "../shared/work";
@@ -63,7 +65,9 @@ export default function Nominations({ vi, data, send, busy }: Props) {
   ];
   const title = summary.trim().normalize("NFKC");
   const normalized = title.toLowerCase();
+  const findings = privacyFindings(title);
   const valid =
+    !findings.length &&
     title.length > 0 &&
     title.length <= 100 &&
     /^[\p{L}\p{N}][\p{L}\p{M}\p{N} .,'()–_-]*$/u.test(title) &&
@@ -185,7 +189,7 @@ export default function Nominations({ vi, data, send, busy }: Props) {
                   required
                   value={summary}
                   onChange={(e) => setSummary(e.target.value)}
-                  aria-describedby={helpId}
+                  aria-describedby={helpId + " " + helpId + "-privacy"}
                   aria-invalid={!!summary && !valid}
                   placeholder={t(
                     "Reported a settlement issue",
@@ -199,7 +203,12 @@ export default function Nominations({ vi, data, send, busy }: Props) {
                   "Tối đa 100 ký tự. Chỉ dùng nội dung giả lập, bỏ tên, mã định danh và chi tiết nội bộ.",
                 )}
               </small>
-              {summary && !valid && (
+              <PrivacyWarning
+                id={helpId + "-privacy"}
+                vi={vi}
+                findings={findings}
+              />
+              {summary && !valid && !findings.length && (
                 <p className="ws-error" role="alert">
                   {t(
                     "Remove identifiers or special characters.",

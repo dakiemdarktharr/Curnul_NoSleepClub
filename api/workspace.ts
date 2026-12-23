@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { execute, lifetime } from "../server/service.js";
 const status: Record<string, number> = {
   INVALID_INPUT: 400,
+  SENSITIVE_CONTENT: 422,
   INVALID_STATE: 409,
   INVALID_LOGIN: 401,
   INVALID_RECOVERY: 401,

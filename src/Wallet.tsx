@@ -1,4 +1,6 @@
 import { ScopeName } from "./Projects";
+import { privacyFindings } from "../shared/privacy";
+import { BlockedCredential } from "./Privacy";
 import type { WorkspaceData } from "../shared/session";
 import { useRef, useState } from "react";
 import { Download, FileCheck2 } from "lucide-react";
@@ -83,7 +85,9 @@ export function WalletExport({
 }) {
   const t = (a: string, b: string) => (vi ? b : a);
   const [picks, setPicks] = useState<string[]>([]);
-  const candidates = items.filter((i) => exportable(i, uid));
+  const eligible = items.filter((i) => exportable(i, uid));
+  const candidates = eligible.filter((i) => !privacyFindings(i.author).length);
+  const blocked = eligible.length !== candidates.length;
   const key = (i: Item) => JSON.stringify(reference(i));
   const selected = candidates.filter((i) => picks.includes(key(i)));
   return (
@@ -104,13 +108,16 @@ export function WalletExport({
           )}
         </small>
       )}
+      {blocked && <BlockedCredential vi={vi} />}
       {!candidates.length ? (
-        <small>
-          {t(
-            "No exportable credentials yet. Review, contributor consent and export permission are required.",
-            "Chưa có chứng nhận đủ điều kiện. Cần xác minh, nhận ghi công và quyền xuất.",
-          )}
-        </small>
+        !blocked && (
+          <small>
+            {t(
+              "No exportable credentials yet. Review, contributor consent and export permission are required.",
+              "Chưa có chứng nhận đủ điều kiện. Cần xác minh, nhận ghi công và quyền xuất.",
+            )}
+          </small>
+        )
       ) : (
         <>
           <b>{t("Choose up to 50 contributions", "Chọn tối đa 50 đóng góp")}</b>

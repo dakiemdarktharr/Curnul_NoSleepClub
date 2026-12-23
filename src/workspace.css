@@ -196,6 +196,14 @@
 .ws-error {
   background: #ffebe9;
 }
+.ws-privacy-field {
+  min-width: 0;
+}
+.ws [data-privacy]:not([hidden]) {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.5;
+}
 .ws-status {
   position: fixed;
   bottom: 20px;

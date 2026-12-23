@@ -159,3 +159,7 @@ Kiểm tra chưa đặt số tiền, thiếu quyền, sai vai trò, vượt đú
 ## Đồng bộ hai nguồn mẫu qua GitHub
 
 Bộ E2E trên cổng 4176 dùng tệp mẫu cục bộ để mô phỏng lần đầu SOP trả 503. Kiểm tra không có hàng chờ mới hoặc dấu thành công. Thử lại, ghép cặp, tải bản tiếp theo, phát lại và tải bản cũ. Ghi riêng kết quả trên Vercel dùng GitHub thật. Kiểm tra thêm trường hợp nội dung khác cùng phiên bản ở nguồn thứ hai, đăng xuất hoặc thêm bản ghi trong lúc đang chờ mạng. Không ghi một phần. Không tự thử lại khi chưa xác nhận kết quả ghi.
+
+## Cảnh báo nội dung nhạy cảm
+
+Bộ kiểm thử công khai tests/privacy.test.ts gồm 37 ví dụ cần cảnh báo và 13 ví dụ đối chứng do nhóm tự soạn. Kiểm tra thêm dạng Unicode phân rã và ký tự ẩn. Đây là ca hồi quy, không dùng để công bố độ chính xác. Thử trường bằng chứng trên 375 px, kiểm tra không gửi POST khi bị cảnh báo. Gửi trực tiếp mẫu qua API và kiểm tra mã 422 cùng trạng thái không đổi. Thay tệp đã xác nhận bằng tệp có dòng thứ hai chứa mã OTP giả, kiểm tra xóa xác nhận và không lặp lại nội dung trong cảnh báo. Nút từ chối cũng phải chặn ghi chú bị gắn cờ.

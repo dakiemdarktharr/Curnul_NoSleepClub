@@ -1,4 +1,6 @@
 import { useId, useRef, useState } from "react";
+import { privacyFindings, type PrivacyKind } from "../shared/privacy";
+import { PrivacyWarning } from "./Privacy";
 
 import { parseSample, type ImportStats, type Sample } from "../shared/import";
 import type { WorkspaceData } from "../shared/session";
@@ -138,17 +140,34 @@ function sampleUrl(source: Source) {
   );
 }
 
-async function readSample(file: File): Promise<Sample> {
+type FileWarning = { findings: PrivacyKind[]; rows: number[] };
+
+async function readSample(file: File): Promise<Sample | FileWarning> {
   if (!file.size || file.size > 12 * 1024) throw Error("size");
   const value = JSON.parse(
     new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer()),
   );
+  // Check before schema validation, since some contact details also violate
+  // the sample title format. Never put flagged titles in preview state.
+  if (Array.isArray(value?.rows) && value.rows.length <= 20) {
+    const rows: number[] = [];
+    const findings = new Set<PrivacyKind>();
+    for (const [i, row] of value.rows.entries()) {
+      if (typeof row?.title !== "string") continue;
+      const kinds = privacyFindings(row.title);
+      if (kinds.length) rows.push(i + 1);
+      for (const kind of kinds) findings.add(kind);
+    }
+    if (rows.length) return { findings: [...findings], rows };
+  }
   return parseSample(value);
 }
 
 function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [sample, setSample] = useState<Sample | null>(null);
+  const [warning, setWarning] = useState<FileWarning | null>(null);
+  const warningId = useId();
   const [approved, setApproved] = useState(false);
   const [error, setError] = useState("");
   const request = useRef(0);
@@ -157,12 +176,15 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
   async function select(file?: File) {
     const sequence = ++request.current;
     setSample(null);
+    setWarning(null);
     setApproved(false);
     setError("");
     if (!file) return;
     try {
       const next = await readSample(file);
-      if (sequence === request.current) setSample(next);
+      if (sequence !== request.current) return;
+      if ("findings" in next) setWarning(next);
+      else setSample(next);
     } catch (e) {
       if (sequence === request.current)
         setError(e instanceof Error ? e.message : "format");
@@ -190,10 +212,21 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
         {t("Sample JSON file", "Tệp JSON mẫu")}
         <input
           type="file"
+          aria-invalid={!!warning || !!error}
+          aria-describedby={warningId}
           accept=".json,application/json"
-          onChange={(e) => void select(e.target.files?.[0])}
+          onChange={(e) => {
+            void select(e.target.files?.[0]);
+            e.target.value = "";
+          }}
         />
       </label>
+      <PrivacyWarning
+        id={warningId}
+        vi={vi}
+        findings={warning?.findings ?? []}
+        rows={warning?.rows}
+      />
       {error && (
         <p role="alert" className="ws-error">
           {error === "size"

@@ -1,4 +1,5 @@
 import { scopes, projectChoice, requireMember } from './projectPolicy.js'
+import { assertPublicText } from '../shared/privacy.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, WorkRole } from '../shared/work.js'
@@ -115,6 +116,7 @@ function summary(input: unknown, privateFields: string[]) {
     if (field && (shortCode ? tokens.has(field) : title.includes(field)))
       throw Error('INVALID_INPUT')
   }
+  assertPublicText(input.trim())
   return input.trim()
 }
 

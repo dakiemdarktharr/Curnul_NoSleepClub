@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { privacyFindings } from "../shared/privacy";
+import { PrivacyWarning } from "./Privacy";
+import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { Actor } from "../shared/work";
 import { ReviewLimits } from "./ReviewLimits";
@@ -191,12 +193,14 @@ function ProjectRole({
 }
 
 export default function Projects({ vi, data, busy, send }: Props) {
+  const privacyId = useId();
   const [draft, setDraft] = useState("");
   const [controlled, setControlled] = useState(false);
   if (data.actor.role !== "owner") return null;
   const t = (en: string, vn: string) => (vi ? vn : en);
   const members = data.members.filter((m) => m.role !== "owner");
   const name = draft.trim().normalize("NFC");
+  const findings = privacyFindings(name);
   const duplicate = data.projects.some(
     (project) => project.name.toLowerCase() === name.toLowerCase(),
   );
@@ -234,6 +238,7 @@ export default function Projects({ vi, data, busy, send }: Props) {
               !busy &&
               name &&
               !duplicate &&
+              !findings.length &&
               (await send("createProject", { name, controlled }))
             ) {
               setDraft("");
@@ -249,7 +254,8 @@ export default function Projects({ vi, data, busy, send }: Props) {
               maxLength={80}
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
-              aria-invalid={duplicate}
+              aria-invalid={duplicate || !!findings.length}
+              aria-describedby={privacyId}
             />
           </label>
           <label className="ws-limit-toggle">
@@ -260,7 +266,10 @@ export default function Projects({ vi, data, busy, send }: Props) {
             />
             {t("Require review limits", "Bắt buộc hạn mức duyệt")}
           </label>
-          <button className="btn primary" disabled={busy || !name || duplicate}>
+          <button
+            className="btn primary"
+            disabled={busy || !name || duplicate || !!findings.length}
+          >
             {t("Create project", "Tạo dự án")}
           </button>
         </form>
@@ -270,6 +279,7 @@ export default function Projects({ vi, data, busy, send }: Props) {
             "Không thể đổi lựa chọn này sau khi tạo dự án. Khi bật hạn mức, chủ sở hữu đặt số tiền giả lập cho từng phiếu. Chỉ người duyệt độc lập có hạn mức phù hợp được quyết định.",
           )}
         </small>
+        <PrivacyWarning vi={vi} findings={findings} id={privacyId} />
         {duplicate && (
           <small className="ws-danger" role="alert">
             {t(

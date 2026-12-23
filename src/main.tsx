@@ -1,3 +1,4 @@
+import { privacyFindings } from "../shared/privacy";
 import { WalletReader } from "./Wallet";
 import Workspace from "./Workspace";
 import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
@@ -248,6 +249,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
     close();
   }
   const sensitive = (s: string) =>
+    privacyFindings(s).length > 0 ||
     /@|\d{7}|secret|customer|password|khách hàng|mật khẩu/i.test(s);
   const badge = (state: State) => (
     <span className={"badge " + state}>

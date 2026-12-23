@@ -1,3 +1,5 @@
+import { BlockedCredential, PrivacyField, safeToSend } from "./Privacy";
+import { privacyFindings } from "../shared/privacy";
 import {
   useCallback,
   useEffect,
@@ -149,6 +151,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     PASSWORD_LIMITED: t(
       "Too many attempts. Wait five minutes before trying again.",
       "Bạn đã thử quá nhiều lần. Hãy chờ năm phút rồi thử lại.",
+    ),
+    SENSITIVE_CONTENT: t(
+      "Sensitive content detected. Remove personal or internal details and try again.",
+      "Phát hiện dữ liệu nhạy cảm. Hãy bỏ thông tin cá nhân hoặc nội bộ rồi thử lại.",
     ),
     INVALID_INPUT: t(
       "Check the fields and use fictional examples only.",
@@ -622,6 +628,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       const form = e.currentTarget;
+      if (!safeToSend(form)) return;
       const values = Object.fromEntries(new FormData(form));
       if (action === "login") {
         if (!values.otp) delete values.otp;
@@ -756,15 +763,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         />
       )}
       <div className="ws-grid">
-        <label>
-          {t("Contribution title", "Tên đóng góp")}
-          <input
-            name="title"
-            required
-            maxLength={140}
-            defaultValue={item?.title}
-          />
-        </label>
+        <PrivacyField
+          vi={vi}
+          label={t("Contribution title", "Tên đóng góp")}
+          name="title"
+          maxLength={140}
+          defaultValue={item?.title}
+        />
         <label>
           {t("Contribution role", "Vai trò đóng góp")}
           <select name="role" defaultValue={item?.role ?? "write"}>
@@ -776,26 +781,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           </select>
         </label>
       </div>
-      <label>
-        {t("Source reference", "Tham chiếu nguồn")}
-        <input
-          required
-          name="source"
-          maxLength={240}
-          defaultValue={item?.source}
-          placeholder="SOP v2 §4"
-        />
-      </label>
-      <label>
-        {t("Evidence", "Bằng chứng")}
-        <textarea
-          required
-          name="evidence"
-          maxLength={1500}
-          rows={3}
-          defaultValue={item?.evidence}
-        />
-      </label>
+      <PrivacyField
+        vi={vi}
+        label={t("Source reference", "Tham chiếu nguồn")}
+        name="source"
+        maxLength={240}
+        defaultValue={item?.source}
+        placeholder="SOP v2 §4"
+      />
+      <PrivacyField
+        vi={vi}
+        label={t("Evidence", "Bằng chứng")}
+        name="evidence"
+        maxLength={1500}
+        defaultValue={item?.evidence}
+        multiline
+      />
       <button className="btn primary">
         {item ? labels.revise : labels.create}
       </button>
@@ -826,6 +827,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           )
         : [];
     const mine = item.authorId === data?.actor.id;
+    const unsafeAuthor = privacyFindings(item.author).length > 0;
     const authorLeft = !!(
       owner &&
       item.projectId &&
@@ -867,8 +869,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           <span className={"badge " + item.state}>{states[item.state]}</span>
         </div>
         <p>
-          {item.author} · {work[item.role]} · v{item.version} ·{" "}
-          {time(item.updated)}
+          {unsafeAuthor ? t("Name hidden", "Đã ẩn tên") : item.author} ·{" "}
+          {work[item.role]} · v{item.version} · {time(item.updated)}
         </p>
         {!owner && reviewer && pending && appointment && (
           <p className="ws-hint">
@@ -1122,6 +1124,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             className="ws-stack"
             onSubmit={(e) => {
               e.preventDefault();
+              if (!safeToSend(e.currentTarget)) return;
               const button = (e.nativeEvent as SubmitEvent).submitter;
               if (button instanceof HTMLButtonElement)
                 void request(button.value, {
@@ -1130,20 +1133,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 });
             }}
           >
-            <label>
-              {t(
+            <PrivacyField
+              vi={vi}
+              label={t(
                 "Reason for changes or decline",
                 "Lý do yêu cầu sửa hoặc từ chối",
               )}
-              <input
-                required
-                name="note"
-                maxLength={600}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") event.preventDefault();
-                }}
-              />
-            </label>
+              name="note"
+              maxLength={600}
+              preventEnter
+            />
             <div className="ws-row">
               {pending && (
                 <button
@@ -1189,7 +1188,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 ? canRevoke && action("revoke")
                 : reviewer && action("grant")}
               {mine && action(item.confirmed ? "withdraw" : "confirm")}
-              {mine && item.confirmed && item.granted && (
+              {unsafeAuthor && <BlockedCredential vi={vi} />}
+              {mine && !unsafeAuthor && item.confirmed && item.granted && (
                 <small>
                   {item.projectId
                     ? t(
@@ -1202,11 +1202,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       )}
                 </small>
               )}
-              {mine &&
-                item.confirmed &&
-                item.granted &&
-                action(item.shared ? "unshare" : "share")}
-              {mine && item.confirmed && item.granted && action("export")}
+              {mine && item.shared && action("unshare")}
+              {mine && !unsafeAuthor && item.confirmed && item.granted && (
+                <>
+                  {!item.shared && action("share")}
+                  {action("export")}
+                </>
+              )}
             </div>
           </>
         )}
@@ -1332,15 +1334,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     className="ws-stack"
                   >
                     {mode === "register" ? (
-                      <label>
-                        {t("Organization", "Tổ chức")}
-                        <input
-                          required
-                          name="organization"
-                          minLength={2}
-                          maxLength={50}
-                        />
-                      </label>
+                      <PrivacyField
+                        vi={vi}
+                        label={t("Organization", "Tổ chức")}
+                        name="organization"
+                        minLength={2}
+                        maxLength={50}
+                      />
                     ) : mode === "join" ? (
                       <label>
                         {t("Invitation code", "Mã mời")}
@@ -1357,16 +1357,27 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         />
                       </label>
                     )}
-                    <label>
-                      {t("Display name", "Tên hiển thị")}
-                      <input
-                        required
+                    {mode === "login" ? (
+                      <label>
+                        {t("Display name", "Tên hiển thị")}
+                        <input
+                          required
+                          name="name"
+                          autoComplete="username"
+                          minLength={2}
+                          maxLength={50}
+                        />
+                      </label>
+                    ) : (
+                      <PrivacyField
+                        vi={vi}
+                        label={t("Display name", "Tên hiển thị")}
                         name="name"
                         autoComplete="username"
                         minLength={2}
                         maxLength={50}
                       />
-                    </label>
+                    )}
                     <label>
                       {t(
                         "Password (12–128 characters)",
