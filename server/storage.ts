@@ -21,7 +21,7 @@ export async function access<T>(
   create: boolean,
   task: Operation<T>,
   localDir?: string,
-  reserveAccess = false,
+  reserveAccess: boolean | ((result: T) => boolean) = false,
   replaySafe = false,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
@@ -79,7 +79,7 @@ async function once<T>(
   create: boolean,
   task: Operation<T>,
   localDir: string | undefined,
-  reserveAccess: boolean,
+  reserveAccess: boolean | ((result: T) => boolean),
   signal: AbortSignal,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
@@ -142,13 +142,19 @@ async function once<T>(
       }
     }
     const result = await task(db);
+    // A submission may turn into a terminal safety action. Only that result
+    // is eligible to consume the reserve, never an ordinary successful write.
+    const reserve =
+      typeof reserveAccess === "function"
+        ? reserveAccess(result)
+        : reserveAccess;
     const dirty =
       create || Number(db.prepare("SELECT total_changes() AS n").get()?.n) > 0;
     if (
       dirty &&
       Number(db.prepare("PRAGMA page_count").get()?.page_count) *
         Number(db.prepare("PRAGMA page_size").get()?.page_size) >
-        (reserveAccess ? limit : limit - 512 * 1024)
+        (reserve ? limit : limit - 512 * 1024)
     )
       throw Error("CAPACITY");
     signal.throwIfAborted();

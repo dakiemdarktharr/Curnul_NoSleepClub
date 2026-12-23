@@ -149,6 +149,19 @@ export default function AssessmentPanel({
 
   if (locked && trial)
     return <TrialComparison vi={vi} report={trial} send={send} busy={busy} />;
+  if (locked && !cases.length)
+    return (
+      <section className="panel ws-box ws-stack">
+        <h2>{t("Comparison stopped", "Đã dừng so sánh")}</h2>
+        <button
+          className="btn"
+          disabled={busy}
+          onClick={() => send("trialState", {})}
+        >
+          {t("View stop record", "Xem biên bản dừng")}
+        </button>
+      </section>
+    );
   return (
     <div className="assessment ws-stack" aria-busy={busy}>
       <section className="panel ws-box ws-stack">

@@ -596,3 +596,117 @@ it('keeps the workspace pilot lock through encrypted backup and recovery', async
   await owner.call('state')
   expect(owner.w.pilot).toEqual({ locked: true, revision: 1 })
 }, 45000)
+
+it.each([false, true])(
+  'commits an automatic stop in reserve space and carries it across recovery (legacy %s)',
+  async (legacy) => {
+    const { owner, auth, file, backup, restore, replacement } = await setup()
+    const reviewer = async (name: string) =>
+      auth({
+        action: 'join',
+        name,
+        invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+      })
+    const peer = await reviewer('Demo labeler')
+    const operator = await reviewer('Demo primary')
+    const other = await reviewer('Demo receiver')
+    const db = new DatabaseSync(file())
+    try {
+      const report = review(db, owner.w.actor, { action: 'assessment' })
+      const { caseRevision } = report
+      for (const { id } of report.cases)
+        for (const actor of [owner.w.actor, peer.w.actor])
+          review(db, actor, {
+            action: 'labelCase',
+            caseRevision,
+            id,
+            decision: 'changed',
+            clause: 1,
+          })
+      review(db, owner.w.actor, { action: 'lockCases', caseRevision })
+    } finally {
+      db.close()
+    }
+    await owner.call('trialState')
+    const trialRevision = owner.w.trial!.revision
+    await owner.call('releaseTrials', { trialRevision })
+    const start = {
+      trialRevision,
+      releasedAt: owner.w.trial!.releasedAt,
+      sequence: 0,
+    }
+    await operator.call('startTrial', start)
+    await other.call('startTrial', start)
+    const token = operator.w.trial!.task!.token
+    const before = new DatabaseSync(file())
+    try {
+      before.exec('CREATE TABLE padding(bytes BLOB)')
+      const size =
+        Number(before.prepare('PRAGMA page_size').get()!.page_size) *
+        Number(before.prepare('PRAGMA page_count').get()!.page_count)
+      before
+        .prepare('INSERT INTO padding VALUES(zeroblob(?))')
+        .run(3700 * 1024 - size)
+    } finally {
+      before.close()
+    }
+    const decision = { token, trialRevision, clause: 1 }
+    await expect(
+      operator.call('submitTrial', { ...decision, decision: 'changed' }),
+    ).rejects.toThrow('CAPACITY')
+    await operator.call('submitTrial', { ...decision, decision: 'same' })
+    expect(operator.w.trial?.stopped).toBeDefined()
+    expect(operator.w.trial?.stopped?.reason).toBeUndefined()
+    expect(operator.w.trial?.scores).toEqual([])
+    expect(operator.w.assessment?.cases).toEqual([])
+    expect(operator.w.assessment?.scores).toBeUndefined()
+    await expect(
+      other.call('submitTrial', {
+        ...decision,
+        token: other.w.trial!.task!.token,
+        decision: 'changed',
+      }),
+    ).rejects.toThrow('INVALID_STATE')
+    await owner.call('trialState')
+    expect(owner.w.trial).toMatchObject({
+      stopped: { reason: 'unsafe' },
+      completed: 1,
+      pending: 0,
+      canRelease: false,
+    })
+    expect(owner.w.audit.filter((e) => e.action === 'stopTrials')).toHaveLength(
+      1,
+    )
+    const original = owner.w.trial!.stopped
+    const cleanup = new DatabaseSync(file())
+    try {
+      if (legacy)
+        cleanup.exec(
+          "DROP TABLE trial_stops; DELETE FROM auth_log WHERE action='stopTrials'",
+        )
+      cleanup.exec('DROP TABLE padding; VACUUM')
+    } finally {
+      cleanup.close()
+    }
+    backup()
+    const restored = await auth({
+      action: 'login',
+      code: restore(),
+      name: 'Demo owner',
+      password: replacement,
+    })
+    await restored.call('trialState')
+    expect(restored.w.trial).toMatchObject({
+      stopped: legacy ? { reason: 'unsafe' } : original,
+      completed: 1,
+      canStop: false,
+      canRelease: false,
+      scores: [],
+    })
+    expect(restored.w.trial?.task).toBeUndefined()
+    await expect(
+      restored.call('releaseTrials', { trialRevision }),
+    ).rejects.toThrow('INVALID_STATE')
+  },
+  45000,
+)

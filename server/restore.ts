@@ -37,6 +37,8 @@ const known: Record<string, string> = {
   assessment_vote_archive:
     'revision case_id actor slot decision clause created invalidated departing',
   assessment_scores: 'revision at results manifest',
+  // A stopped batch stays retired. No credential, free text or user ID is copied here.
+  trial_stops: 'revision stopped reason completed',
   trial_releases: 'revision released',
   trial_claims:
     'revision case_id arm actor token stage state started claimed submitted decision clause',
@@ -209,6 +211,67 @@ function retireVotes(db: DatabaseSync, at: string) {
   db.exec(`DELETE FROM assessment_votes WHERE ${unlocked}`)
 }
 
+// Offline migration for the single-cohort trial format. Reject ambiguous
+// histories before deleting the only copy of the decisions in staging.
+function preserveTrialStop(db: DatabaseSync, tables: Set<string>, at: string) {
+  const rows = db
+    .prepare(
+      "SELECT revision,case_id,decision FROM trial_claims WHERE state='closed'",
+    )
+    .all()
+  if (!rows.length) return
+  if (
+    !tables.has('assessment_locks') ||
+    rows.length > 90 ||
+    new Set(rows.map((r) => r.revision)).size !== 1
+  )
+    invalid()
+  const locks = db.prepare('SELECT revision,labels FROM assessment_locks').all()
+  if (locks.length !== 1) invalid()
+  const { revision, labels } = locks[0]
+  const gold = new Map<string, { decision: string }>(JSON.parse(String(labels)))
+  if (gold.size !== 30) invalid()
+  let unsafe = false
+  for (const row of rows) {
+    const reference = gold.get(String(row.case_id))?.decision
+    const final = String(row.decision)
+    if (
+      !reference ||
+      ![reference, final].every((d) =>
+        ['same', 'changed', 'uncertain'].includes(d),
+      )
+    )
+      invalid()
+    if (
+      (final === 'same' && reference === 'changed') ||
+      (reference === 'uncertain' && final !== 'uncertain')
+    )
+      unsafe = true
+  }
+  if (!unsafe) return
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS trial_stops(revision TEXT PRIMARY KEY, stopped INTEGER NOT NULL, reason TEXT NOT NULL, completed INTEGER NOT NULL) STRICT',
+  )
+  const detected = Date.parse(at)
+  if (
+    db
+      .prepare(
+        "INSERT INTO trial_stops(revision,stopped,reason,completed) VALUES(?,?,'unsafe',?) ON CONFLICT DO NOTHING",
+      )
+      .run(revision, detected, rows.length).changes
+  )
+    db.prepare(
+      "INSERT INTO auth_log(at,actor,action,target) VALUES(?,'system','stopTrials',?)",
+    ).run(
+      at,
+      JSON.stringify({
+        at: detected,
+        reason: 'unsafe',
+        completed: rows.length,
+      }),
+    )
+}
+
 export async function resetForRestore(
   db: DatabaseSync,
   source: string,
@@ -297,7 +360,10 @@ export async function resetForRestore(
     }
     // The replacement group has different identities and a different clock.
     // Keep the source history in the sealed archive, never mix timing cohorts.
-    if (tables.has('trial_claims')) db.exec('DELETE FROM trial_claims')
+    if (tables.has('trial_claims')) {
+      preserveTrialStop(db, tables, at)
+      db.exec('DELETE FROM trial_claims')
+    }
     if (tables.has('trial_releases')) db.exec('DELETE FROM trial_releases')
     if (tables.has('assessment_votes')) retireVotes(db, at)
     expireWork(db, id, name, at)

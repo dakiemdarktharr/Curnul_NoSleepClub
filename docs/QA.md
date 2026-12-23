@@ -183,3 +183,7 @@ Chạy `npx vitest run tests/trials.test.ts tests/trialMetrics.test.ts tests/dr.
 ## Mốc mở hàng đợi
 
 Kiểm tra quyền mở lô, hủy xác nhận, mở lặp, lệnh nhận thiếu mốc mở, đồng hồ lùi, lô cũ và bản khôi phục. Kịch bản trình duyệt phải thấy 90 chờ nhận sau khi mở, 89 khi nhận ca đầu, 90 khi chuyển lại và trong đó một lượt chờ bàn giao. Khi đủ quyết định, đối chiếu trung bình toàn chu kỳ với tổng hai trung bình theo từng nhóm. Với phân vị, tính trực tiếp trên thời lượng từng lượt. Ca kiểm thử đặt thời gian chờ 100 giây cho lượt có thời gian xử lý ngắn nhất, để phát hiện phép cộng sai trung vị.
+
+### Dừng lô
+
+Kiểm tra dừng thủ công, quyền chủ nhóm, xác nhận và hủy, gửi lại, bắt lỗi tự động, bảo vệ điểm và nhãn, từ chối nhiệm vụ cũ. Chạy tests/dr.test.ts với bản đã có chốt và bản cũ chứa quyết định trước khi áp dụng quy tắc. Kiểm tra cả khi vượt ngưỡng ghi thường. Trong e2e/trials.spec.ts, sau 90 lượt, dừng và tải lại từ phiên người duyệt để kiểm tra kết quả biến mất.

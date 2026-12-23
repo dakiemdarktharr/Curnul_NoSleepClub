@@ -186,6 +186,48 @@
   font-weight: 540;
   justify-content: space-between;
 }
+.trial-rule {
+  font-size: 13px;
+  color: #722f1c;
+  border-left: 3px solid #ff743e;
+  padding-left: 12px;
+}
+.trial-stop-control {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+  align-items: end;
+}
+.trial-stop-control label {
+  flex: 1 1 180px;
+}
+.trial-stop-control select {
+  min-width: 0;
+  width: 100%;
+}
+.ws .ws-body .trial-stop-control .btn.ws-danger {
+  color: #822210;
+  border-color: #c98676;
+  min-height: 42px;
+}
+.trial-stopped {
+  background: #ffe1d4;
+  color: #642611;
+  display: grid;
+  gap: 12px;
+  padding: clamp(16px, 2vw, 24px);
+  border-radius: 14px;
+}
+.trial-stopped .ws-row {
+  justify-content: space-between;
+  font-size: 13px;
+}
+.trial-stopped .ws-row b {
+  background: #ff743e;
+  color: #211711;
+  border-radius: 20px;
+  padding: 4px 10px;
+  margin: 0;
+}
 .trial-mean {
   padding: 16px;
   color: #141414;

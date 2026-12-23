@@ -107,3 +107,7 @@ Hai tệp JSON công khai theo từng bản phát hành mô phỏng hệ thống
 Màn hình chính dùng bản ghi giả trong trình duyệt. Các biểu đồ cơ cấu và khối lượng loại bản ghi bị từ chối. Bộ chọn thành viên chỉ lọc lịch ngày. Phiên máy chủ có thẻ thống kê riêng theo dự án và vai trò hiện hành. Thẻ lấy dữ liệu từ cùng danh sách được phép hiển thị. Không gửi định danh hay số liệu của nhóm về demo.
 
 Bảng SQLite `trial_releases` ghi một mốc mở hàng đợi trên mỗi phiên bản thử nghiệm của nhóm. Bảng `trial_claims` giữ từng lần giao việc, thời điểm nhận và kết thúc. Phiên bản phụ thuộc vào danh mục ca và gợi ý. Chỉ trả ca đang làm và thống kê chung, không trả đáp án chuẩn. Đối chiếu theo cặp chỉ xuất hiện khi cả ba phương pháp đủ cùng 30 ca. Khi phục hồi sang nhóm mới, giữ điểm thuật toán đã khóa và xóa cả mốc mở lẫn lượt bấm giờ để không trộn hai nhóm người dùng.
+
+### Trạng thái dừng SOP
+
+Máy chủ ghi trial_stops theo phiên bản bộ ca trong cùng giao dịch với quyết định và nhật ký. Đổi thuật toán không mở lại lô. Khi gần đầy, giao dịch dừng được dùng vùng dự phòng trong giới hạn 4 MiB. Trạng thái cuối loại bỏ nhiệm vụ, gợi ý và điểm ở cả hai đường đọc. Người duyệt chỉ nhận thời điểm dừng. Phục hồi giữ chốt và kiểm tra quyết định cũ trước khi xóa hàng đợi. Định dạng cũ chỉ hỗ trợ một lô có một bộ nhãn đã khóa. Dữ liệu mơ hồ khiến phục hồi bị từ chối.

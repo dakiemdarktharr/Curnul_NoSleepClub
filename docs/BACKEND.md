@@ -262,3 +262,7 @@ Chủ nhóm hoặc người duyệt vào **Đánh giá SOP → So sánh có tín
 Lô cũ đã có lượt nhận nhưng thiếu mốc mở được tiếp tục theo hợp đồng cũ. Không điền mốc hồi tố. Thời gian chờ ban đầu, tổng thời gian và chi phí quy đổi của lô cũ đều chưa biết. Lô chưa nhận ca nào cần chủ nhóm mở trước khi chạy.
 
 `pending` đếm lượt đang xử lý. Khi hàng đợi đã mở, số chờ nhận bằng tổng trừ số đã hoàn tất và đang xử lý. Trong đó `waiting` chỉ đếm lượt đang chờ người nhận bàn giao. Độ trễ bàn giao tính từ lúc chuyển chủ động đến lần tiếp nhận đầu tiên. Mỗi lượt có ít nhất một người bị thay được đếm một lần trong nhóm giao lại, kể cả khi cũng từng được chuyển chủ động.
+
+### Xử lý sự cố diễn tập
+
+Chủ nhóm chọn Stop reason rồi Stop comparison, xác nhận sự cố nghiệp vụ, quyền riêng tư hoặc tính trùng. Có thể dừng cả sau lượt thứ 90. Khi máy chủ tự dừng, kiểm tra nhật ký stopTrials. Ghi nhận nguyên nhân và biện pháp khắc phục trong sổ sự cố hạn chế truy cập. Không điền dữ liệu cá nhân vào nhật ký. Yêu cầu các phiên khác tải lại và ngừng dùng kết quả cũ. Dừng lô không thu hồi bản tải xuống và không khóa chia sẻ toàn nhóm. Nếu cần, bật khóa pilot riêng. Kiểm tra sổ sự cố khi khôi phục bản lưu trước thời điểm dừng. Cách ly nhóm phục hồi nếu thiếu chốt. Không tái sử dụng bộ ca đã dừng. Chỉ chạy lại sau khi điều tra, sửa và có bộ ca độc lập.

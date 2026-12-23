@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { it, expect, vi, beforeEach, afterEach } from 'vitest'
 import type { Actor } from '../shared/work'
-import { trials, invalidateTrialClaims } from '../server/trials'
+import { trials, invalidateTrialClaims, trialStopped } from '../server/trials'
 import { assess, invalidateVotes } from '../server/assessment'
 import { cases, caseRevision } from '../server/cases'
 import { predict } from '../server/scoring'
@@ -27,8 +27,16 @@ const [owner, first, second, a, b, c, d, member, viewer] = people
 const answer = { decision: 'changed', clause: 1 }
 const vote = (user: Actor, id: string) =>
   assess(db, user, { action: 'labelCase', caseRevision, id, ...answer })
-function lock(release = true) {
-  for (const { id } of cases) for (const user of [first, second]) vote(user, id)
+function lock(release = true, decision = answer.decision) {
+  for (const { id } of cases)
+    for (const user of [first, second])
+      assess(db, user, {
+        action: 'labelCase',
+        caseRevision,
+        id,
+        decision,
+        clause: 1,
+      })
   assess(db, owner, { action: 'lockCases', caseRevision })
   if (release) run(owner, 'releaseTrials')
 }
@@ -449,4 +457,180 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
       totalMedianMs: null,
       totalP90Ms: null,
     })
+  expect(
+    run(owner, 'stopTrials', { releasedAt: null, reason: 'duplicate' }),
+  ).toMatchObject({
+    completed: 90,
+    scores: [],
+    stopped: { reason: 'duplicate', at: now },
+  })
+  expect(state(a).scores).toEqual([])
+})
+
+it('manual stop requires owner and matching release, freezes the first reason and hides outstanding claims', () => {
+  lock(false)
+  const trialRevision = state(owner).revision
+  const request = {
+    action: 'stopTrials',
+    reason: 'privacy',
+    trialRevision,
+    releasedAt: now,
+  }
+  expect(state(owner).canStop).toBe(false)
+  expect(() => trials(db, owner, { ...request, releasedAt: null })).toThrow(
+    'INVALID_STATE',
+  )
+  run(owner, 'releaseTrials')
+  expect(state(owner).canStop).toBe(true)
+  expect(state(a).canStop).toBe(false)
+  for (const p of [member, viewer, a, { ...a, role: 'owner' as const }])
+    expect(() => trials(db, p, request)).toThrow('FORBIDDEN')
+  for (const stale of [
+    { releasedAt: now - 1 },
+    { releasedAt: undefined },
+    { trialRevision: 'stale' },
+  ])
+    expect(() => trials(db, owner, { ...request, ...stale })).toThrow(
+      'CONFLICT',
+    )
+  for (const reason of ['unsafe', 'user text', null])
+    expect(() => trials(db, owner, { ...request, reason })).toThrow(
+      'INVALID_INPUT',
+    )
+  const closed = run(a).task!
+  submit(a, closed.token)
+  const waiting = run(a).task!
+  submit(a, waiting.token, { defer: true })
+  const active = run(b).task!
+  expect(state(owner)).toMatchObject({ pending: 1, waiting: 1, completed: 1 })
+  now += 15
+  const response = trials(db, owner, request)
+  expect(response).toEqual({
+    revision: trialRevision,
+    releasedAt: request.releasedAt,
+    legacy: false,
+    sequence: 0,
+    completed: 1,
+    total: 90,
+    stopped: { reason: 'privacy', at: now },
+    canRelease: false,
+    canStart: false,
+    canTake: false,
+    canStop: false,
+    pending: 0,
+    waiting: 0,
+    scores: [],
+  })
+  now += 999
+  const changes = db.prepare('SELECT total_changes() AS changes').get()
+  expect(trials(db, owner, request)).toEqual(response)
+  expect(db.prepare('SELECT total_changes() AS changes').get()).toEqual(changes)
+  expect(() => trials(db, owner, { ...request, reason: 'critical' })).toThrow(
+    'CONFLICT',
+  )
+  expect(() => trials(db, a, request)).toThrow('FORBIDDEN')
+  expect(() => submit(a, closed.token)).toThrow('INVALID_STATE')
+  expect(() => submit(b, active.token)).toThrow('INVALID_STATE')
+  expect(() => submit(a, waiting.token, { defer: true })).toThrow(
+    'INVALID_STATE',
+  )
+  for (const action of ['startTrial', 'takeTrial', 'releaseTrials'])
+    expect(() => run(owner, action)).toThrow('INVALID_STATE')
+  expect(state(b)).toEqual(response)
+  db.exec('DROP TABLE trial_claims; DROP TABLE trial_releases')
+  now = 0
+  expect(trialStopped(db)).toBe(true)
+  expect(db.prepare('SELECT revision FROM trial_stops').get()?.revision).toBe(
+    caseRevision,
+  )
+  expect(state(owner)).toEqual({ ...response, releasedAt: null })
+  expect(() => run(owner, 'releaseTrials')).toThrow('INVALID_STATE')
+})
+
+it('blocks earlier unsafe decisions on first access and persists the stop even during clock rollback', () => {
+  lock()
+  const original = run(a).task!
+  submit(a, original.token)
+  const inProgress = run(b).task!
+  expect(trialStopped(db)).toBe(false)
+  db.exec(
+    "UPDATE trial_claims SET decision='same' WHERE state='closed'; DROP TABLE trial_releases",
+  )
+  db.exec('PRAGMA query_only=ON')
+  expect(trialStopped(db)).toBe(true)
+  db.exec('PRAGMA query_only=OFF')
+  now -= 200
+  const report = state(b)
+  expect(report).toMatchObject({
+    completed: 1,
+    pending: 0,
+    waiting: 0,
+    scores: [],
+    stopped: { reason: 'unsafe', at: now },
+  })
+  expect(report.task).toBeUndefined()
+  expect(() => submit(b, inProgress.token)).toThrow('INVALID_STATE')
+  db.exec('DELETE FROM trial_claims')
+  expect(trialStopped(db)).toBe(true)
+  expect(state(a).stopped).toEqual(report.stopped)
+})
+
+it.each([
+  ['changed', 'same', true],
+  ['changed', 'changed', false],
+  ['changed', 'uncertain', false],
+  ['uncertain', 'same', true],
+  ['uncertain', 'changed', true],
+  ['uncertain', 'uncertain', false],
+  ['same', 'same', false],
+  ['same', 'changed', false],
+  ['same', 'uncertain', false],
+] as const)(
+  'reference %s and final %s stop=%s only at fresh handoff closure',
+  (gold, decision, unsafe) => {
+    lock(true, gold)
+    const primary = run(a).task!
+    const held = submit(a, primary.token, { defer: true })
+    expect(held.stopped).toBeUndefined()
+    const task = run(b, 'takeTrial').task!
+    now += 10
+    const report = submit(b, task.token, { decision, clause: 1 })
+    expect(report.completed).toBe(1)
+    if (unsafe) {
+      expect(report.stopped).toEqual({ at: now, reason: 'unsafe' })
+      expect(() => submit(b, task.token, { decision, clause: 1 })).toThrow(
+        'INVALID_STATE',
+      )
+      expect(() =>
+        run(owner, 'stopTrials', {
+          releasedAt: report.releasedAt,
+          reason: 'critical',
+        }),
+      ).toThrow('CONFLICT')
+      expect(state(owner)).toEqual(report)
+    } else expect(report.stopped).toBeUndefined()
+  },
+)
+
+it('stops atomically at closure 90 before any scores can be returned', () => {
+  lock()
+  for (const actor of [a, b, c])
+    for (const sample of cases) {
+      const task = run(actor).task!
+      if (actor === c && sample === cases.at(-1)) {
+        const unsafe = { decision: 'same', clause: 1 }
+        db.exec('BEGIN IMMEDIATE')
+        const terminal = submit(actor, task.token, unsafe)
+        expect(terminal).toMatchObject({
+          scores: [],
+          completed: 90,
+          stopped: { at: now, reason: 'unsafe' },
+        })
+        expect(terminal.task).toBeUndefined()
+        db.exec('ROLLBACK')
+        expect(state(actor)).toMatchObject({ task, completed: 89, pending: 1 })
+        expect(submit(actor, task.token, unsafe)).toEqual(terminal)
+        expect(state(owner)).toEqual(terminal)
+      } else submit(actor, task.token)
+    }
 })

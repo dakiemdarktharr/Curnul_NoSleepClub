@@ -31,7 +31,10 @@ export type TrialScore = {
   medianMs: number | null
   p90Ms: number | null
 }
+export type TrialStopReason = 'critical' | 'privacy' | 'duplicate' | 'unsafe'
 export type TrialReport = {
+  canStop: boolean
+  stopped?: { at: number; reason?: TrialStopReason }
   sequence: number
   releasedAt: number | null
   legacy: boolean

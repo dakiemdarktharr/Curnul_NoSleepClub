@@ -32,7 +32,7 @@ import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
 import { issueReceipt, signingRequired } from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
 import { review } from "./review.js";
-import { trials, invalidateTrialClaims } from "./trials.js";
+import { trials, invalidateTrialClaims, trialStopped } from "./trials.js";
 import { activity } from "./activity.js";
 import { wallet } from "./wallet.js";
 import { parseSample, type ImportStats } from "../shared/import.js";
@@ -454,6 +454,7 @@ export async function execute(
         [
           "trialState",
           "releaseTrials",
+          "stopTrials",
           "startTrial",
           "submitTrial",
           "takeTrial",
@@ -464,19 +465,33 @@ export async function execute(
         const assessment = review(db, user, { action: "assessment" });
         if (!assessment.locked) return fail("INVALID_STATE");
         const writes = () => db.prepare("SELECT total_changes() AS n").get()!.n;
-        const before = a === "releaseTrials" ? writes() : null;
+        const before = writes();
         const trial = trials(db, user, input);
-        if (before !== null && writes() !== before)
-          log(
-            db,
-            user.name,
-            a,
-            JSON.stringify({
-              releasedAt: trial.releasedAt,
-              total: trial.total,
-            }),
-          );
+        if (writes() !== before) {
+          if (trial.stopped)
+            log(
+              db,
+              trial.stopped.reason === "unsafe" ? "system" : user.name,
+              "stopTrials",
+              JSON.stringify({ ...trial.stopped, completed: trial.completed }),
+            );
+          else if (a === "releaseTrials")
+            log(
+              db,
+              user.name,
+              a,
+              JSON.stringify({
+                releasedAt: trial.releasedAt,
+                total: trial.total,
+              }),
+            );
+        }
 
+        if (trial.stopped) {
+          assessment.cases = [];
+          delete assessment.scores;
+          if (user.role !== "owner") trial.stopped = { at: trial.stopped.at };
+        }
         const workspace = view(db, user, code, cookie);
         workspace.assessment = assessment;
         workspace.trial = trial;
@@ -486,6 +501,10 @@ export async function execute(
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
         const report = review(db, user, input);
+        if (report.locked && trialStopped(db)) {
+          report.cases = [];
+          delete report.scores;
+        }
         if (a === "lockCases") log(db, user.name, "lockCases", "synthetic");
         const workspace = view(db, user, code, cookie);
         workspace.assessment = report;
@@ -892,12 +911,16 @@ export async function execute(
       (a === "assignReviewer" && input.reviewer === "") ||
       (a === "setProjectMember" && input.enabled === false) ||
       (a === "setProjectRole" &&
-        (input.role === "viewer" || input.role === "member")),
+        (input.role === "viewer" || input.role === "member")) ||
+      ((outcome: Result) =>
+        outcome.body.ok && !!outcome.body.workspace?.trial?.stopped),
     (a === "create" &&
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||
       a === "sync" ||
       a === "import" ||
+      a === "stopTrials" ||
+      a === "submitTrial" ||
       a === "logout",
   ).catch((e) => {
     if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "recover")

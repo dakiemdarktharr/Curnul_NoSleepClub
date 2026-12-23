@@ -200,6 +200,77 @@ function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
   );
 }
 
+function reasons(vi: boolean) {
+  return vi
+    ? {
+        critical: "Lỗi nghiêm trọng",
+        privacy: "Dữ liệu nhạy cảm",
+        duplicate: "Tính trùng",
+        unsafe: "Quyết định cuối không an toàn",
+      }
+    : {
+        critical: "Severe error",
+        privacy: "Sensitive data",
+        duplicate: "Double counting",
+        unsafe: "Unsafe final decision",
+      };
+}
+
+function StopControl({ vi, report, busy, send }: Props) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [reason, setReason] = useState("");
+  const labels = reasons(vi);
+  const choices = ["critical", "privacy", "duplicate"] as const;
+  const selected = choices.find((choice) => choice === reason);
+  return (
+    <div className="ws-row trial-stop-control">
+      <label>
+        {t("Stop reason", "Lý do dừng")}
+        <select
+          aria-label={t("Stop reason", "Lý do dừng")}
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          disabled={busy}
+        >
+          <option value="">{t("Choose a reason", "Chọn lý do")}</option>
+          {choices.map((key) => (
+            <option key={key} value={key}>
+              {labels[key]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        className="btn ws-danger"
+        type="button"
+        disabled={busy || !selected}
+        onClick={() => {
+          if (busy || !selected || !report.canStop || report.stopped) return;
+          if (
+            window.confirm(
+              t(
+                "Stop this comparison permanently? This run cannot resume.",
+                "Dừng hẳn đợt so sánh này? Bạn sẽ không thể tiếp tục đợt này.",
+              ) +
+                "\n\n" +
+                labels[selected],
+            )
+          ) {
+            setReason("");
+            send("stopTrials", {
+              trialRevision: report.revision,
+              releasedAt: report.releasedAt,
+              reason: selected,
+            });
+          }
+        }}
+      >
+        {t("Stop comparison", "Dừng so sánh")}
+      </button>
+    </div>
+  );
+}
+
 export default function TrialComparison({ vi, report, busy, send }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const { releasedAt, revision: trialRevision, legacy } = report;
@@ -207,37 +278,80 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
   const task = waitingForRelease ? undefined : report.task;
   const decisions = decisionsFor(vi);
   const locale = vi ? "vi-VN" : "en-US";
+  const toolbar = (
+    <div className="ws-row">
+      <h2>
+        <Timer size={18} aria-hidden="true" />{" "}
+        {t("Timed comparison", "So sánh có tính giờ")}
+      </h2>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={() => send("trialState", {})}
+      >
+        {t("Refresh comparison", "Tải lại so sánh")}
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={busy}
+        onClick={() => send("assessment", {})}
+      >
+        {t("Back to SOP review", "Về đánh giá SOP")}
+      </button>
+    </div>
+  );
+  if (report.stopped) {
+    const stoppedAt = new Date(report.stopped.at);
+    return (
+      <div className="assessment ws-stack" aria-busy={busy}>
+        <section className="panel ws-box ws-stack">
+          {toolbar}
+          <div className="trial-stopped" role="alert">
+            <div className="ws-row">
+              <h3>{t("Comparison stopped", "Đã dừng so sánh")}</h3>
+              {report.stopped.reason && (
+                <b>{reasons(vi)[report.stopped.reason]}</b>
+              )}
+            </div>
+            <div className="ws-row">
+              <time dateTime={stoppedAt.toISOString()}>
+                {stoppedAt.toLocaleString(locale)}
+              </time>
+              <span>
+                {report.completed}/{report.total} {t("completed", "hoàn tất")}
+              </span>
+            </div>
+            <p>
+              {t(
+                "This run cannot resume. Investigate the cause and retest on independent cases.",
+                "Không thể tiếp tục đợt này. Hãy tìm nguyên nhân và thử lại với bộ tình huống độc lập.",
+              )}
+            </p>
+          </div>
+        </section>
+      </div>
+    );
+  }
   return (
     <div className="assessment ws-stack" aria-busy={busy}>
       <section className="panel ws-box ws-stack">
-        <div className="ws-row">
-          <h2>
-            <Timer size={18} aria-hidden="true" />{" "}
-            {t("Timed comparison", "So sánh có tính giờ")}
-          </h2>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => send("trialState", {})}
-          >
-            {t("Refresh comparison", "Tải lại so sánh")}
-          </button>
-          <button
-            type="button"
-            className="btn"
-            disabled={busy}
-            onClick={() => send("assessment", {})}
-          >
-            {t("Back to SOP review", "Về đánh giá SOP")}
-          </button>
-        </div>
+        {toolbar}
         <small>
           {t(
             "Synthetic rehearsal. Cases are public, so this comparison is not blind. No VNPT calls or productivity claims.",
             "Diễn tập với dữ liệu giả công khai, không phải đánh giá kín. Không gọi VNPT hay đo năng suất nhân viên.",
           )}
         </small>
+        {waitingForRelease && (
+          <p className="trial-rule">
+            {t(
+              "Automatic stop if a final answer says “unchanged” for a locked change, or gives a definite answer for an uncertain reference.",
+              "Tự động dừng nếu quyết định cuối chọn “giữ nguyên” khi nhãn đã khóa là “thay đổi”, hoặc kết luận dứt khoát khi nhãn là “chưa đủ căn cứ”.",
+            )}
+          </p>
+        )}
         {waitingForRelease ? (
           <div className="ws-row trial-release">
             <span role="status">
@@ -311,6 +425,15 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
             value={report.completed}
           />
         </div>
+        {report.canStop && (
+          <StopControl
+            key={JSON.stringify([trialRevision, releasedAt])}
+            vi={vi}
+            report={report}
+            busy={busy}
+            send={send}
+          />
+        )}
         {!waitingForRelease && !task && !report.scores.length && (
           <>
             <details className="trial-notes">

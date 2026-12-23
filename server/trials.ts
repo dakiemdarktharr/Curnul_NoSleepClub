@@ -2,7 +2,12 @@ import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
 import type { Label } from '../shared/assessment.js'
-import type { TrialMethod, TrialTask, TrialReport } from '../shared/trials.js'
+import type {
+  TrialMethod,
+  TrialTask,
+  TrialReport,
+  TrialStopReason,
+} from '../shared/trials.js'
 import { lockedLabels } from './assessment.js'
 import { cases, caseRevision } from './cases.js'
 import { predict } from './scoring.js'
@@ -36,6 +41,7 @@ type Claim = {
   clause: number | null
 }
 type Slot = Pick<Claim, 'case_id' | 'arm'> & { previous?: Claim }
+type Stop = { at: number; reason: TrialStopReason; completed: number }
 
 function exists(db: DatabaseSync, table: string) {
   return !!db
@@ -81,6 +87,97 @@ function readRelease(db: DatabaseSync): number | null {
   return row ? Number(row.released) : null
 }
 
+function readStop(db: DatabaseSync) {
+  if (!exists(db, 'trial_stops')) return
+  const row = db
+    .prepare(
+      'SELECT stopped AS at, reason, completed FROM trial_stops WHERE revision=?',
+    )
+    .get(caseRevision) as Stop | undefined
+  if (
+    row &&
+    (!Number.isSafeInteger(row.at) ||
+      row.at < 0 ||
+      row.at > 8640000000000000 ||
+      !Number.isInteger(row.completed) ||
+      row.completed < 0 ||
+      row.completed > total ||
+      !['critical', 'privacy', 'duplicate', 'unsafe'].includes(row.reason))
+  )
+    throw Error('INVALID_STATE')
+  return row
+}
+
+function unsafe(
+  gold: Label['decision'] | undefined,
+  decision: Label['decision'] | null,
+) {
+  return (
+    (decision === 'same' && gold === 'changed') ||
+    (gold === 'uncertain' && (decision === 'same' || decision === 'changed'))
+  )
+}
+
+function unsafeHistory(rows: Claim[], labels: Map<string, Label>) {
+  return rows.some(
+    (r) =>
+      r.state === 'closed' &&
+      unsafe(labels.get(r.case_id)?.decision, r.decision),
+  )
+}
+
+export function trialStopped(db: DatabaseSync): boolean {
+  if (readStop(db)) return true
+  if (!exists(db, 'trial_claims')) return false
+  const labels = lockedLabels(db)
+  return !!labels && unsafeHistory(readClaims(db), labels)
+}
+
+function recordStop(
+  db: DatabaseSync,
+  reason: Stop['reason'],
+  at: number,
+): Stop {
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS trial_stops(revision TEXT PRIMARY KEY, stopped INTEGER NOT NULL, reason TEXT NOT NULL, completed INTEGER NOT NULL) STRICT',
+  )
+  const completed = readClaims(db).filter(
+    (row) => row.state === 'closed',
+  ).length
+  const inserted = db
+    .prepare(
+      'INSERT INTO trial_stops(revision, stopped, reason, completed) VALUES(?,?,?,?) ON CONFLICT DO NOTHING',
+    )
+    .run(caseRevision, at, reason, completed)
+  if (!inserted.changes) throw Error('CONFLICT')
+  return { reason, at, completed }
+}
+
+// A restored workspace may have no claims or release. Never recompute the
+// frozen count from the remaining rows, or expose any personal task details.
+function terminal(
+  stop: Stop,
+  releasedAt: number | null,
+  legacy: boolean,
+): TrialReport {
+  return {
+    revision,
+    releasedAt,
+    legacy,
+    total,
+    sequence: 0,
+    completed: stop.completed,
+    stopped: { at: stop.at, reason: stop.reason },
+    canStop: false,
+    canStart: false,
+    canRelease: false,
+    canTake: false,
+    pending: 0,
+    waiting: 0,
+    scores: [],
+  }
+}
+
 function release(db: DatabaseSync, now: number) {
   db.exec(
     'CREATE TABLE IF NOT EXISTS trial_releases(revision TEXT PRIMARY KEY, released INTEGER NOT NULL) STRICT',
@@ -91,7 +188,6 @@ function release(db: DatabaseSync, now: number) {
 }
 
 function checkTime(rows: Claim[], released: number | null, now: number) {
-  if (!Number.isSafeInteger(now) || now < 0) throw Error('CONFLICT')
   const start = released ?? 0
   if (!Number.isSafeInteger(start) || start < 0) throw Error('INVALID_STATE')
   if (now < start) throw Error('CONFLICT')
@@ -284,6 +380,7 @@ function submit(
     )
     .run(state, now, answer, citation, row.token, uid)
   if (!update.changes) throw Error('CONFLICT')
+  if (result) return { id: row.case_id, decision: result.decision }
 }
 
 function task(r: Claim): TrialTask {
@@ -315,6 +412,34 @@ function execute(
       .get(actor.id, actor.role)
   )
     throw Error('FORBIDDEN')
+  const { action } = input
+  if (action === 'releaseTrials' && actor.role !== 'owner')
+    throw Error('FORBIDDEN')
+  const uid = actor.id
+  let rows = readClaims(db)
+  let releasedAt = readRelease(db)
+  const legacy = rows.length > 0 && releasedAt === null
+  const stop = readStop(db)
+  let manual: Exclude<Stop['reason'], 'unsafe'> | undefined
+  if (action === 'stopTrials') {
+    if (actor.role !== 'owner') throw Error('FORBIDDEN')
+    if (input.trialRevision !== revision || input.releasedAt !== releasedAt)
+      throw Error('CONFLICT')
+    if (!legacy && releasedAt === null) throw Error('INVALID_STATE')
+    if (
+      input.reason !== 'critical' &&
+      input.reason !== 'privacy' &&
+      input.reason !== 'duplicate'
+    )
+      throw Error('INVALID_INPUT')
+    if (stop && stop.reason !== input.reason) throw Error('CONFLICT')
+    manual = input.reason
+  }
+  if (stop) {
+    if (action !== 'trialState' && action !== 'stopTrials')
+      throw Error('INVALID_STATE')
+    return terminal(stop, releasedAt, legacy)
+  }
   const labels = lockedLabels(db)
   if (
     !labels ||
@@ -324,15 +449,13 @@ function execute(
   )
     throw Error('INVALID_STATE')
   const now = Date.now()
-  const { action } = input
-  const uid = actor.id
-  let rows = readClaims(db)
-  let releasedAt = readRelease(db)
-  const legacy = rows.length > 0 && releasedAt === null
+  // Import the safety rule for decisions that predate enforcement. No
+  // state-changing request continues once this transition is recorded.
+  if (!Number.isSafeInteger(now) || now < 0) throw Error('CONFLICT')
+  const reason = unsafeHistory(rows, labels) ? 'unsafe' : manual
+  if (reason) return terminal(recordStop(db, reason, now), releasedAt, legacy)
   checkTime(rows, releasedAt, now)
   if (action !== 'trialState') {
-    if (action === 'releaseTrials' && actor.role !== 'owner')
-      throw Error('FORBIDDEN')
     if (input.trialRevision !== revision) throw Error('CONFLICT')
     if (action === 'releaseTrials') {
       if (legacy) throw Error('INVALID_STATE')
@@ -340,8 +463,11 @@ function execute(
         release(db, now)
         releasedAt = readRelease(db)
       }
-    } else if (action === 'submitTrial') submit(db, uid, rows, input, now)
-    else if (action === 'startTrial' || action === 'takeTrial') {
+    } else if (action === 'submitTrial') {
+      const final = submit(db, uid, rows, input, now)
+      if (final && unsafe(labels.get(final.id)?.decision, final.decision))
+        return terminal(recordStop(db, 'unsafe', now), releasedAt, legacy)
+    } else if (action === 'startTrial' || action === 'takeTrial') {
       if (releasedAt === null && !legacy) throw Error('INVALID_STATE')
       if (!legacy && input.releasedAt !== releasedAt) throw Error('CONFLICT')
       const { active, primary, handoff, sequence } = options(db, uid, rows, now)
@@ -366,6 +492,7 @@ function execute(
     sequence,
     releasedAt,
     legacy,
+    canStop: actor.role === 'owner' && (legacy || releasedAt !== null),
     canRelease: actor.role === 'owner' && !legacy && releasedAt === null,
     canStart: (releasedAt !== null || legacy) && !!primary,
     canTake: (releasedAt !== null || legacy) && !!handoff,

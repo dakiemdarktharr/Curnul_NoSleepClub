@@ -97,3 +97,7 @@ K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cù
 ## Mốc 4 · Diễn tập ba phương pháp
 
 Đã có 30 ca công khai × 3 phương pháp gồm thủ công, gợi ý so văn bản và gợi ý theo luật. Tách 10 ca phát triển với 20 ca đánh giá. Nhãn được khóa trước khi chạy. Mỗi phương pháp cần người chưa ghi nhãn hoặc nhận cùng ca. Các tài khoản vẫn có thể đọc trước nội dung công khai, nên không suy ra hiệu quả triển khai hoặc mức tiết kiệm. Đã ghi thời điểm mở hàng đợi chung cho lô mới và thời điểm nhận từng ca. Thứ tự nhận và số người sẵn sàng ảnh hưởng đến thời gian toàn chu kỳ. Còn thiếu bộ kín độc lập, đơn giá thực, môi trường VNPT được cấp phép và kết quả có AI.
+
+### Điều kiện dừng diễn tập
+
+Đã có chốt dừng theo bộ ca. Quy ước nội bộ ban đầu coi hai tình huống là nghiêm trọng khi chốt câu trả lời. Người duyệt kết luận không đổi dù nhãn chuẩn có thay đổi, hoặc kết luận có hay không thay đổi khi nhãn chuẩn chưa đủ căn cứ. Chuyển ca không kích hoạt chốt. Chủ nhóm vẫn phải theo dõi các sự cố khác. Cần đơn vị nghiệp vụ xác nhận tiêu chí, điều tra nguyên nhân và chuẩn bị bộ ca độc lập trước lần đo tiếp theo.

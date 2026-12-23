@@ -71,6 +71,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const activePanel = useRef<Panel>("items");
   activePanel.current = panel;
   const comparisonOpen = useRef(false);
+  const trialStopped = useRef(false);
   comparisonOpen.current = panel === "assessment" && !!data?.trial;
   const [loading, setLoading] = useState(true);
   const organization = useOrganizationLogin(
@@ -102,9 +103,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    STOP_UNCONFIRMED: t(
+      "The stop was not confirmed. Check the comparison status before continuing.",
+      "Chưa xác nhận được yêu cầu dừng. Kiểm tra trạng thái so sánh trước khi tiếp tục.",
+    ),
     TRIAL_CHANGED: t(
-      "The comparison changed. Check the refreshed case before answering.",
-      "Bài so sánh đã thay đổi. Hãy kiểm tra lại tình huống vừa tải trước khi trả lời.",
+      "The comparison changed. Check the refreshed status before continuing.",
+      "Bài so sánh đã thay đổi. Kiểm tra trạng thái vừa tải lại trước khi tiếp tục.",
     ),
     TRIAL_UNCONFIRMED: t(
       "The result of your action is unknown. Check the current case before trying again.",
@@ -262,6 +267,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const refreshing = action === "state";
       const trialWrite = [
         "releaseTrials",
+        "stopTrials",
         "startTrial",
         "takeTrial",
         "submitTrial",
@@ -297,6 +303,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       setFeedback("");
       setStats(undefined);
       const clear = () => {
+        trialStopped.current = false;
         setData(null);
         setInvite("");
         setAnswer("");
@@ -394,7 +401,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               result.error,
             )
           ) {
-            missingRecord = "TRIAL_CHANGED";
+            missingRecord =
+              action === "stopTrials" ? "STOP_UNCONFIRMED" : "TRIAL_CHANGED";
             return false;
           }
           if (
@@ -486,6 +494,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         const next = result.workspace;
+        trialStopped.current = !!next?.trial?.stopped;
+        if (action === "stopTrials" && !trialStopped.current)
+          throw Error("STOP_UNCONFIRMED");
         // A sibling tab can lock publishing while a previous download is in flight.
         if (
           (result.wallet || result.credential) &&
@@ -582,13 +593,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             encodeURIComponent(JSON.stringify(result.credential, null, 2));
           link.click();
         }
-        if (action !== "state")
+        if (action !== "state" && !next?.trial?.stopped)
           setFeedback(backupLogin ? "backupLogin" : action);
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
         if (trialWrite && current) {
-          missingRecord = "TRIAL_UNCONFIRMED";
+          if (action === "stopTrials") uncertain = "STOP_UNCONFIRMED";
+          else missingRecord = "TRIAL_UNCONFIRMED";
           return false;
         }
         if (action === "setPilot" && current) {
@@ -647,6 +659,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           stale.current = false;
           refreshPending.current = false;
           void request("state").then((refreshed) => {
+            if (trialWrite && refreshed && trialStopped.current) return;
             if (
               uncertain &&
               mounted.current &&

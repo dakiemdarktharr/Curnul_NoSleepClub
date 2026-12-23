@@ -86,6 +86,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await btn(mobile, 'SOP review').click()
     await btn(mobile, 'Timed comparison').click()
     expect(initial.canRelease).toBe(true)
+    expect(initial.canStop).toBe(false)
     expect(initial.releasedAt).toBeNull()
     await expect(
       mobile.getByText('Waiting for the owner to queue reviews.'),
@@ -115,6 +116,12 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     const opened = (await owner('trialState')).trial!
     const releasedAt = opened.releasedAt
     expect(releasedAt).not.toBeNull()
+    await first.call(
+      'stopTrials',
+      { trialRevision, releasedAt, reason: 'privacy' },
+      403,
+    )
+    await expect(btn(mobile, 'Stop comparison')).toHaveCount(0)
     const retried = await owner('releaseTrials', { trialRevision })
     expect(retried.trial!.releasedAt).toBe(releasedAt)
     expect(
@@ -212,6 +219,53 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       mobile.getByRole('heading', { name: 'Comparison summary' }),
     ).toBeVisible()
     await mobile.getByLabel('Hourly assumption (VND)').fill('100000')
+    // A late incident can retire a completed report without republishing its scores.
+    const stopButton = btn(page, 'Stop comparison')
+    await expect(stopButton).toBeDisabled()
+    await page
+      .getByRole('combobox', { name: 'Stop reason' })
+      .selectOption('duplicate')
+    page.once('dialog', (d) => d.dismiss())
+    await stopButton.click()
+    expect((await owner('trialState')).trial!.scores).toHaveLength(6)
+    page.once('dialog', (d) => d.accept())
+    await stopButton.click()
+    await expect(
+      page.getByRole('heading', { name: 'Comparison stopped' }),
+    ).toBeVisible()
+    const ended = await owner('stopTrials', {
+      trialRevision,
+      releasedAt,
+      reason: 'duplicate',
+    })
+    expect(ended.trial).toMatchObject({
+      completed: 90,
+      canStop: false,
+      canRelease: false,
+      scores: [],
+      stopped: { reason: 'duplicate' },
+    })
+    expect(ended.audit.filter((e) => e.action === 'stopTrials')).toHaveLength(1)
+    await btn(mobile, 'Refresh comparison').click()
+    await expect(
+      mobile.getByRole('heading', { name: 'Comparison stopped' }),
+    ).toBeVisible()
+    await expect(
+      mobile.getByRole('heading', { name: 'Comparison summary' }),
+    ).toHaveCount(0)
+    await expect(
+      mobile.getByText('Double counting', { exact: true }),
+    ).toHaveCount(0)
+    const stoppedPeer = await first.call('trialState')
+    expect(stoppedPeer.trial?.stopped).toEqual({ at: ended.trial!.stopped!.at })
+    expect(stoppedPeer.assessment?.cases).toEqual([])
+    expect(stoppedPeer.assessment?.scores).toBeUndefined()
+    const direct = await owner('assessment')
+    expect(direct.assessment?.scores).toBeUndefined()
+    expect(direct.assessment?.cases).toEqual([])
+    await expect(
+      page.getByText('Double counting', { exact: true }),
+    ).toBeVisible()
     expect(
       await mobile.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
