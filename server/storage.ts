@@ -1,15 +1,17 @@
 import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
-import { join } from "node:path";
+import { withWorkspaceQueue } from "./queue.js";
+import { readVersioned, SnapshotChanged } from "./drBlob.js";
+import { channel } from "node:diagnostics_channel";
+import { join, resolve } from "node:path";
 import { tmpdir, homedir } from "node:os";
 import {
   BlobPreconditionFailedError,
   BlobNotFoundError,
-  get,
-  head,
   put,
 } from "@vercel/blob";
 
+const telemetry = channel("curnul.storage");
 const limit = 4 * 1024 * 1024;
 type Operation<T> = (db: DatabaseSync) => Promise<T>;
 // A workspace has its own SQLite file. Only publish a committed snapshot after
@@ -22,21 +24,55 @@ export async function access<T>(
   reserveAccess = false,
   replaySafe = false,
 ): Promise<T> {
-  // Only retry a rejected conditional write. Reopen from scratch and run the
-  // entire transaction including session and role checks against fresh state.
-  const began = Date.now();
-  for (let attempt = 0; ; attempt++) {
-    try {
-      return await once(code, create, task, localDir, reserveAccess);
-    } catch (error) {
-      if (!(error instanceof BlobPreconditionFailedError)) throw error;
-      if (!replaySafe || create || attempt >= 3 || Date.now() - began > 15000)
-        throw Error("CONFLICT");
-      await new Promise((resolve) =>
-        setTimeout(resolve, (50 + Math.random() * 200) * 2 ** attempt),
-      );
-    }
-  }
+  if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
+  const namespace =
+    process.env.VERCEL && !localDir
+      ? "remote:" + (process.env.VERCEL_ENV === "production" ? "prod" : "dev")
+      : "local:" + resolve(localDir || join(homedir(), ".curnul-local"));
+  const start = performance.now();
+  return withWorkspaceQueue(
+    namespace + ":" + code,
+    async () => {
+      // Only retry a rejected conditional write or discarded read. Reopen from scratch and run the
+      // entire transaction including session and role checks against fresh state.
+      const remaining = Math.floor(24000 - (performance.now() - start));
+      if (remaining <= 0) throw Error("CONFLICT");
+      const signal = AbortSignal.timeout(remaining);
+      for (let attempt = 0; ; attempt++) {
+        try {
+          signal.throwIfAborted();
+          return await once(
+            code,
+            create,
+            task,
+            localDir,
+            reserveAccess,
+            signal,
+          );
+        } catch (error) {
+          const discardedRead = error instanceof SnapshotChanged;
+          if (!discardedRead && !(error instanceof BlobPreconditionFailedError))
+            throw error;
+          if (
+            (!discardedRead && !replaySafe) ||
+            create ||
+            attempt >= 3 ||
+            performance.now() - start > 21000
+          )
+            throw Error("CONFLICT");
+          if (telemetry.hasSubscribers)
+            telemetry.publish({ type: "retry", attempt: attempt + 1 });
+          await new Promise((resolve) =>
+            setTimeout(resolve, (50 + Math.random() * 200) * 2 ** attempt),
+          );
+        }
+      }
+    },
+    (depth, waitMs) => {
+      if (telemetry.hasSubscribers)
+        telemetry.publish({ type: "queue", depth, waitMs });
+    },
+  );
 }
 async function once<T>(
   code: string,
@@ -44,6 +80,7 @@ async function once<T>(
   task: Operation<T>,
   localDir: string | undefined,
   reserveAccess: boolean,
+  signal: AbortSignal,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
   const remote = !!process.env.VERCEL && !localDir;
@@ -61,22 +98,12 @@ async function once<T>(
     created = false,
     committed = false;
   try {
-    let etag: string | undefined;
+    let snapshot: Awaited<ReturnType<typeof readVersioned>> | undefined;
     if (remote && !create) {
       // Obtain the origin ETag before reading. If a writer intervenes, the
       // subsequent ifMatch fails, even when the download sees the new file.
-      const metadata = await head(key);
-      etag = metadata.etag;
-      const response = await get(key, { access: "private", useCache: false });
-      if (!response || response.statusCode !== 200)
-        throw Error("INVALID_LOGIN");
-
-      if (!etag || response.blob.size > limit) throw Error("UNAVAILABLE");
-      await writeFile(
-        path,
-        Buffer.from(await new Response(response.stream).arrayBuffer()),
-        { mode: 0o600, flag: "wx" },
-      );
+      snapshot = await readVersioned(key, signal);
+      await writeFile(path, snapshot.bytes, { mode: 0o600, flag: "wx" });
     }
     if (create) {
       await mkdir(root, { recursive: true, mode: 0o700 });
@@ -88,9 +115,32 @@ async function once<T>(
       if (!info) throw Error("INVALID_LOGIN");
     }
     db = new DatabaseSync(path);
-    db.exec(
-      "PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; BEGIN IMMEDIATE",
-    );
+    db.exec("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF");
+    // Another process may hold the same local file. Wait only before the
+    // callback, asynchronously so a pending password hash can settle.
+    const until = performance.now() + 1800;
+    for (let i = 0; ; i++) {
+      signal.throwIfAborted();
+      try {
+        db.exec("BEGIN IMMEDIATE");
+        break;
+      } catch (error) {
+        if (
+          remote ||
+          create ||
+          !(error instanceof Error) ||
+          (error as Error & { errcode?: number }).errcode !== 5 ||
+          performance.now() >= until ||
+          i >= 16
+        )
+          throw error;
+        if (telemetry.hasSubscribers)
+          telemetry.publish({ type: "retry", attempt: i + 1 });
+        await new Promise((resolve) =>
+          setTimeout(resolve, Math.min(200, 20 * 2 ** i) + Math.random() * 15),
+        );
+      }
+    }
     const result = await task(db);
     const dirty =
       create || Number(db.prepare("SELECT total_changes() AS n").get()?.n) > 0;
@@ -101,6 +151,7 @@ async function once<T>(
         (reserveAccess ? limit : limit - 512 * 1024)
     )
       throw Error("CAPACITY");
+    signal.throwIfAborted();
     db.exec("COMMIT");
     db.close();
     db = undefined;
@@ -113,9 +164,11 @@ async function once<T>(
         contentType: "application/octet-stream",
         addRandomSuffix: false,
         allowOverwrite: !create,
-        ...(etag ? { ifMatch: etag } : {}),
+        abortSignal: signal,
+        ...(snapshot ? { ifMatch: snapshot.etag } : {}),
       });
     }
+    if (snapshot && !dirty) await snapshot.verify();
     return result;
   } catch (e) {
     if (e instanceof BlobNotFoundError) throw Error("INVALID_LOGIN");

@@ -104,3 +104,18 @@ Tạo hai người duyệt A, B và một phiếu của chủ nhóm. Kiểm tra 
 ## Diễn tập bản sao nhóm
 
 Kiểm thử CLI bằng tiến trình Node riêng với SQLite do dịch vụ tạo. Thử sai khóa, sai nhóm, đổi byte, cắt tệp, sai lược đồ, quá dung lượng, dùng lại mật khẩu và tệp đích đã có. Đăng nhập nhóm phục hồi ở thư mục ban đầu và thư mục mới. Kiểm tra nguồn, phiếu đã chia sẻ, lịch sử, phiên cũ, tài khoản cũ, lịch duyệt, đề cử, nhãn đang thu thập và kết quả đã khóa. Chạy lại với 50 tài khoản, xác nhận mời mới thành công. Kiểm thử Blob dùng SDK giả lập. Chưa đo thời gian khôi phục sau sự cố hạ tầng.
+
+## Tải SQLite cục bộ · 24/12/2026
+
+Chạy `npm run load:local` độc lập bằng Node 24.22.3 trên Windows. Trong mỗi nhóm có một chủ nhóm và 19 thành viên. Mỗi chu kỳ gồm năm đợt đồng bộ, mỗi phiên gửi một yêu cầu mỗi đợt. Lần lượt tạo phiếu, phát lại cùng mã, đọc hồ sơ, đọc trạng thái, rồi chủ nhóm đồng bộ nguồn mẫu trong khi các thành viên đọc trạng thái. Mỗi đợt chờ cả nhóm thử hoàn tất. Mười chu kỳ cho mỗi quy mô. Không tính thời gian tạo tài khoản. Đo từ lúc gọi hàm dịch vụ đến khi có kết quả, không qua mạng. So sánh p90 giữa các cột theo từng phân phối riêng.
+
+| Nhóm × phiên | Yêu cầu | Tổng giây | p50 ms | p90 ms | p90 chờ ms | p90 tạo ms | p90 đồng bộ ms | Lỗi |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| 1 × 20 | 1.000 | 2,120 | 20,15 | 43,16 | 40,14 | 71,57 | 4,88 | 0 |
+| 10 × 20 | 10.000 | 18,853 | 166,02 | 399,33 | 370,93 | 637,57 | 55,56 | 0 |
+
+Lần chạy xác nhận có tối đa 19 yêu cầu phía trước trong mỗi nhóm, không có lần thử lại ở tầng lưu trữ. Mỗi nhóm có 200 phiếu, đúng 20 tác giả và một sự kiện tạo trên mỗi phiếu. Tệp lớn nhất 405.504 byte. Một lần chạy trước của kịch bản 10 nhóm cho p90 395,57 ms. Các lần phát lại là yêu cầu chủ động, không tính vào số lần thử lại do xung đột.
+
+Phản chứng trên bản 4568e82 với ba lần đăng nhập và 17 lượt đọc đồng thời vào một nhóm cho 1 thành công và 19 CONFLICT. Bản có hàng đợi đạt 20 thành công. Kiểm thử riêng với hai kết nối SQLite giữ khóa rồi nhả, xác nhận hàm nghiệp vụ chỉ chạy một lần. Kiểm thử bằng kho giả thay phiên bản hoặc thu hồi phiên trước khi trả kết quả đọc. Kiểm thử nhà cung cấp giả hoàn tất sau khi đăng xuất phải không trả dữ liệu nhóm.
+
+Các phép đo chỉ phản ánh tải ngắn trong một tiến trình. Chưa tính HTTP, đường truyền, chi phí lưu trữ, nhiều vùng, lỗi mạng kéo dài hay lưu lượng thật. Chưa có bằng chứng về số người đồng thời trên Vercel. Đo riêng chi phí đọc lại toàn bộ tệp và số xung đột khi có nhiều tiến trình trước khi chuyển sang pilot.

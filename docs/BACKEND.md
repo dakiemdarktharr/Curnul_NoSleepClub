@@ -84,7 +84,7 @@ API dùng `nominate` với `uid`, `linkId`, `role`, `title`. Gửi mã đề c�
 
 ## Tranh chấp ghi và khôi phục
 
-Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử lại tối đa ba lần đối với tạo phiếu có mã yêu cầu, nhập nguồn mẫu và đăng xuất. Mỗi lần đều tải lại bản chụp và kiểm tra lại quyền. Sau 15 giây từ khi bắt đầu, dừng lên lịch thử tiếp khi phát hiện xung đột. Lệnh vẫn có thể trả 409. Khi đó tải lại và đối chiếu trước khi gửi lại. Lỗi mạng không rõ kết quả ghi không được thử lại tự động ở tầng lưu trữ.
+Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử lại tối đa ba lần đối với tạo phiếu có mã yêu cầu, nhập nguồn mẫu và đăng xuất. Mỗi lần đều tải lại bản chụp và kiểm tra lại quyền. Máy chủ dừng lên lịch thử tiếp nếu phát hiện xung đột sau 21 giây kể từ lúc vào hàng đợi. Mỗi lượt truy cập kho có ngân sách 24 giây gồm cả thời gian chờ. Lệnh vẫn có thể trả 409. Khi đó tải lại và đối chiếu trước khi gửi lại. Lỗi mạng không rõ kết quả ghi không được thử lại tự động ở tầng lưu trữ.
 
 Chạy `npx vitest run tests/service.test.ts` để diễn tập ngoại tuyến bằng dữ liệu giả. Hàm `archive` chỉ nhận tệp mới có mã nhóm khớp trong bảng meta. Nhóm cũ vẫn đăng nhập được, chưa hỗ trợ lưu trữ ngoại tuyến nếu thiếu mã. Kiểm tra tổng kiểm giúp phát hiện hư hỏng ngẫu nhiên, không chứng thực nguồn. Chỉ dùng tệp nội bộ đáng tin trong thư mục riêng.
 
@@ -128,3 +128,13 @@ node scripts/workspace-dr.mjs restore local SOURCE PATH.curnul-backup
 4. Đăng nhập nhóm mới bằng tên chủ nhóm cũ và mật khẩu mới. So phiếu, nguồn, lịch sử, kết quả SOP đã khóa. Kiểm tra không có người khác đang hoạt động, lịch đặt, lời mời, công bố hoặc phiên cũ. Mời lại với tên mới vì danh tính cũ được giữ để đối chiếu. Tạo phiếu với tham chiếu nguồn mới khi cần xét lại. Khởi động lại việc gán nhãn chưa khóa. Đối chiếu thay đổi phát sinh sau thời điểm sao lưu trước khi cho phép chuyển nhóm. Nếu có sai khác, giữ nhóm mới cách ly. Bản gốc và tệp đã ký vẫn tồn tại độc lập. Chưa có cơ chế chuyển tuyến hoặc đóng nhóm cũ tự động.
 
 Bản sao dùng scrypt và AES-256-GCM, gắn với mã nhóm và môi trường. Có dữ liệu nghiệp vụ, nhật ký và thông tin kiểm tra mật khẩu cũ của chủ nhóm. Phiên, mã mời, thông tin đăng nhập người khác và yêu cầu phát lại được loại trước khi mã hóa. Mỗi lần sao lưu chạy thử khôi phục trên tệp tạm, kiểm tra lược đồ, tính toàn vẹn và chừa 576 KiB trong mức 4 MiB. CAPACITY nghĩa là cần giải quyết dung lượng trước khi công nhận có bản sao dùng được. INVALID_ARCHIVE có thể do sai khóa, sai mã, sai môi trường, tệp hỏng hoặc phiên bản lược đồ chưa hỗ trợ. Không sửa bản gốc. Khi đổi lược đồ, cập nhật server/restore.ts và kiểm tra tương thích trước khi triển khai.
+
+## Truy cập đồng thời và kiểm tra lại quyền
+
+Mỗi tiến trình duy trì hàng đợi theo nơi lưu và mã nhóm. Mỗi nhóm xử lý lần lượt tối đa một thao tác đang chạy. Tối đa 12 nhóm cùng chạy, 32 yêu cầu mỗi nhóm và 256 yêu cầu toàn tiến trình, kể cả đang chạy. Quá giới hạn hoặc chờ đủ 12 giây sẽ trả CONFLICT và bỏ yêu cầu chưa chạy. Đây là thông số thực thi ban đầu, chưa phải cam kết dịch vụ.
+
+Các tiến trình khác nhau không dùng chung hàng đợi. Với SQLite cục bộ, nếu tệp bận thì chờ ngắn trước khi bắt đầu giao dịch. Với Blob, máy chủ tải theo luồng có giới hạn, ghi có điều kiện theo ETag ban đầu. Trước khi trả kết quả chỉ đọc, máy chủ kiểm tra lại ETag ở kho gốc. Nếu phiên bản thay đổi, bỏ kết quả và mở lại phiên bản mới, tối đa ba lần thử lại. Không tự phát lại lệnh ghi khi không biết kho đã nhận lệnh hay chưa.
+
+Thử VNPT chạy ngoài giao dịch. Khi có phản hồi thành công, máy chủ đọc lại phiên và dữ liệu hiện hành trước khi trả kết quả. Trình duyệt dành tối đa 60 giây cho thao tác này. Chưa kiểm chứng độ trễ dịch vụ VNPT. Mọi thay đổi sau lần kiểm tra cuối vẫn cần thiết bị tải lại.
+
+Kênh nội bộ `curnul.storage` của Node diagnostics_channel chỉ phát số yêu cầu phía trước, thời gian chờ khi được nhận và số thứ tự lần thử lại. Không gắn mã nhóm, mã phiếu hay dữ liệu đăng nhập vào phép đo.

@@ -483,6 +483,18 @@ export async function execute(
           ? "NOT_CONFIGURED"
           : "PROVIDER_ERROR",
       );
+    // The provider runs outside storage. Never release the pre-call view of
+    // workspace data after a logout or change of session during the request.
+    const current = await execute({ action: "state" }, cookie, dir);
+    if (
+      !current.body.ok ||
+      !current.body.workspace ||
+      current.body.workspace.actor.id !== input.actorId ||
+      current.body.workspace.actor.role !== "owner" ||
+      current.body.workspace.sessionTag !== input.sessionTag
+    )
+      return fail("UNAUTHORIZED");
+    result.body.workspace = current.body.workspace;
     result.body.ai = analysis.text;
   }
   return result;

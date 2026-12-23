@@ -27,3 +27,7 @@ Xem [phạm vi](BACKEND.md). Các phiếu cũ mặc định chưa giao. Chủ nh
 ## Phục hồi sau sự cố
 
 Đọc [quy trình vận hành](BACKEND.md#phục-hồi-nhóm-từ-bản-sao-mã-hóa). Chạy `npx vitest run tests/dr.test.ts tests/drBlob.test.ts` trên Node 24. Nếu thêm bảng, cột hoặc quyền, cập nhật danh sách lược đồ và quy tắc vô hiệu hóa trong server/restore.ts. Chưa chạy phục hồi trên kho Blob thật.
+
+## Kiểm thử tải trước khi tăng số nhóm
+
+Chạy `npm run load:local` riêng sau các kiểm thử chức năng trên Node 24. Tiến trình tạo và dọn thư mục SQLite tạm, không cần khóa và không gửi dữ liệu đến Vercel. Đọc phạm vi trong [QA](QA.md). Không suy ra số người dùng triển khai từ tốc độ cục bộ. Khi sửa lớp lưu trữ, kiểm tra lại cả bản sao phục hồi và các yêu cầu bị thu hồi quyền giữa chừng.

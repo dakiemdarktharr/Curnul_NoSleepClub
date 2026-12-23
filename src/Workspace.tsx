@@ -187,7 +187,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ...payload,
             requestId: workAction ? retry.current?.id : undefined,
           }),
-          signal: AbortSignal.timeout(30000),
+          signal: AbortSignal.timeout(action === "analyze" ? 60000 : 30000),
         });
         const result: ResponseData = await res.json();
         if (!mounted.current || location.hash !== "#workspace") return false;

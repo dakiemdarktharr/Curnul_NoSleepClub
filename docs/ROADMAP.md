@@ -53,3 +53,7 @@ Máy chủ giới hạn người duyệt theo từng phiếu được giao và k
 ## Mốc 2 và 6 · Khôi phục nhóm
 
 Đã diễn tập sao lưu mã hóa và khôi phục sang nhóm mới cục bộ. Giữ dữ liệu và lịch sử, yêu cầu xác lập lại quyền. Cần xác nhận trên kho riêng được cấp phép, đặt lịch sao lưu, thử mất hẳn kho nguồn, đo thời gian ngừng và lượng dữ liệu có thể mất, diễn tập chuyển nhóm và thu hồi quyền tại nguồn.
+
+## Mốc 6 · Tranh chấp và tải
+
+Đã chạy kịch bản cục bộ một nhóm rồi mười nhóm đồng thời, mỗi nhóm 20 phiên giả lập. Hàng đợi giảm xung đột khi nhiều phiên dùng chung một tiến trình. Cần đo các tiến trình độc lập cùng ghi một nhóm, độ trễ của kho từ xa, thời gian chờ kéo dài và chi phí đọc ghi trên tải thực tế được cấp phép. Chưa dùng kết quả SQLite cục bộ làm căn cứ mở rộng pilot.

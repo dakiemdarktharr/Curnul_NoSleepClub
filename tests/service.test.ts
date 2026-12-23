@@ -170,13 +170,16 @@ it("does not overwrite a newer remote snapshot or use stale cached permissions",
   await access(code, true, async (db) =>
     db.exec("CREATE TABLE t (v integer); INSERT INTO t VALUES (1)"),
   );
-  vi.mocked(head).mockResolvedValue({ etag: "first" } as never);
+  vi.mocked(head).mockImplementation(
+    async (pathname) =>
+      ({ pathname, size: bytes.length, etag: "first" }) as never,
+  );
   vi.mocked(get).mockImplementation(
-    async () =>
+    async (pathname) =>
       ({
         statusCode: 200,
         stream: new Response(Buffer.from(bytes)).body,
-        blob: { etag: "download-tag", size: bytes.length },
+        blob: { pathname, etag: "download-tag", size: bytes.length },
       }) as never,
   );
   const read = () =>
@@ -185,6 +188,7 @@ it("does not overwrite a newer remote snapshot or use stale cached permissions",
   expect(get).toHaveBeenCalledWith(expect.any(String), {
     access: "private",
     useCache: false,
+    abortSignal: expect.any(AbortSignal),
   });
   expect(put).toHaveBeenCalledTimes(1);
   vi.mocked(put).mockRejectedValueOnce(new BlobPreconditionFailedError());
@@ -323,14 +327,15 @@ it("replays only rejected writes on fresh snapshots and stops after revocation",
   vi.stubEnv("VERCEL", "1");
   vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock-local");
   vi.mocked(head).mockImplementation(
-    async () => ({ etag: String(tag) }) as never,
+    async (pathname) =>
+      ({ pathname, size: bytes.length, etag: String(tag) }) as never,
   );
   vi.mocked(get).mockImplementation(
-    async () =>
+    async (pathname) =>
       ({
         statusCode: 200,
         stream: new Response(Buffer.from(bytes)).body,
-        blob: { size: bytes.length },
+        blob: { pathname, size: bytes.length },
       }) as never,
   );
   const args = {
@@ -441,4 +446,90 @@ it("rechecks access across assignments, personal activity, session rotation and 
   await expect(
     back.call("revoke", { id, version, revision: 9 }),
   ).rejects.toThrow("NOT_FOUND");
+}, 15000);
+
+it("rechecks read-only snapshots after another instance revokes a session", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  await owner.call("create", {
+    title: "Synthetic",
+    evidence: "Private",
+    source: "R-1",
+    role: "write",
+  });
+  let bytes = await readFile(join(dir, owner.code + ".sqlite"));
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock-local");
+  let n = 0;
+  vi.mocked(head).mockImplementation(async (pathname) => {
+    if (++n === 2) {
+      await owner.call("logout");
+      bytes = await readFile(join(dir, owner.code + ".sqlite"));
+    }
+    return {
+      pathname,
+      size: bytes.length,
+      etag: n === 1 ? "old" : "current",
+    } as never;
+  });
+  vi.mocked(get).mockImplementation(
+    async (pathname) =>
+      ({
+        statusCode: 200,
+        blob: { pathname, size: 0 },
+        stream: new Response(Buffer.from(bytes)).body,
+      }) as never,
+  );
+  const result = await execute({ action: "state" }, owner.cookie);
+  expect(result.body).toEqual({ ok: true, workspace: null });
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(put).not.toHaveBeenCalled();
+}, 15000);
+it("does not return a stale workspace after the sample provider finishes", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  vi.stubEnv("VNPT_WORKSPACE_CODE", owner.code);
+  const vnpt = await import("../server/vnpt");
+  const enabled = vi.spyOn(vnpt, "vnptConfigured").mockReturnValue(true);
+  const sample = vi
+    .spyOn(vnpt, "analyzeVnptSample")
+    .mockImplementation(async () => {
+      await owner.call("logout");
+      return { ok: true, text: "Synthetic result" };
+    });
+  try {
+    await expect(owner.call("analyze")).rejects.toThrow("UNAUTHORIZED");
+    expect(sample).toHaveBeenCalledTimes(1);
+  } finally {
+    enabled.mockRestore();
+    sample.mockRestore();
+  }
+}, 15000);
+
+it("waits for another SQLite connection before executing the callback exactly once", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  const holder = new DatabaseSync(join(dir, owner.code + ".sqlite"));
+  let calls = 0;
+  try {
+    holder.exec("BEGIN IMMEDIATE; UPDATE meta SET organization='Fresh'");
+    const read = access(
+      owner.code,
+      false,
+      async (db) => {
+        calls++;
+        return db.prepare("SELECT organization FROM meta").get()!.organization;
+      },
+      dir,
+    );
+    const timer = setTimeout(() => holder.exec("COMMIT"), 100);
+    try {
+      await expect(read).resolves.toBe("Fresh");
+    } finally {
+      clearTimeout(timer);
+    }
+    expect(calls).toBe(1);
+  } finally {
+    holder.close();
+  }
 }, 15000);

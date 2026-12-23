@@ -1,6 +1,11 @@
 import { DatabaseSync } from "node:sqlite";
 import { beforeEach, expect, it, vi } from "vitest";
-import { downloadWorkspace, publishWorkspace } from "../server/drBlob";
+import {
+  readVersioned,
+  SnapshotChanged,
+  downloadWorkspace,
+  publishWorkspace,
+} from "../server/drBlob";
 
 const blob = vi.hoisted(() => ({ head: vi.fn(), get: vi.fn(), put: vi.fn() }));
 vi.mock("@vercel/blob", () => blob);
@@ -189,4 +194,19 @@ it("reports failed verification on different same-size bytes or a missing readba
     "BLOB_VERIFY_FAILED",
   );
   expect(blob.put).toHaveBeenCalledTimes(2);
+});
+
+it("only classifies a size mismatch as a retry when the origin changed", async () => {
+  blob.get.mockImplementation(async () =>
+    response(Buffer.concat([bytes, bytes])),
+  );
+  await expect(readVersioned(pathname)).rejects.toThrow("INVALID_LENGTH");
+  blob.head
+    .mockResolvedValueOnce(metadata)
+    .mockResolvedValueOnce({
+      ...metadata,
+      size: 2 * bytes.length,
+      etag: "newer",
+    });
+  await expect(readVersioned(pathname)).rejects.toBeInstanceOf(SnapshotChanged);
 });

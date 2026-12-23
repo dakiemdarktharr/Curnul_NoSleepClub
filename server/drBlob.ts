@@ -27,8 +27,13 @@ function checkSnapshot(bytes: Buffer) {
     throw Error("INVALID_SNAPSHOT");
 }
 
-async function readSnapshot(key: string) {
-  const before = await head(key);
+export class SnapshotChanged extends Error {}
+// The online service verifies reads at release and writes with ifMatch.
+// Offline recovery calls verify before accepting any downloaded bytes.
+export async function readVersioned(key: string, signal?: AbortSignal) {
+  const metadata = () =>
+    signal ? head(key, { abortSignal: signal }) : head(key);
+  const before = await metadata();
   const { size, etag } = before;
   if (
     before.pathname !== key ||
@@ -39,36 +44,54 @@ async function readSnapshot(key: string) {
   )
     throw Error("INVALID_METADATA");
 
-  const response = await get(key, { access: "private", useCache: false });
+  const response = await get(key, {
+    access: "private",
+    useCache: false,
+    ...(signal ? { abortSignal: signal } : {}),
+  });
   if (response?.statusCode !== 200) throw Error("MISSING_BLOB");
   const reader = response.stream.getReader();
   const bytes = Buffer.alloc(size);
   let offset = 0;
+  let wrongSize = false;
+  const verify = async () => {
+    const after = await metadata();
+    if (after.pathname !== key) throw Error("INVALID_METADATA");
+    if (after.etag !== etag || after.size !== size)
+      throw new SnapshotChanged("BLOB_CHANGED");
+  };
   try {
     // The SDK reports zero when Content-Length is absent.
-    if (
-      response.blob.pathname !== key ||
-      (response.blob.size !== 0 && response.blob.size !== size)
-    )
-      throw Error("INVALID_METADATA");
-    while (true) {
+    if (response.blob.pathname !== key) throw Error("INVALID_METADATA");
+    wrongSize = response.blob.size !== 0 && response.blob.size !== size;
+    while (!wrongSize) {
       const { value, done } = await reader.read();
       if (done) break;
-      if (value.byteLength > size - offset) throw Error("INVALID_LENGTH");
+      if (value.byteLength > size - offset) {
+        wrongSize = true;
+        break;
+      }
       bytes.set(value, offset);
       offset += value.byteLength;
     }
-    if (offset !== size) throw Error("INVALID_LENGTH");
+    if (offset !== size) wrongSize = true;
   } finally {
     await reader.cancel().catch(() => {});
     reader.releaseLock();
   }
   // Compare origin tags. The GET response uses a separate HTTP ETag.
-  const after = await head(key);
-  if (after.pathname !== key || after.etag !== etag || after.size !== size)
-    throw Error("BLOB_CHANGED");
+  if (wrongSize) {
+    await verify();
+    throw Error("INVALID_LENGTH");
+  }
   checkSnapshot(bytes);
-  return bytes;
+  return { bytes, etag, verify };
+}
+
+async function readSnapshot(key: string) {
+  const snapshot = await readVersioned(key);
+  await snapshot.verify();
+  return snapshot.bytes;
 }
 
 export async function downloadWorkspace(
