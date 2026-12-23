@@ -23,6 +23,7 @@ type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
 import type { ImportStats } from "../shared/import";
 import AssessmentPanel from "./Assessment";
+import Account from "./Account";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
@@ -36,6 +37,7 @@ import Projects, {
   ScopeName,
 } from "./Projects";
 type Panel =
+  | "account"
   | "assessment"
   | "profile"
   | "intake"
@@ -61,6 +63,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
   const lock = useRef(false);
+  const refreshPending = useRef(false);
+  const workspaceRoot = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   const identity = useRef<{ actorId: string; sessionTag: string } | null>(null);
   const logoutIdentity = useRef(identity.current);
@@ -69,6 +73,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    PASSWORD_UNCONFIRMED: t(
+      "Password change unconfirmed. Check sign-in before retrying.",
+      "Chưa xác nhận được việc đổi mật khẩu. Hãy kiểm tra đăng nhập trước khi thử lại.",
+    ),
+    REVOCATION_UNCONFIRMED: t(
+      "Revocation unconfirmed. Check sign-in and refresh the list before retrying.",
+      "Chưa xác nhận được việc thu hồi. Hãy kiểm tra đăng nhập và tải lại danh sách trước khi thử lại.",
+    ),
+    PASSWORD_INVALID: t(
+      "Check your current password.",
+      "Hãy kiểm tra mật khẩu hiện tại.",
+    ),
+    PASSWORD_LIMITED: t(
+      "Too many attempts. Wait five minutes before trying again.",
+      "Bạn đã thử quá nhiều lần. Hãy chờ năm phút rồi thử lại.",
+    ),
     INVALID_INPUT: t(
       "Check the fields and use fictional examples only.",
       "Kiểm tra các trường và chỉ dùng dữ liệu giả.",
@@ -135,8 +155,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const request = useCallback(
     async (action: string, input: Record<string, unknown> = {}) => {
       if (lock.current) return false;
+      const refreshing = action === "state";
+      const accountMutation = [
+        "changePassword",
+        "revokeSession",
+        "revokeOthers",
+        "revokeInvites",
+      ].includes(action);
       if (
-        action === "state" &&
+        refreshing &&
         identity.current &&
         (activePanel.current === "profile" ||
           activePanel.current === "assessment")
@@ -158,6 +185,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       };
       const current = identity.current;
       let missingRecord = "";
+      let uncertain = "";
       if (action === "logout") {
         if (current) logoutIdentity.current = current;
         clear();
@@ -205,6 +233,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           }),
           signal: AbortSignal.timeout(action === "analyze" ? 60000 : 30000),
         });
+        if (accountMutation && res.status >= 500) throw Error("UNAVAILABLE");
         const result: ResponseData = await res.json();
         if (!mounted.current || location.hash !== "#workspace") return false;
         if (stale.current) {
@@ -213,6 +242,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (workAction) retry.current = null;
         if (!result.ok) {
+          if (refreshing) {
+            clear();
+            setError(result.error || "UNAVAILABLE");
+            return false;
+          }
           if (
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
@@ -226,18 +260,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             missingRecord = result.error;
             return false;
           }
-          if (
-            result.error === "UNAUTHORIZED" ||
-            (result.error === "FORBIDDEN" &&
-              action !== "reserve" &&
-              action !== "release") ||
-            action === "state"
-          )
+          if (result.error === "UNAUTHORIZED" || result.error === "FORBIDDEN")
             clear();
           setError(
             action === "logout" && result.error !== "UNAUTHORIZED"
               ? "LOGOUT_FAILED"
-              : result.error || "UNAVAILABLE",
+              : action === "changePassword" && result.error === "INVALID_LOGIN"
+                ? "PASSWORD_INVALID"
+                : action === "changePassword" && result.error === "RATE_LIMITED"
+                  ? "PASSWORD_LIMITED"
+                  : result.error || "UNAVAILABLE",
           );
           return false;
         }
@@ -246,7 +278,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         identity.current = next
           ? { actorId: next.actor.id, sessionTag: next.sessionTag }
           : null;
-        if (["logout", "login", "register", "join"].includes(action)) {
+        if (
+          ["logout", "login", "register", "join", "changePassword"].includes(
+            action,
+          )
+        ) {
           logoutIdentity.current = null;
           channel.current?.postMessage("session");
         }
@@ -262,6 +298,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           a.click();
         }
         setStats(result.stats);
+        if (action === "revokeInvites") channel.current?.postMessage("invites");
+        if (action === "revokeInvites" || next?.activeInviteCount === 0)
+          setInvite("");
         if (result.invite) setInvite(result.invite);
         if (result.ai) setAnswer(result.ai);
         if (result.credential) {
@@ -275,21 +314,51 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (action !== "state") setFeedback(action);
         return true;
       } catch {
+        if (!mounted.current || location.hash !== "#workspace") return false;
+        if (accountMutation) {
+          // A lost response cannot distinguish a failed write from a commit.
+          // Drop sensitive state everywhere and read back, never replay.
+          clear();
+          logoutIdentity.current = null;
+          uncertain =
+            action === "changePassword"
+              ? "PASSWORD_UNCONFIRMED"
+              : "REVOCATION_UNCONFIRMED";
+          channel.current?.postMessage("session");
+          return false;
+        }
         if (action === "planReviews" && current) {
           clear();
           missingRecord = "UNAVAILABLE";
           return false;
         }
-        if (action === "state" || action === "profile") clear();
+        if (refreshing || action === "profile" || action === "assessment")
+          clear();
         setError(action === "logout" ? "LOGOUT_FAILED" : "UNAVAILABLE");
         return false;
       } finally {
         lock.current = false;
         setBusy(false);
         setLoading(false);
-        if (mounted.current && (stale.current || missingRecord)) {
+        if (
+          mounted.current &&
+          (stale.current ||
+            missingRecord ||
+            uncertain ||
+            refreshPending.current)
+        ) {
           stale.current = false;
+          refreshPending.current = false;
           void request("state").then((refreshed) => {
+            if (
+              uncertain &&
+              mounted.current &&
+              (!identity.current ||
+                current?.sessionTag === identity.current.sessionTag)
+            ) {
+              setError(uncertain);
+              return;
+            }
             if (
               refreshed &&
               missingRecord &&
@@ -298,7 +367,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             )
               setError(missingRecord);
           });
-        }
+        } else if (workspaceRoot.current)
+          workspaceRoot.current.style.removeProperty("visibility");
       }
     },
     [],
@@ -312,7 +382,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         : null;
     channel.current = bus;
     if (bus)
-      bus.onmessage = () => {
+      bus.onmessage = (event) => {
+        if (event.data === "invites") {
+          setInvite("");
+          return;
+        }
         setData(null);
         setAnswer("");
         setInvite("");
@@ -323,16 +397,33 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         else void request("state");
       };
     const refresh = () => {
-      if (!document.hidden && identity.current) void request("state");
+      if (lock.current) refreshPending.current = true;
+      else void request("state");
     };
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("pageshow", refresh);
+    const visible = () => {
+      if (!document.hidden && identity.current) refresh();
+    };
+    // Hide a cached page until the server confirms the session. Keep the
+    // mounted form nodes so returning to a valid session preserves drafts.
+    const hideCached = (event: PageTransitionEvent) => {
+      if (event.persisted && workspaceRoot.current)
+        workspaceRoot.current.style.visibility = "hidden";
+    };
+    const restore = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      hideCached(event);
+      refresh();
+    };
+    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("pagehide", hideCached);
+    window.addEventListener("pageshow", restore);
     return () => {
       mounted.current = false;
       bus?.close();
       channel.current = null;
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("pageshow", refresh);
+      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("pagehide", hideCached);
+      window.removeEventListener("pageshow", restore);
     };
   }, [request]);
   useEffect(() => {
@@ -409,6 +500,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     planner: t("Plan reviews", "Lên lịch duyệt"),
     assessment: t("SOP review", "Đánh giá SOP"),
     profile: t("My profile", "Hồ sơ của tôi"),
+    account: t("Account", "Tài khoản"),
     intake: t("Import samples", "Nhập dữ liệu mẫu"),
     members: t("Members", "Thành viên"),
     projects: t("Projects", "Dự án"),
@@ -865,7 +957,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     );
   }
   return (
-    <div className="ws" lang={vi ? "vi" : "en"}>
+    <div className="ws" lang={vi ? "vi" : "en"} ref={workspaceRoot}>
       <div className="ws-bar">
         <div className="ws-row ws-wide">
           <div className="ws-logo">
@@ -915,9 +1007,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ? t("Working…", "Đang xử lý…")
             : feedback === "logout"
               ? t("Signed out", "Đã đăng xuất")
-              : feedback
-                ? t("Done", "Đã xong")
-                : ""}
+              : feedback === "changePassword"
+                ? t(
+                    "Password changed. Sign in again.",
+                    "Đã đổi mật khẩu. Vui lòng đăng nhập lại.",
+                  )
+                : feedback
+                  ? t("Done", "Đã xong")
+                  : ""}
         </div>
         {!loading && (
           <fieldset
@@ -1034,36 +1131,40 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   )}{" "}
                   <code>{data.code}</code>
                 </div>
-                {data.actor.role !== "viewer" && (
-                  <div className="ws-row">
-                    {(Object.keys(sections) as Panel[])
-                      .filter(
-                        (key) =>
-                          owner ||
-                          key === "profile" ||
-                          key === "items" ||
-                          (key === "assessment" &&
-                            data.actor.role === "reviewer"),
-                      )
-                      .map((key) => (
-                        <button
-                          key={key}
-                          className="ws-choice"
-                          aria-pressed={panel === key}
-                          onClick={() => {
-                            if (key === "profile" || key === "assessment") {
-                              void request(key);
-                              return;
-                            }
-                            setPanel(key);
-                            setError("");
-                            setFeedback("");
-                          }}
-                        >
-                          {sections[key]}
-                        </button>
-                      ))}
-                  </div>
+                <div className="ws-row">
+                  {(Object.keys(sections) as Panel[])
+                    .filter(
+                      (key) =>
+                        owner ||
+                        key === "account" ||
+                        (key === "profile" && data.actor.role !== "viewer") ||
+                        key === "items" ||
+                        (key === "assessment" &&
+                          data.actor.role === "reviewer"),
+                    )
+                    .map((key) => (
+                      <button
+                        key={key}
+                        className="ws-choice"
+                        aria-pressed={panel === key}
+                        onClick={() => {
+                          if (key === "profile" || key === "assessment") {
+                            void request(key);
+                            return;
+                          }
+                          setPanel(key);
+                          setError("");
+                          setFeedback("");
+                        }}
+                      >
+                        {key === "items" && data.actor.role === "viewer"
+                          ? t("Credentials", "Chứng nhận")
+                          : sections[key]}
+                      </button>
+                    ))}
+                </div>
+                {panel === "account" && (
+                  <Account vi={vi} data={data} busy={busy} send={request} />
                 )}
                 {panel === "profile" &&
                   data.activity &&

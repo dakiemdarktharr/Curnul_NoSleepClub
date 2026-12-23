@@ -1,0 +1,233 @@
+import { useId, useState, type FormEvent } from "react";
+import type { WorkspaceData } from "../shared/session";
+import "./account.css";
+
+type Props = {
+  vi: boolean;
+  data: WorkspaceData;
+  busy: boolean;
+  send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
+};
+
+export default function Account({ vi, data, busy, send }: Props) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [issue, setIssue] = useState<"different" | "match" | "length">();
+  const description = useId();
+  const others = data.sessions.filter((s) => !s.current);
+  const expiry = new Intl.DateTimeFormat(vi ? "vi-VN" : "en-GB", {
+    dateStyle: "medium",
+    timeStyle: "medium",
+  });
+  const signOut = t(
+    "Changing your password signs you out of every session, including this one. Save your workspace code before continuing.",
+    "Đổi mật khẩu sẽ đăng xuất mọi phiên, kể cả phiên này. Hãy lưu mã không gian trước khi tiếp tục.",
+  );
+  const lengthHint = t(
+    "Use a unique demo password. Enter at least 12 characters excluding outer spaces and at most 128 characters in total.",
+    "Dùng mật khẩu riêng cho bản thử. Nhập ít nhất 12 ký tự sau khi bỏ khoảng trắng hai đầu, tối đa 128 ký tự tính cả khoảng trắng.",
+  );
+  const problems = {
+    length: lengthHint,
+    different: t(
+      "Choose a different password.",
+      "Hãy chọn mật khẩu khác mật khẩu hiện tại.",
+    ),
+    match: t("Passwords do not match.", "Mật khẩu xác nhận không khớp."),
+  };
+  function change(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    const currentPassword = String(values.get("currentPassword") ?? "");
+    const newPassword = String(values.get("newPassword") ?? "");
+    if (newPassword !== values.get("confirmation")) return setIssue("match");
+    if (newPassword === currentPassword) return setIssue("different");
+    if (
+      [newPassword, currentPassword].some(
+        (value) => value.trim().length < 12 || value.length > 128,
+      )
+    )
+      return setIssue("length");
+    if (
+      !window.confirm(
+        signOut + "\n\n" + t("Change password now?", "Đổi mật khẩu ngay?"),
+      )
+    )
+      return;
+    form.reset();
+    void send("changePassword", { currentPassword, newPassword });
+  }
+  return (
+    <div className="ws-stack ws-account">
+      <section className="panel ws-box ws-stack">
+        <h2>{t("Active sessions", "Phiên đang hoạt động")}</h2>
+        <small>
+          {t(
+            "These are your sessions in this workspace. Times use your device’s time zone. Compare the short codes across devices to identify each session.",
+            "Đây là các phiên của bạn trong không gian này. Thời gian theo múi giờ thiết bị. Đối chiếu mã ngắn giữa các thiết bị để nhận biết từng phiên.",
+          )}
+        </small>
+        <ul>
+          {data.sessions.map((session) => {
+            const handle = session.id.slice(0, 8);
+            const date = new Date(session.expires);
+            return (
+              <li className="ws-row" key={session.id}>
+                <div>
+                  <strong>
+                    {session.current
+                      ? t("Current session", "Phiên hiện tại")
+                      : t("Other session", "Phiên khác")}
+                  </strong>{" "}
+                  <code>{handle}</code>
+                  <small>
+                    {t("Expires", "Hết hạn")} ·{" "}
+                    <time dateTime={date.toISOString()}>
+                      {expiry.format(date)}
+                    </time>
+                  </small>
+                </div>
+                {!session.current && (
+                  <button
+                    type="button"
+                    className="btn ws-danger"
+                    disabled={busy}
+                    onClick={() => {
+                      if (
+                        window.confirm(
+                          t(
+                            `Sign out session ${handle}? This session will stay active.`,
+                            `Đăng xuất phiên ${handle}? Phiên hiện tại vẫn hoạt động.`,
+                          ),
+                        )
+                      )
+                        void send("revokeSession", { id: session.id });
+                    }}
+                  >
+                    {t("Revoke session", "Thu hồi phiên")}
+                  </button>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+        {others.length ? (
+          <button
+            type="button"
+            className="btn ws-danger"
+            disabled={busy}
+            onClick={() => {
+              if (
+                window.confirm(
+                  t(
+                    "Sign out all other sessions in this workspace? You will stay signed in here.",
+                    "Đăng xuất tất cả phiên khác trong không gian này? Phiên hiện tại vẫn hoạt động.",
+                  ),
+                )
+              )
+                void send("revokeOthers", {});
+            }}
+          >
+            {t("Revoke other sessions", "Thu hồi các phiên khác")}
+          </button>
+        ) : (
+          <small>
+            {t(
+              "No other active sessions.",
+              "Không có phiên nào khác đang hoạt động.",
+            )}
+          </small>
+        )}
+      </section>
+      {data.actor.role === "owner" && data.activeInviteCount !== undefined && (
+        <section className="panel ws-box ws-stack">
+          <h2>
+            {t("Unused invitations", "Lời mời chưa dùng")} ·{" "}
+            {data.activeInviteCount}
+          </h2>
+          <p>
+            {t(
+              "Changing your password leaves invitation codes valid. Revoking unused invitations does not affect people who have already joined.",
+              "Đổi mật khẩu không thu hồi mã mời. Thu hồi lời mời chưa dùng không ảnh hưởng đến những người đã tham gia.",
+            )}
+          </p>
+          {data.activeInviteCount > 0 && (
+            <button
+              type="button"
+              className="btn ws-danger"
+              disabled={busy}
+              onClick={() => {
+                if (
+                  window.confirm(
+                    t(
+                      "Revoke all unused invitations in this workspace?",
+                      "Thu hồi tất cả lời mời chưa dùng trong không gian này?",
+                    ),
+                  )
+                )
+                  void send("revokeInvites", {});
+              }}
+            >
+              {t("Revoke unused invitations", "Thu hồi lời mời chưa dùng")}
+            </button>
+          )}
+        </section>
+      )}
+      <section className="panel ws-box ws-stack">
+        <h2>{t("Password settings", "Cài đặt mật khẩu")}</h2>
+        <p className="ws-hint">{signOut}</p>
+        <form
+          className="ws-stack"
+          onSubmit={change}
+          onInput={() => setIssue(undefined)}
+        >
+          <label>
+            {t("Current password", "Mật khẩu hiện tại")}
+            <input
+              type="password"
+              autoComplete="current-password"
+              name="currentPassword"
+              required
+              minLength={12}
+              maxLength={128}
+            />
+          </label>
+          <small id={description}>{lengthHint}</small>
+          <label>
+            {t("New password", "Mật khẩu mới")}
+            <input
+              type="password"
+              autoComplete="new-password"
+              name="newPassword"
+              required
+              minLength={12}
+              maxLength={128}
+              aria-describedby={description}
+              aria-invalid={issue === "different"}
+            />
+          </label>
+          <label>
+            {t("Confirm new password", "Xác nhận mật khẩu mới")}
+            <input
+              type="password"
+              autoComplete="new-password"
+              name="confirmation"
+              required
+              maxLength={128}
+              aria-invalid={issue === "match"}
+            />
+          </label>
+          {issue && (
+            <p className="ws-error" role="alert">
+              {problems[issue]}
+            </p>
+          )}
+          <button className="btn primary" disabled={busy}>
+            {t("Change password", "Đổi mật khẩu")}
+          </button>
+        </form>
+      </section>
+    </div>
+  );
+}

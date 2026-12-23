@@ -533,3 +533,330 @@ it("waits for another SQLite connection before executing the callback exactly on
     holder.close();
   }
 }, 15000);
+
+async function currentWorkspace(client: Awaited<ReturnType<typeof auth>>) {
+  const { body } = await client.call("state");
+  if (!body.ok || !body.workspace) throw Error("inactive");
+  return body.workspace;
+}
+
+it("lists opaque active sessions only for the caller and revokes one or all others without exposing identifiers", async () => {
+  const dir = await directory(),
+    first = await register(dir);
+  const other = () =>
+    auth(dir, { action: "login", name: "Owner", code: first.code });
+  const second = await other(),
+    third = await other();
+  const invitation = await first.call("invite", { role: "viewer" });
+  if (!invitation.body.ok) throw Error();
+  const viewer = await auth(dir, {
+    action: "join",
+    name: "Demo viewer",
+    invite: invitation.body.invite,
+  });
+  const current = (await currentWorkspace(first)).sessions;
+  const foreign = (await currentWorkspace(viewer)).sessions;
+  expect(foreign).toHaveLength(1);
+  expect(current).toHaveLength(3);
+  expect(current.map((s) => s.current)).toEqual([true, false, false]);
+  expect(new Set(current.map((s) => s.id)).size).toBe(3);
+  for (const session of current) {
+    expect(session).toEqual({
+      id: expect.stringMatching(/^[0-9a-f]{32}$/),
+      current: expect.any(Boolean),
+      expires: expect.any(Number),
+    });
+    expect(session.expires).toBeGreaterThan(Date.now());
+  }
+  const digests = await access(
+    first.code,
+    false,
+    async (db) =>
+      db
+        .prepare("SELECT digest FROM sessions")
+        .all()
+        .map((s) => String(s.digest)),
+    dir,
+  );
+  for (const value of [
+    ...digests,
+    first.cookie,
+    second.cookie,
+    second.sessionTag,
+    foreign[0].id,
+  ])
+    expect(JSON.stringify(current)).not.toContain(value);
+  for (const id of [current[0].id, foreign[0].id, "0".repeat(32)])
+    await expect(first.call("revokeSession", { id })).rejects.toThrow(
+      "NOT_FOUND",
+    );
+  await expect(first.call("revokeSession", { id: digests[0] })).rejects.toThrow(
+    "INVALID_INPUT",
+  );
+  await expect(
+    execute(
+      {
+        action: "revokeOthers",
+        actorId: first.actor.id,
+        sessionTag: third.sessionTag,
+      },
+      first.cookie,
+      dir,
+    ),
+  ).rejects.toThrow("UNAUTHORIZED");
+  const id = (await currentWorkspace(second)).sessions[0].id;
+  await first.call("revokeSession", { id });
+  expect((await second.call("state")).body).toEqual({
+    ok: true,
+    workspace: null,
+  });
+  await expect(first.call("revokeSession", { id })).rejects.toThrow(
+    "NOT_FOUND",
+  );
+  expect((await currentWorkspace(third)).sessions).toHaveLength(2);
+  await first.call("revokeOthers");
+  await first.call("revokeOthers");
+  expect((await third.call("state")).body).toEqual({
+    ok: true,
+    workspace: null,
+  });
+  expect((await currentWorkspace(viewer)).sessions).toEqual(foreign);
+  const remaining = await currentWorkspace(first);
+  expect(remaining.sessions).toEqual([current[0]]);
+  expect(
+    remaining.audit.slice(0, 3).map((row) => [row.action, row.target]),
+  ).toEqual([
+    ["revokeOthers", ""],
+    ["revokeOthers", ""],
+    ["revokeSession", ""],
+  ]);
+  await first.call("logout");
+  expect((await first.call("state")).body).toEqual({
+    ok: true,
+    workspace: null,
+  });
+}, 20000);
+
+it("omits expired sessions and does not allow revoking them", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  await access(
+    owner.code,
+    false,
+    async (db) => {
+      db.prepare("INSERT INTO sessions VALUES (?,?,?)").run(
+        "a".repeat(64),
+        owner.actor.id,
+        Date.now() + 100000,
+      );
+    },
+    dir,
+  );
+  const expired = (await currentWorkspace(owner)).sessions[1].id;
+  await access(
+    owner.code,
+    false,
+    async (db) => {
+      db.prepare("UPDATE sessions SET expiry=0 WHERE digest=?").run(
+        "a".repeat(64),
+      );
+    },
+    dir,
+  );
+  expect((await currentWorkspace(owner)).sessions).toHaveLength(1);
+  await expect(owner.call("revokeSession", { id: expired })).rejects.toThrow(
+    "NOT_FOUND",
+  );
+}, 15000);
+
+it("throttles incorrect current passwords across sessions and login, without logging out the caller", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  const login = { action: "login", name: "Owner", code: owner.code };
+  const other = await auth(dir, login);
+  const change = {
+    currentPassword: "incorrect synthetic value",
+    newPassword: "new fictional password",
+  };
+  for (let i = 0; i < 5; i++) {
+    const result = await (i % 2 ? other : owner).call("changePassword", change);
+    expect(result).toEqual({ body: { ok: false, error: "INVALID_LOGIN" } });
+  }
+  await expect(
+    owner.call("changePassword", { ...change, currentPassword: password }),
+  ).rejects.toThrow("RATE_LIMITED");
+  await expect(execute({ ...login, password }, "", dir)).rejects.toThrow(
+    "RATE_LIMITED",
+  );
+  expect((await currentWorkspace(other)).sessions).toHaveLength(2);
+  await other.call("revokeOthers");
+  expect((await currentWorkspace(other)).sessions).toHaveLength(1);
+}, 25000);
+
+it("rotates login material and revokes every session of the viewer only, including the current cookie", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  const invitation = await owner.call("invite", { role: "viewer" });
+  if (!invitation.body.ok) throw Error();
+  const first = await auth(dir, {
+    action: "join",
+    name: "Demo viewer",
+    invite: invitation.body.invite,
+  });
+  const login = { action: "login", code: owner.code, name: first.actor.name };
+  const second = await auth(dir, login);
+  const change = {
+    currentPassword: password,
+    newPassword: "different synthetic passphrase",
+  };
+  for (const newPassword of [password, "bad", "x".repeat(129), null])
+    await expect(
+      first.call("changePassword", { ...change, newPassword }),
+    ).rejects.toThrow("INVALID_INPUT");
+  expect(await first.call("changePassword", change)).toEqual({
+    cookie: "",
+    body: { ok: true, workspace: null },
+  });
+  for (const session of [first, second]) {
+    expect((await session.call("state")).body).toEqual({
+      ok: true,
+      workspace: null,
+    });
+    await expect(session.call("revokeOthers")).rejects.toThrow("UNAUTHORIZED");
+  }
+  const w = await currentWorkspace(owner);
+  expect(w.sessions).toHaveLength(1);
+  expect(w.audit[0]).toMatchObject({ action: "changePassword", target: "" });
+  for (const secret of [
+    password,
+    change.newPassword,
+    first.cookie,
+    second.cookie,
+  ])
+    expect(JSON.stringify(w.audit)).not.toContain(secret);
+  expect((await execute({ ...login, password }, "", dir)).body).toEqual({
+    ok: false,
+    error: "INVALID_LOGIN",
+  });
+  const fresh = await execute(
+    { ...login, password: change.newPassword },
+    "",
+    dir,
+  );
+  if (!fresh.body.ok) throw Error();
+  expect(fresh.body.workspace?.sessions).toHaveLength(1);
+}, 25000);
+
+it("discards a password change after a storage conflict without clearing the original session", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  const bytes = await readFile(join(dir, owner.code + ".sqlite"));
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock-local");
+  vi.mocked(head).mockImplementation(
+    async (pathname) =>
+      ({ pathname, size: bytes.length, etag: "old" }) as never,
+  );
+  vi.mocked(get).mockImplementation(
+    async (pathname) =>
+      ({
+        statusCode: 200,
+        blob: { pathname, size: bytes.length },
+        stream: new Response(Buffer.from(bytes)).body,
+      }) as never,
+  );
+  vi.mocked(put).mockRejectedValue(new BlobPreconditionFailedError());
+  await expect(
+    execute(
+      {
+        action: "changePassword",
+        actorId: owner.actor.id,
+        sessionTag: owner.sessionTag,
+        currentPassword: password,
+        newPassword: "new synthetic login",
+      },
+      owner.cookie,
+    ),
+  ).rejects.toThrow("CONFLICT");
+  expect(put).toHaveBeenCalledTimes(1);
+  expect(put).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.any(Buffer),
+    expect.objectContaining({ ifMatch: "old" }),
+  );
+  expect((await currentWorkspace(owner)).sessions).toHaveLength(1);
+  await auth(dir, { action: "login", code: owner.code, name: "Owner" });
+}, 20000);
+
+it("keeps invites independent of owner password changes and permits only the owner to close unused links", async () => {
+  const dir = await directory(),
+    owner = await register(dir);
+  const issue = async () => {
+    const { body } = await owner.call("invite", { role: "member" });
+    if (!body.ok || !body.invite) throw Error();
+    return body.invite;
+  };
+  const member = await auth(dir, {
+    action: "join",
+    name: "Existing",
+    invite: await issue(),
+  });
+  const one = await issue(),
+    two = await issue();
+  expect(await currentWorkspace(member)).not.toHaveProperty(
+    "activeInviteCount",
+  );
+  await expect(member.call("revokeInvites")).rejects.toThrow("FORBIDDEN");
+  await access(
+    owner.code,
+    false,
+    async (db) => {
+      db.prepare("INSERT INTO invites VALUES(?,?,?)").run(
+        "expired",
+        "viewer",
+        0,
+      );
+    },
+    dir,
+  );
+  expect((await currentWorkspace(owner)).activeInviteCount).toBe(2);
+  const newPassword = "rotated synthetic sample";
+  await owner.call("changePassword", {
+    currentPassword: password,
+    newPassword,
+  });
+  const login = await execute(
+    {
+      action: "login",
+      code: owner.code,
+      name: owner.actor.name,
+      password: newPassword,
+    },
+    "",
+    dir,
+  );
+  if (!login.body.ok || !login.body.workspace) throw Error();
+  expect(login.body.workspace.activeInviteCount).toBe(2);
+  const { body } = await execute(
+    {
+      action: "revokeInvites",
+      actorId: owner.actor.id,
+      sessionTag: login.body.workspace.sessionTag,
+    },
+    login.cookie,
+    dir,
+  );
+  if (!body.ok || !body.workspace) throw Error();
+  expect(body.workspace.activeInviteCount).toBe(0);
+  expect(body.workspace.audit[0]).toMatchObject({
+    action: "revokeInvites",
+    target: "2",
+  });
+  for (const invite of [one, two]) {
+    expect(JSON.stringify(body.workspace.audit)).not.toContain(invite);
+    await expect(
+      auth(dir, { action: "join", name: "No access", invite }),
+    ).rejects.toThrow("INVALID_INVITE");
+  }
+  expect((await currentWorkspace(member)).actor.id).toBe(member.actor.id);
+}, 25000);

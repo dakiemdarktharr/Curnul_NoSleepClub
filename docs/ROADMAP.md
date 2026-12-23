@@ -61,3 +61,7 @@ Máy chủ giới hạn người duyệt theo từng phiếu được giao và k
 ## Phân công một lô phiếu duyệt
 
 Đã ghép phiếu theo quyền và kinh nghiệm có bằng chứng, kiểm tra trùng ca nội bộ và lưu nguyên lô sau xác nhận. Chủ nhóm khai báo người rảnh cho một ca. K05 còn cần đối chiếu lịch ngoài, độ mới dữ liệu, kỹ năng và hạn mức được đơn vị công nhận. Chưa nghiệm thu phân công chuỗi nghiệp vụ nhiều bước trên dữ liệu thật.
+
+## Phiên đăng nhập và lời mời
+
+Người dùng có thể xem và thu hồi phiên của mình, đổi mật khẩu và đăng nhập lại. Chủ nhóm có thể hủy lời mời chưa dùng. Để qua mốc 2 cần kiểm tra với nhà cung cấp danh tính của đơn vị, quy trình thu hồi nhân sự, xử lý mất quyền truy cập và diễn tập độc lập.

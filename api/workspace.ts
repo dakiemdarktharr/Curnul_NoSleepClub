@@ -20,7 +20,7 @@ const status: Record<string, number> = {
 };
 const buckets = new Map<string, { time: number; hits: number }>();
 function checkBurst(req: IncomingMessage, action: unknown) {
-  if (!["login", "register", "join"].includes(String(action))) return;
+  if (!["login", "register", "join", "changePassword"].includes(String(action))) return;
   const key = String(
     process.env.VERCEL
       ? req.headers["x-vercel-forwarded-for"] || "unknown"
@@ -88,7 +88,9 @@ export default async function handler(
     const input = await read(req);
     checkBurst(req, input.action);
     const result = await execute(input, cookie);
-    if (result.cookie !== undefined)
+    // A delayed state read for a revoked session can arrive after another tab
+    // signs back in. Reads must never overwrite the browser's newer cookie.
+    if (input.action !== "state" && result.cookie !== undefined)
       res.setHeader(
         "Set-Cookie",
         key +

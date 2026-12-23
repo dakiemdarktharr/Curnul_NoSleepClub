@@ -172,3 +172,13 @@ Khi đổi vai trò dự án, phiên đăng nhập giữ nguyên. Máy chủ xé
 Chỉ chủ nhóm gọi `planReviews` với `entries` gồm 1–12 đối tượng `{id, reviewer, start, version, revision}`. Cả lô dùng cùng mốc UTC tính bằng mili giây, tròn nửa giờ trong 14 ngày tới. Một người chỉ nhận một phiếu trong ca. Giới hạn 12 áp dụng cho mỗi lô. Các lô khác có thể dùng cùng giờ với người khác.
 
 Trong giao dịch SQLite, kiểm tra lại từng phiếu chưa giao và đang chờ, quyền hiện tại, tác giả, phiên bản và số sự kiện. Giao quyền xem trước khi giữ lịch ở số sự kiện mới. Nếu bất kỳ mục nào lỗi, hoàn tác toàn bộ lô. Xung đột có thể để lại nhật ký từ chối. Tải lại trạng thái khi kết quả không chắc chắn trước khi thử lại. `slots` đầy đủ chỉ dành cho chủ nhóm. Người duyệt nhận `assignedSlots` gồm mã phiếu và giờ bắt đầu cho lịch còn hiệu lực của mình.
+
+## Phiên đăng nhập và lời mời
+
+Phản hồi workspace trả `sessions` của chính người đang đăng nhập. Mỗi hàng gồm mã quản lý riêng, cờ phiên hiện tại và thời hạn tính bằng mili giây Unix. Mã quản lý không dùng để xác thực. Không lưu IP hay nhận diện thiết bị cho danh sách này. Tất cả thao tác dưới đây yêu cầu cookie, actorId và sessionTag tương ứng.
+
+- `revokeSession` nhận id của một phiên khác còn hạn. `revokeOthers` giữ phiên đang dùng và xóa mọi phiên khác của cùng tài khoản.
+- `changePassword` yêu cầu currentPassword và newPassword khác nhau, dài ít nhất 12 ký tự sau khi bỏ khoảng trắng hai đầu và tối đa 128 ký tự gốc. Kiểm tra mật khẩu hiện tại trước khi thay thông tin đăng nhập. Năm lần sai liên tiếp khi đăng nhập hoặc đổi mật khẩu sẽ chặn kiểm tra mật khẩu trong năm phút. Thành công sẽ hủy cả phiên hiện tại. Chỉ đăng nhập lại sau khi lưu mã nhóm.
+- Chỉ chủ nhóm nhận activeInviteCount và gọi được `revokeInvites`. Thao tác này hủy toàn bộ lời mời chưa dùng của nhóm. Đổi mật khẩu không tự hủy lời mời. Các tài khoản đã tham gia vẫn cần được rà riêng.
+
+Máy chủ từ chối phiên đã thu hồi ở lần yêu cầu kế tiếp. Tab đã mở có thể giữ dữ liệu từng tải tới khi kiểm tra lại. Không có cơ chế xóa bản sao trên thiết bị từ xa. Phản hồi state không đặt cookie để tránh xóa phiên đăng nhập mới từ tab khác. Đối chiếu [hướng dẫn xác thực OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) và [quản lý phiên OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).

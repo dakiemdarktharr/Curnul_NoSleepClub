@@ -137,3 +137,9 @@ Trên hai phiên Chromium ở 375 px, thử đặt vai trò ngay lúc thêm lạ
 Đối chiếu đủ 512 ma trận ba người và ba phiếu với liệt kê toàn bộ cách ghép. Kiểm tra ưu tiên phủ đủ trước kinh nghiệm, người trùng, người bận, tự duyệt và giới hạn mỗi lô. Thử 12 phiếu cùng ca, sai phiên bản ở giữa lô, đổi quyền theo dự án, ca khác nhau và va chạm lịch. Không được lưu một phần lô lỗi.
 
 Ở 375 px, chọn hai phiếu với một người rảnh. Không hiện nút xác nhận khi còn thiếu. Bớt phiếu, xem trước rồi dùng phiên chủ nhóm đặt ca đó cho phiếu khác. Xác nhận bản cũ phải trả 409, xóa lựa chọn và hiển thị người đã bận khi chọn lại giờ. Đặt ca kế tiếp và kiểm tra giờ trên tài khoản người nhận.
+
+## Phiên đăng nhập và lời mời
+
+Dùng hai trình duyệt và một tab cùng hồ sơ. Hủy hộp thoại thu hồi rồi kiểm tra phiên vẫn còn. Thu hồi từng phiên, thu hồi tất cả phiên khác và đổi mật khẩu. Kiểm tra phiên bị hủy không đọc lại được dữ liệu, phản hồi state không ghi cookie, tab cùng hồ sơ thoát và mật khẩu cũ bị từ chối. Hủy lời mời trước khi tham gia, thử dùng lại và kiểm tra tài khoản đang hoạt động. Tắt trace, ảnh và video cho ca đăng nhập.
+
+Playwright dùng hai tiến trình preview trên 127.0.0.1. Bộ kiểm thử phiên chạy ở cổng 4174 để không dùng chung bộ đếm với các kịch bản còn lại ở 4173. Giữ cấu hình giới hạn yêu cầu như bản triển khai.

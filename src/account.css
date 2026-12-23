@@ -1,0 +1,28 @@
+.ws-account ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.ws-account li {
+  padding: 14px 0;
+  border-block-start: 1px solid var(--line);
+}
+.ws-account li > div {
+  flex: 1 1 230px;
+}
+.ws-account li small {
+  display: block;
+  margin-top: 4px;
+}
+.ws-account input {
+  min-width: 0;
+  width: 100%;
+}
+.ws-account .btn {
+  white-space: normal;
+}
+@media (max-width: 620px) {
+  .ws-account .btn {
+    width: 100%;
+  }
+}

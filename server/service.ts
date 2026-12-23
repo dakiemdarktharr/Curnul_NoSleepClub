@@ -1,3 +1,4 @@
+import { sessions, revokeSession } from "./sessions.js";
 import { planReviews } from "./planReviews.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
@@ -46,12 +47,23 @@ function field(x: unknown) {
     return fail("INVALID_INPUT");
   return x.normalize("NFC").trim();
 }
-function derive(pass: unknown, salt: string): Promise<Buffer> {
+function validatePassword(pass: unknown): asserts pass is string {
   if (typeof pass !== "string" || pass.trim().length < 12 || pass.length > 128)
     fail("INVALID_INPUT");
+}
+function failedPassword(db: DatabaseSync, id: string, failures: number) {
+  const count = failures + 1;
+  db.prepare("UPDATE accounts SET failures=?, blockedUntil=? WHERE id=?").run(
+    count % 5,
+    count >= 5 ? Date.now() + 300000 : 0,
+    id,
+  );
+}
+function derive(pass: unknown, salt: string): Promise<Buffer> {
+  validatePassword(pass);
   return new Promise((resolve, reject) =>
     scrypt(
-      pass as string,
+      pass,
       salt,
       64,
       { N: 131072, r: 8, p: 1, maxmem: 180 * 1024 * 1024 },
@@ -90,6 +102,16 @@ function view(
   const visible = snapshot(db, actor);
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
+    sessions: sessions(db, actor.id, hash(sid)),
+    ...(admin
+      ? {
+          activeInviteCount: Number(
+            db
+              .prepare("SELECT count(*) AS n FROM invites WHERE expiry>?")
+              .get(Date.now())!.n,
+          ),
+        }
+      : {}),
     code,
     organization: String(
       db.prepare("SELECT organization FROM meta").get()!.organization,
@@ -177,12 +199,8 @@ export async function execute(
             !user ||
             !timingSafeEqual(key, Buffer.from(String(user.secret), "hex"))
           ) {
-            if (user) {
-              const count = Number(user.failures) + 1;
-              db.prepare(
-                "UPDATE accounts SET failures=?, blockedUntil=? WHERE id=?",
-              ).run(count % 5, count >= 5 ? now + 300000 : 0, user.id);
-            }
+            if (user)
+              failedPassword(db, String(user.id), Number(user.failures));
             return { body: { ok: false, error: "INVALID_LOGIN" } };
           }
           actor = {
@@ -276,6 +294,51 @@ export async function execute(
         const workspace = view(db, user, code, cookie);
         workspace.activity = activity(db, user);
         return { body: { ok: true, workspace, wallet: bundle } };
+      }
+      if (a === "revokeInvites") {
+        if (user.role !== "owner") fail("FORBIDDEN");
+        db.prepare("DELETE FROM invites WHERE expiry<=?").run(now);
+        const removed = db.prepare("DELETE FROM invites").run().changes;
+        log(db, user.name, a, String(removed));
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
+      if (a === "revokeSession" || a === "revokeOthers") {
+        if (a === "revokeSession")
+          revokeSession(db, user.id, hash(cookie), input.id);
+        else
+          db.prepare("DELETE FROM sessions WHERE uid=? AND digest<>?").run(
+            user.id,
+            hash(cookie),
+          );
+        log(db, user.name, a, "");
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
+      if (a === "changePassword") {
+        const account = db
+          .prepare(
+            "SELECT salt,secret,failures,blockedUntil FROM accounts WHERE id=? AND enabled=1",
+          )
+          .get(user.id)!;
+        if (Number(account.blockedUntil) > now) fail("RATE_LIMITED");
+        const { currentPassword, newPassword } = input;
+        validatePassword(currentPassword);
+        validatePassword(newPassword);
+        if (Buffer.from(currentPassword).equals(Buffer.from(newPassword)))
+          fail("INVALID_INPUT");
+        const key = await derive(currentPassword, String(account.salt));
+        if (!timingSafeEqual(key, Buffer.from(String(account.secret), "hex"))) {
+          // Return a normal result to commit the failure counter before responding.
+          failedPassword(db, user.id, Number(account.failures));
+          return { body: { ok: false, error: "INVALID_LOGIN" } };
+        }
+        const salt = random(16);
+        const secret = await derive(newPassword, salt);
+        db.prepare(
+          "UPDATE accounts SET salt=?,secret=?,failures=0,blockedUntil=0 WHERE id=?",
+        ).run(salt, secret.toString("hex"), user.id);
+        db.prepare("DELETE FROM sessions WHERE uid=?").run(user.id);
+        log(db, user.name, a, "");
+        return { body: { ok: true, workspace: null }, cookie: "" };
       }
       if (a === "logout") {
         db.prepare("DELETE FROM sessions WHERE digest=?").run(hash(cookie));
@@ -501,6 +564,10 @@ export async function execute(
     dir,
     [
       "logout",
+      "changePassword",
+      "revokeOthers",
+      "revokeInvites",
+      "revokeSession",
       "cancelNomination",
       "declineNomination",
       "unlink",

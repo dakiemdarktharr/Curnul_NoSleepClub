@@ -43,3 +43,7 @@ Chạy `npm run load:local` riêng sau các kiểm thử chức năng trên Node
 ## Phân công một lô phiếu duyệt
 
 Chủ nhóm mở mục Lên lịch duyệt, chọn một ca 30 phút, các phiếu đang chờ chưa có người duyệt và những người xác nhận rảnh. Chọn Xem trước phân công. Nếu thiếu người, thêm người hoặc bớt phiếu. Chỉ sau khi xác nhận, người được giao mới thấy nội dung và giờ hẹn. Khi đổi ca sau khi lưu, gỡ lịch và quyền cũ ở từng phiếu theo nhu cầu. Thử bằng hai phiên riêng với dữ liệu giả.
+
+## Phiên đăng nhập và lời mời
+
+Đăng nhập bằng tên giả, lưu mã nhóm rồi mở Tài khoản. Mở thêm cửa sổ riêng tư và đăng nhập lại. Quay về phiên đầu, tải lại và thu hồi phiên thứ hai. Khi trở lại cửa sổ riêng tư, kiểm tra trạng thái đăng xuất. Đổi mật khẩu yêu cầu đăng nhập lại trên mọi thiết bị. Nếu có lời mời không còn kiểm soát, chủ nhóm có thể hủy toàn bộ lời mời chưa dùng. Rà riêng danh sách thành viên đã tham gia. Chưa có khôi phục qua email, MFA hoặc xác minh nhân viên.

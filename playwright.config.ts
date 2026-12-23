@@ -13,9 +13,11 @@ export default defineConfig({
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort',
-    url: baseURL,
+  // Keep the session lifecycle suite on its own local process so the full
+  // suite exercises production burst limits without sharing the same bucket.
+  webServer: [4173, 4174].map((port) => ({
+    command: `node scripts/preview.mjs ${port}`,
+    url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
-  },
+  })),
 })

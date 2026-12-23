@@ -62,6 +62,8 @@ export interface WorkspaceData extends WorkSnapshot {
       at: string;
     }[];
   } | null;
+  activeInviteCount?: number;
+  sessions: { id: string; current: boolean; expires: number }[];
   assignedSlots?: { item: string; start: number }[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only
