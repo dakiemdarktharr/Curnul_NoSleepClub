@@ -70,17 +70,20 @@ describe('K05 reviewer reservations', () => {
     expect(list()).toEqual([])
     book()
     book()
-    expect(list()).toEqual([{ item: id, reviewer: first.id, start }])
+    const booking = list()[0].booking
+    expect(list()).toEqual([{ booking, item: id, reviewer: first.id, start }])
     expect(() => book({ id: other })).toThrow('CONFLICT')
     expect(() => book({ reviewer: second.id })).toThrow('CONFLICT')
     expect(() => book({ start: start + halfHour })).toThrow('CONFLICT')
     book({ id: other, start: start + halfHour })
     expect(list()).toHaveLength(2)
-    book({ action: 'release' })
-    book({ action: 'release' })
+    book({ action: 'release', booking })
+    book({ action: 'release', booking })
+    book()
+    expect(() => book({ action: 'release', booking })).toThrow('STALE_VERSION')
+    book({ action: 'release', booking: list()[0].booking })
     book({ reviewer: second.id })
-    book({ action: 'release' })
-    expect(list()).toEqual([
+    expect(list()).toMatchObject([
       { item: id, reviewer: second.id, start },
       { item: other, reviewer: first.id, start: start + halfHour },
     ])
@@ -161,7 +164,7 @@ describe('K05 reviewer reservations', () => {
     book()
     vi.mocked(Date.now).mockReturnValue(start + 1)
     expect(list()).toHaveLength(2)
-    book({ action: 'release' })
+    book({ action: 'release', booking: list()[0].booking })
     expect(list()).toHaveLength(1)
     vi.mocked(Date.now).mockReturnValue(last + halfHour)
     expect(list()).toEqual([])

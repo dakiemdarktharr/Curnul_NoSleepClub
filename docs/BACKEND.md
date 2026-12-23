@@ -39,3 +39,11 @@ Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu v�
 Chỉ chủ nhóm xem, đặt và hủy lịch. Gửi `reserve` hoặc `release` với `id`, `reviewer`, `start` (mili giây UTC chia hết cho 1.800.000), `version` và `revision` (độ dài lịch sử). Chọn khung 30 phút trong 14 ngày tới. Mỗi phiếu chờ có tối đa một lịch, mỗi người duyệt nhận tối đa một phiếu cùng giờ. Đặt lại y hệt trước giờ bắt đầu giữ nguyên lịch. Cùng giao dịch, máy chủ kiểm tra lại vai trò, tác giả, phiên bản, lịch sử và chỗ trống. Khi gặp 409 hãy tải lại trước khi chọn lịch khác.
 
 Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm mất hiệu lực giữ chỗ. Nhật ký của chủ nhóm lưu mã lý do từ chối nghiệp vụ sau kiểm tra quyền. Lỗi ghi Blob xảy ra ngoài giao dịch nên không thể ghi vào cùng bản chụp. Lịch chỉ để điều phối nội bộ, không cấp quyền duyệt, không gửi thông báo hay đồng bộ lịch ngoài.
+
+## Nhập và đối chiếu hai nguồn mẫu
+
+Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Máy chủ chỉ đọc ba phiếu và năm quy trình cố định trong mã nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
+
+Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Bản thử chưa hỗ trợ sửa cặp ghép nhầm, nguồn thay đổi nội dung cùng mã hoặc kết nối ngoài. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
+
+Khi hủy lịch duyệt, gửi thêm trường `booking` lấy từ lịch hiện tại. Nếu người khác đã hủy và đặt lại lịch, mã cũ không thể xóa lịch mới.

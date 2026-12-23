@@ -4,7 +4,11 @@ export interface WorkspaceData extends WorkSnapshot {
   code: string;
   organization: string;
   actor: Actor;
-  slots: { item: string; reviewer: string; start: number }[];
+  inbox: {
+    pending: { source: "ticket" | "sop"; id: string; title: string }[];
+    links: { ticket: string; sop: string }[];
+  } | null;
+  slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only
   vnptReady: boolean;

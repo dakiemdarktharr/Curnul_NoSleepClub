@@ -207,6 +207,37 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     const reader = await join(viewer, 'viewer')
     await refused(
       member,
+      { ...author, action: 'sync', source: 'ticket' },
+      403,
+      'FORBIDDEN',
+    )
+    const sync = { ...owner, action: 'sync', source: 'ticket' }
+    const first = (await success(request, sync)).workspace.inbox!
+    expect(first.pending.length).toBeGreaterThan(0)
+    expect(
+      (await success(request, { ...sync, reverse: true })).workspace.inbox,
+    ).toEqual(first)
+    const both = (await success(request, { ...sync, source: 'sop' })).workspace
+      .inbox!
+    const pair = {
+      ticket: both.pending.find((x) => x.source === 'ticket')!.id,
+      sop: both.pending.find((x) => x.source === 'sop')!.id,
+    }
+    for (const attempt of [1, 2]) {
+      const linked = (
+        await success(request, { ...owner, action: 'link', ...pair })
+      ).workspace.inbox!
+      expect(linked.links).toEqual([pair])
+      expect(linked.pending.length).toBe(both.pending.length - 2)
+    }
+    expect(
+      (await success(member, { action: 'state' })).workspace.inbox,
+    ).toBeNull()
+    expect(
+      (await success(other, { action: 'state' })).workspace.inbox?.pending,
+    ).toEqual([])
+    await refused(
+      member,
       { ...author, action: 'invite', role: 'viewer' },
       403,
       'FORBIDDEN',
@@ -234,7 +265,7 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     }
     await refused(member, { ...booking, ...author }, 403, 'FORBIDDEN')
     const booked = await success(request, { ...booking, ...owner })
-    expect(booked.workspace.slots).toEqual([
+    expect(booked.workspace.slots).toMatchObject([
       { item: initial.id, reviewer: checker.actorId, start },
     ])
     await refused(

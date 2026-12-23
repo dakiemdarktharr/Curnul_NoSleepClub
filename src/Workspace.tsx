@@ -21,7 +21,8 @@ import "./workspace.css";
 
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
-type Panel = "items" | "members" | "audit" | "vnpt";
+import Intake from "./Intake";
+type Panel = "intake" | "items" | "members" | "audit" | "vnpt";
 
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
@@ -175,7 +176,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (!result.ok) {
           if (
             result.error === "UNAUTHORIZED" ||
-            result.error === "FORBIDDEN" ||
+            (result.error === "FORBIDDEN" &&
+              action !== "reserve" &&
+              action !== "release") ||
             action === "state"
           )
             clear();
@@ -309,6 +312,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    intake: t("Import samples", "Nhập dữ liệu mẫu"),
     members: t("Members", "Thành viên"),
     audit: t("Audit log", "Nhật ký"),
     vnpt: t("VNPT test", "Thử VNPT"),
@@ -431,6 +435,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   onClick={() =>
                     request("release", {
                       ...base,
+                      booking: slot.booking,
                       reviewer: slot.reviewer,
                       start: slot.start,
                     })
@@ -820,6 +825,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </p>
                     )}
                   </>
+                )}
+                {owner && panel === "intake" && (
+                  <Intake
+                    vi={vi}
+                    busy={busy}
+                    inbox={data.inbox}
+                    send={request}
+                  />
                 )}
                 {owner && panel === "members" && (
                   <>

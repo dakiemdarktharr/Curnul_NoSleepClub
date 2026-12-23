@@ -1,7 +1,12 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work'
 
-export type Slot = { item: string; reviewer: string; start: number }
+export type Slot = {
+  booking: string
+  item: string
+  reviewer: string
+  start: number
+}
 
 const halfHour = 30 * 60 * 1000
 const horizon = 14 * 24 * 60 * 60 * 1000
@@ -38,17 +43,25 @@ const active = `
     AND s.revision=(SELECT COUNT(*) FROM work_history h WHERE h.item=s.item)
 `
 
+function hasBooking(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('review_slots') WHERE name='booking'",
+    )
+    .get()
+}
 export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
   if (!owner(db, actor) || !initialized(db)) return []
   return db
     .prepare(
       `
-    SELECT item,reviewer,start FROM review_slots
+    SELECT item,reviewer,start,${hasBooking(db) ? 'booking' : "'legacy'"} AS booking FROM review_slots
     WHERE rowid IN (${active}) ORDER BY start,item
   `,
     )
     .all(Date.now() - halfHour)
     .map((row) => ({
+      booking: String(row.booking),
       item: String(row.item),
       reviewer: String(row.reviewer),
       start: Number(row.start),
@@ -113,7 +126,19 @@ export function reserve(
   )
     throw Error('FORBIDDEN')
 
+  if (initialized(db) && !hasBooking(db))
+    db.exec(
+      "ALTER TABLE review_slots ADD COLUMN booking TEXT NOT NULL DEFAULT 'legacy'",
+    )
   if (action === 'release') {
+    if (typeof input.booking !== 'string') throw Error('STALE_VERSION')
+    if (
+      initialized(db) &&
+      db
+        .prepare('SELECT 1 FROM review_slots WHERE item=? AND booking<>?')
+        .get(id, input.booking)
+    )
+      throw Error('STALE_VERSION')
     if (initialized(db))
       db.prepare(
         `
@@ -131,6 +156,7 @@ export function reserve(
       start INTEGER NOT NULL,
       version INTEGER NOT NULL,
       revision INTEGER NOT NULL,
+      booking TEXT NOT NULL,
       PRIMARY KEY(item),
       UNIQUE(reviewer,start)
     ) STRICT
@@ -141,8 +167,8 @@ export function reserve(
   const inserted = db
     .prepare(
       `
-    INSERT INTO review_slots(item,reviewer,start,version,revision)
-    VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING
+    INSERT INTO review_slots(item,reviewer,start,version,revision,booking)
+    VALUES (?,?,?,?,?,lower(hex(randomblob(16)))) ON CONFLICT DO NOTHING
   `,
     )
     .run(id, reviewer, start, version, revision)

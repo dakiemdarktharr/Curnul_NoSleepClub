@@ -1,3 +1,4 @@
+import { intake, inbox } from "./intake.js";
 import { reservations, reserve, cancelReservations } from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
@@ -71,6 +72,7 @@ function view(
       db.prepare("SELECT organization FROM meta").get()!.organization,
     ),
     actor,
+    inbox: admin ? inbox(db, actor) : null,
     slots: admin ? reservations(db, actor) : [],
     members: admin
       ? (db
@@ -222,7 +224,18 @@ export async function execute(
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
       let invite: string | undefined, credential;
-      if (a === "reserve" || a === "release") {
+      if (a === "sync" || a === "link") {
+        if (user.role !== "owner") fail("FORBIDDEN");
+        intake(db, user, input);
+        log(
+          db,
+          user.name,
+          a,
+          a === "sync"
+            ? String(input.source)
+            : String(input.ticket) + " / " + String(input.sop),
+        );
+      } else if (a === "reserve" || a === "release") {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");
         try {

@@ -36,6 +36,8 @@ Dự trù 20–26 tuần từ lúc chốt phạm vi đến lần mở có giới
 
 Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kết quả thực tế, bằng chứng, lỗi tồn đọng và quyết định mở hoặc hoãn. Tách rõ kết quả kiểm tra cục bộ, CI và đối chứng thị trường. Mục tiêu 5/11 nhiệm vụ khác biệt vẫn cần xác minh riêng. Không dùng số kiểm thử tự động để thay cho kết quả thị trường.
 
-## Tiến độ K
+## Tiến độ K và mốc 3
 
-Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Cần kiểm tra tranh chấp khi nhiều máy ghi, phục hồi sau sự cố, nhập hai nguồn chỉ đọc và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.
+Đã có hai bộ dữ liệu cố định, hàng chờ bền vững, phát lại và ghép thủ công từng cặp. Trước khi nhận dữ liệu ngoài cần quản lý thay đổi cùng mã, sửa liên kết có lịch sử và thử gián đoạn trên kết nối được cấp phép.
+
+Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Cần kiểm tra tranh chấp khi nhiều máy ghi, phục hồi sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.

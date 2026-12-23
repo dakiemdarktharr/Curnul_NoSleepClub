@@ -65,3 +65,7 @@ Kết quả demo nội bộ chưa chứng minh mức khác biệt 30% hay mức 
 Trên Vercel, lần đăng xuất trước đây gặp 409. Bản e30e94d dùng ETag từ metadata Blob. Đã thử thành công đăng ký, đăng xuất, đăng nhập, mời, tham gia, gửi phiếu, duyệt, đọc lại và thu hồi phiên với dữ liệu giả.
 
 Vòng K tiếp theo chạy cục bộ đạt 60/60 Vitest và 14/14 Playwright. Đã đối chiếu bộ xếp lịch với liệt kê toàn bộ trên 1.536 trường hợp nhỏ. Kiểm tra HTTP gồm cách ly nhóm, phiên cũ, lưu lại vai trò cũ, thu hồi người duyệt và hai lần đặt cùng phiếu khác giờ. Chưa kiểm thử tải đồng thời nhiều vùng hay gọi VNPT thật.
+
+## Thử nhập mẫu
+
+Kiểm tra lô bị ngắt giữa chừng, mở lại SQLite, gửi đảo thứ tự, phát lại cùng cặp, xung đột giữa các cặp và quyền đọc chéo nhóm. Sau khi nhập cả hai nguồn và ghép T-01 với SOP-01, phải còn sáu bản ghi chờ và đúng một cặp kể cả khi nhập lại. Thử hủy rồi đặt lại lịch y hệt và hủy từ tab cũ. Máy chủ phải từ chối mã lịch cũ.
