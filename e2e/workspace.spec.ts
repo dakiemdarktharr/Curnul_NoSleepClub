@@ -49,22 +49,26 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await expect(button(page, 'Confirm unlink')).toBeDisabled()
     await page.getByLabel(/I confirm unlinking/).check()
     await button(page, 'Confirm unlink').click()
-    await expect(page.getByText(/Unlink history/)).toBeVisible()
+    await expect(
+      page.getByRole('heading', { name: 'Unlink history · 1', exact: true }),
+    ).toBeVisible()
     await page.getByLabel('Use updated sample').check()
     await button(page, 'Sync SOPs').click()
-    await expect(page.getByText(/Source changes/).first()).toBeVisible()
-    await page
-      .getByLabel('Sample JSON file')
-      .setInputFiles({
-        name: 'demo.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(
-          JSON.stringify({
-            source: 'ticket',
-            rows: [{ id: 'DEMO-T-002', title: 'Demo Review', version: 1 }],
-          }),
-        ),
-      })
+    // A changed source replaces the file picker. Wait for the committed revision.
+    await expect(
+      page.getByRole('heading', { name: 'Source changes · 1', exact: true }),
+    ).toBeVisible()
+    await expect(page.getByLabel('Sample JSON file')).toBeEnabled()
+    await page.getByLabel('Sample JSON file').setInputFiles({
+      name: 'demo.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          source: 'ticket',
+          rows: [{ id: 'DEMO-T-002', title: 'Demo Review', version: 1 }],
+        }),
+      ),
+    })
     await expect(button(page, 'Import JSON')).toBeDisabled()
     await page.getByLabel(/I confirm this file/).check()
     await button(page, 'Import JSON').click()
