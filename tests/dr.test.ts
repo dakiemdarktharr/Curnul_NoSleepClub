@@ -1,5 +1,5 @@
 import { expect, it, afterEach, vi } from 'vitest'
-import { randomUUID } from 'node:crypto'
+import { createDecipheriv, randomUUID, scryptSync } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
   mkdtempSync,
@@ -11,7 +11,8 @@ import {
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
-import { execute } from '../server/service'
+import { execute, federatedLogin } from '../server/service'
+import { resetForRestore } from '../server/restore'
 import { review } from '../server/review'
 import type { WorkspaceData } from '../shared/session'
 
@@ -451,4 +452,103 @@ it('preserves the controlled project requirement without transferring review lim
   )
   await owner.call('state')
   expect(owner.w.projects[0].authorities).toHaveLength(1)
+}, 45000)
+
+it('strips federated bindings before sealing and independently clears them when restoring an older snapshot', async () => {
+  const { dir, code, owner, file, backup, restore, phrase, replacement } =
+    await setup()
+  const issuer = 'https://issuer.example.invalid',
+    clientId = 'synthetic-client',
+    sub = 'demo-subject'
+  vi.stubEnv(
+    'CURNUL_OIDC_CONFIG',
+    JSON.stringify({
+      workspace: code,
+      issuer,
+      clientId,
+      appOrigin: 'https://demo.example.invalid',
+      authorize: issuer + '/authorize',
+      token: issuer + '/token',
+      jwks: issuer + '/keys',
+      clientSecret: randomUUID(),
+      flowKey: (randomUUID() + randomUUID()).replaceAll('-', ''),
+      staff: [{ sub, name: 'Example staff', role: 'member' }],
+    }),
+  )
+  let sid: string
+  try {
+    sid = await federatedLogin(issuer, clientId, sub, dir)
+  } finally {
+    vi.unstubAllEnvs()
+  }
+  await owner.call('state')
+  expect(owner.w.federatedIds).toHaveLength(1)
+  const uid = owner.w.federatedIds![0]
+  const source = new DatabaseSync(file(), { readOnly: true })
+  let binding: string
+  try {
+    binding = String(
+      source
+        .prepare('SELECT binding FROM federated_accounts WHERE uid=?')
+        .get(uid)!.binding,
+    )
+  } finally {
+    source.close()
+  }
+  const original = readFileSync(file())
+  expect(original.includes(binding)).toBe(true)
+  const bytes = backup()
+  // Inspect the test archive in memory with its known passphrase. Checking only
+  // the final restore would miss a binding retained in the sealed snapshot.
+  const n = Buffer.byteLength('CURNUL-DR-1/')
+  const key = scryptSync(phrase, bytes.subarray(n, n + 16), 32, {
+    N: 131072,
+    r: 8,
+    p: 1,
+    maxmem: 180 * 1024 * 1024,
+  })
+  const cipher = createDecipheriv(
+    'aes-256-gcm',
+    key,
+    bytes.subarray(n + 16, n + 28),
+  )
+  cipher.setAAD(Buffer.from('CURNUL-DR-1/local/' + code))
+  cipher.setAuthTag(bytes.subarray(-16))
+  const staged = Buffer.concat([
+    cipher.update(bytes.subarray(n + 28, -16)),
+    cipher.final(),
+  ])
+  expect(staged.includes('SQLite format 3')).toBe(true)
+  expect(staged.includes(binding)).toBe(false)
+  const fresh = restore()
+  const check = (db: DatabaseSync) => {
+    expect(
+      db.prepare('SELECT count(*) AS n FROM federated_accounts').get()?.n,
+    ).toBe(0)
+    expect(
+      db.prepare('SELECT enabled FROM accounts WHERE id=?').get(uid)?.enabled,
+    ).toBe(0)
+    expect(db.prepare('SELECT count(*) AS n FROM sessions').get()?.n).toBe(0)
+  }
+  const restored = new DatabaseSync(file(fresh), { readOnly: true })
+  try {
+    check(restored)
+  } finally {
+    restored.close()
+  }
+  expect(
+    (await execute({ action: 'state' }, fresh + sid.slice(code.length), dir))
+      .body,
+  ).toEqual({ ok: true, workspace: null })
+  // Exercise the restore-side cleanup even when a snapshot predates stripping.
+  const copy = join(dir, 'legacy.sqlite')
+  writeFileSync(copy, original, { mode: 0o600, flag: 'wx' })
+  const legacy = new DatabaseSync(copy)
+  try {
+    await resetForRestore(legacy, code, 'd'.repeat(20), replacement)
+    check(legacy)
+  } finally {
+    legacy.close()
+  }
+  expect(readFileSync(file()).equals(original)).toBe(true)
 }, 45000)

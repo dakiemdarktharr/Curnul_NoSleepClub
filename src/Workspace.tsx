@@ -18,6 +18,7 @@ import {
   Users,
 } from "lucide-react";
 import type { WorkspaceData, ResponseData } from "../shared/session";
+import { useOrganizationLogin } from "./organization";
 import type { Item, WorkAction } from "../shared/work";
 import "./workspace.css";
 
@@ -68,6 +69,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const activePanel = useRef<Panel>("items");
   activePanel.current = panel;
   const [loading, setLoading] = useState(true);
+  const organization = useOrganizationLogin(
+    !loading && !data && mode === "login",
+  );
+  const firstState = useRef(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
@@ -399,6 +404,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         const next = result.workspace;
+        if (refreshing && firstState.current) {
+          firstState.current = false;
+          // A provider redirect returns to a new page rather than our login handler.
+          if (next?.federated)
+            channel.current?.postMessage({ federatedSession: next.sessionTag });
+        }
         if (
           action === "beginTotp" &&
           (!next ||
@@ -561,6 +572,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     channel.current = bus;
     if (bus)
       bus.onmessage = (event) => {
+        if (
+          identity.current &&
+          event.data?.federatedSession === identity.current.sessionTag
+        )
+          return;
         if (event.data === "invites") {
           setInvite("");
           return;
@@ -628,6 +644,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       const form = e.currentTarget;
+      if (action === "login") organization.dismiss();
       if (!safeToSend(form)) return;
       const values = Object.fromEntries(new FormData(form));
       if (action === "login") {
@@ -1229,7 +1246,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             <img alt="" src="/mark.svg" width={32} />
             Curnul
           </div>
-          <button className="btn" onClick={onDemo} disabled={busy}>
+          <button
+            className="btn"
+            onClick={onDemo}
+            disabled={busy || organization.pending}
+          >
             <ArrowLeft size={16} />
             {t("Local demo", "Demo cục bộ")}
           </button>
@@ -1253,6 +1274,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         role="main"
         className={"ws-wide ws-body ws-stack " + (!data ? "ws-auth" : "")}
       >
+        {organization.failed && (
+          <div role="alert" className="ws-error ws-row">
+            {t(
+              "Organization sign-in failed. Try again or contact the test operator.",
+              "Đăng nhập qua tổ chức không thành công. Hãy thử lại hoặc liên hệ người vận hành bản thử.",
+            )}
+            <button
+              type="button"
+              className="btn"
+              onClick={organization.dismiss}
+            >
+              {t("Dismiss", "Đóng")}
+            </button>
+          </div>
+        )}
         {error && (
           <div role="alert" className="ws-error" ref={notice} tabIndex={-1}>
             {errors[error] ?? errors.UNAVAILABLE}{" "}
@@ -1270,7 +1306,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           </div>
         )}
         <div role="status" className="ws-status">
-          {busy
+          {busy || organization.pending
             ? t("Working…", "Đang xử lý…")
             : feedback === "logout"
               ? t("Signed out", "Đã đăng xuất")
@@ -1290,7 +1326,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         </div>
         {!loading && (
           <fieldset
-            disabled={busy}
+            disabled={busy || organization.pending}
             className="ws-stack"
             key={data ? data.sessionTag + data.actor.role : "auth"}
           >
@@ -1317,6 +1353,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         checked={mode === key}
                         onChange={() => {
                           setMode(key);
+                          organization.dismiss();
                           setError("");
                         }}
                       />
@@ -1324,6 +1361,26 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     </label>
                   ))}
                 </div>
+                {mode === "login" && organization.available && (
+                  <div className="ws-hint ws-stack">
+                    <button
+                      type="button"
+                      className="btn"
+                      onClick={() => {
+                        setError("");
+                        void organization.signIn();
+                      }}
+                    >
+                      {t("Sign in with organization", "Đăng nhập qua tổ chức")}
+                    </button>
+                    <small>
+                      {t(
+                        "Use only a test identity set up by the operator. You will continue on the organization’s sign-in page.",
+                        "Chỉ dùng tài khoản thử nghiệm do người vận hành cấp. Bạn sẽ được chuyển đến trang đăng nhập của tổ chức.",
+                      )}
+                    </small>
+                  </div>
+                )}
                 {mode === "recover" ? (
                   <RecoverForm vi={vi} send={request} busy={busy} />
                 ) : (
@@ -1620,8 +1677,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     </section>
                     <p className="ws-hint">
                       {t(
-                        "Changing a workspace role signs that person out and cancels their recovery code. If two-step verification is on, they need a fresh authenticator code to sign in. Ask them to generate a new recovery code afterwards.",
-                        "Đổi vai trò trong không gian sẽ đăng xuất người đó và hủy mã khôi phục của họ. Nếu đã bật xác thực hai bước, họ cần mã mới từ ứng dụng xác thực khi đăng nhập lại. Hãy nhắc họ tạo lại mã khôi phục sau đó.",
+                        "Changing a workspace role signs that person out. For local accounts it also cancels their recovery code. If two-step verification is on, they need a fresh authenticator code to sign in. Ask them to generate a new recovery code afterwards.",
+                        "Đổi vai trò trong không gian sẽ đăng xuất người đó. Với tài khoản cục bộ, mã khôi phục cũng bị hủy. Nếu đã bật xác thực hai bước, họ cần mã mới từ ứng dụng xác thực khi đăng nhập lại. Hãy nhắc họ tạo lại mã khôi phục sau đó.",
                       )}
                     </p>
                     {projects.length > 0 && (
@@ -1635,6 +1692,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     {data.members.map((m) => (
                       <div className="panel ws-box ws-row" key={m.id}>
                         <b>{m.name}</b> · {roles[m.role]}
+                        {data.federatedIds?.includes(m.id) && (
+                          <small className="ws-hint">
+                            {t("Organization sign-in", "Đăng nhập qua tổ chức")}{" "}
+                            ·{" "}
+                            {t(
+                              "Removal is permanent.",
+                              "Xóa thành viên này là vĩnh viễn.",
+                            )}
+                          </small>
+                        )}
                         {m.id !== data.actor.id && m.role !== "owner" && (
                           <>
                             <form
@@ -1660,10 +1727,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                               onClick={() => {
                                 if (
                                   window.confirm(
-                                    t(
-                                      "Remove this member? ",
-                                      "Xóa thành viên này? ",
-                                    ) + m.name,
+                                    data.federatedIds?.includes(m.id)
+                                      ? t(
+                                          "Removal is permanent. Remove this organization test account from the workspace? ",
+                                          "Thao tác này không thể hoàn tác. Xóa tài khoản thử nghiệm của tổ chức khỏi không gian? ",
+                                        ) + m.name
+                                      : t(
+                                          "Remove this member? ",
+                                          "Xóa thành viên này? ",
+                                        ) + m.name,
                                   )
                                 )
                                   void request("remove", { id: m.id });

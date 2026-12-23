@@ -75,6 +75,8 @@ export interface WorkspaceData extends WorkSnapshot {
       at: string;
     }[];
   } | null;
+  federated?: boolean;
+  federatedIds?: string[];
   totpPendingUntil?: number;
   totpEnabled: boolean;
   totpAvailable: boolean;

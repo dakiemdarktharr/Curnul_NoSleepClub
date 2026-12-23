@@ -1,0 +1,153 @@
+import { createHash, randomBytes } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import type { Actor } from "../shared/work.js";
+import { assertPublicText } from "../shared/privacy.js";
+import { organization } from "./organization.js";
+
+function binding(issuer: string, clientId: string, sub: string) {
+  return createHash("sha256")
+    .update(JSON.stringify(["curnul:staff:v1", issuer, clientId, sub]))
+    .digest("hex");
+}
+
+function initialized(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='federated_accounts'",
+    )
+    .get();
+}
+
+function lookup(db: DatabaseSync, uid: string) {
+  if (!initialized(db)) return;
+  return db
+    .prepare("SELECT binding FROM federated_accounts WHERE uid=?")
+    .get(uid);
+}
+
+export function isFederated(db: DatabaseSync, uid: string) {
+  return !!lookup(db, uid);
+}
+
+export function federatedIds(db: DatabaseSync): string[] {
+  if (!initialized(db)) return [];
+  return db
+    .prepare(
+      `SELECT f.uid FROM federated_accounts f JOIN accounts a ON a.id=f.uid
+    WHERE a.enabled=1 ORDER BY a.rowid`,
+    )
+    .all()
+    .map((row) => String(row.uid));
+}
+
+export function sessionAllowed(
+  db: DatabaseSync,
+  actor: Actor,
+  workspace: string,
+) {
+  const entry = lookup(db, actor.id);
+  if (!entry) return true;
+  const config = organization();
+  if (!config || actor.role === "owner" || config.workspace !== workspace)
+    return false;
+  return config.staff.some(
+    (staff) =>
+      binding(config.issuer, config.clientId, staff.sub) === entry.binding,
+  );
+}
+
+export function staffIdentity(issuer: string, clientId: string, sub: string) {
+  const config = organization();
+  if (
+    !config ||
+    config.issuer !== issuer ||
+    config.clientId !== clientId ||
+    !sub ||
+    typeof sub !== "string" ||
+    !/^[a-f0-9]{20}$/.test(config.workspace)
+  )
+    throw Error("FORBIDDEN");
+  const matches = config.staff.filter((staff) => staff.sub === sub);
+  if (matches.length !== 1) throw Error("FORBIDDEN");
+  const { name, role } = matches[0];
+  if (role !== "member" && role !== "viewer") throw Error("FORBIDDEN");
+  return {
+    workspace: config.workspace,
+    binding: binding(issuer, clientId, sub),
+    name,
+    role,
+  };
+}
+
+export function requireAccountCapacity(db: DatabaseSync) {
+  // Retired identities from a restored copy have no login material.
+  if (
+    Number(
+      db
+        .prepare(
+          "SELECT COUNT(*) AS n FROM accounts WHERE enabled=1 OR secret<>'' OR salt<>''",
+        )
+        .get()!.n,
+    ) >= 50
+  )
+    throw Error("CAPACITY");
+}
+
+// A binding is never reassigned. Disabled identities stay in the mapping and
+// a missing account is an error, even when the configured alias has changed.
+export function provisionStaff(
+  db: DatabaseSync,
+  identity: ReturnType<typeof staffIdentity>,
+) {
+  if (
+    db.prepare("SELECT workspace_code FROM meta").get()?.workspace_code !==
+    identity.workspace
+  )
+    throw Error("FORBIDDEN");
+  db.exec(`CREATE TABLE IF NOT EXISTS federated_accounts (
+    uid TEXT PRIMARY KEY REFERENCES accounts(id),binding TEXT UNIQUE NOT NULL
+  ) STRICT`);
+  const known = db
+    .prepare(
+      `SELECT f.uid,a.role,a.enabled FROM federated_accounts f
+    LEFT JOIN accounts a ON a.id=f.uid WHERE f.binding=?`,
+    )
+    .get(identity.binding);
+  if (known) {
+    if (
+      known.enabled !== 1 ||
+      !["member", "reviewer", "viewer"].includes(String(known.role))
+    )
+      throw Error("FORBIDDEN");
+    return String(known.uid);
+  }
+  const name = identity.name.normalize("NFC").trim();
+  if (
+    name.length < 2 ||
+    name.length > 50 ||
+    /[\p{Cc}\p{Cf}\p{Cs}@]/u.test(name)
+  )
+    throw Error("INVALID_INPUT");
+  assertPublicText(name);
+  const normalized = name.toLowerCase();
+  if (db.prepare("SELECT 1 FROM accounts WHERE normalized=?").get(normalized))
+    throw Error("NAME_TAKEN");
+  requireAccountCapacity(db);
+  const id = randomBytes(12).toString("hex");
+  // Random non-password material satisfies the legacy NOT NULL schema.
+  db.prepare(
+    "INSERT INTO accounts(id,name,normalized,role,salt,secret) VALUES(?,?,?,?,?,?)",
+  ).run(
+    id,
+    name,
+    normalized,
+    identity.role,
+    randomBytes(16).toString("hex"),
+    randomBytes(64).toString("hex"),
+  );
+  db.prepare("INSERT INTO federated_accounts(uid,binding) VALUES(?,?)").run(
+    id,
+    identity.binding,
+  );
+  return id;
+}

@@ -1,0 +1,214 @@
+import { test, expect, type Page } from '@playwright/test'
+import { createServer } from 'node:http'
+import { randomUUID, randomBytes, createHash } from 'node:crypto'
+import { preview } from 'vite'
+import { generateKeyPair, exportJWK, SignJWT } from 'jose'
+
+test.use({ trace: 'off', screenshot: 'off', video: 'off' })
+test('Organization login requires a signed, bound identity and honors removal', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  const origin = 'http://127.0.0.1:4177',
+    callback = origin + '/api/organization/callback'
+  const issuer = 'http://127.0.0.2:4178'
+  const clientId = 'curnultest',
+    clientSecret = randomBytes(24).toString('hex')
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const other = await generateKeyPair('RS256')
+  const jwk = {
+    ...(await exportJWK(publicKey)),
+    kid: 'demo',
+    alg: 'RS256',
+    use: 'sig',
+  }
+  let mode = 'state',
+    exchanges = 0,
+    leaks = 0
+  const grants = new Map<string, URLSearchParams>()
+  const mock = createServer(async (req, res) => {
+    const url = new URL(req.url!, issuer)
+    if (req.headers.cookie) leaks++
+    const fail = () => {
+      res.statusCode = 400
+      res.end()
+    }
+    res.setHeader('Content-Type', 'application/json')
+    if (url.pathname === '/jwks')
+      return res.end(JSON.stringify({ keys: [jwk] }))
+    if (url.pathname === '/authorize') {
+      const q = url.searchParams
+      if (
+        q.get('client_id') !== clientId ||
+        q.get('redirect_uri') !== callback ||
+        q.get('response_type') !== 'code' ||
+        q.get('code_challenge_method') !== 'S256' ||
+        !q.get('nonce') ||
+        !q.get('state')
+      )
+        return fail()
+      const code = randomUUID()
+      grants.set(code, q)
+      res.writeHead(302, {
+        Location:
+          callback +
+          '?' +
+          new URLSearchParams({
+            code,
+            state: mode === 'state' ? 'wrong' : q.get('state')!,
+          }),
+      })
+      return res.end()
+    }
+    if (
+      url.pathname !== '/token' ||
+      req.method !== 'POST' ||
+      req.headers.authorization !==
+        'Basic ' + Buffer.from(clientId + ':' + clientSecret).toString('base64')
+    )
+      return fail()
+    exchanges++
+    let body = ''
+    for await (const part of req) body += part
+    const data = new URLSearchParams(body)
+    const code = data.get('code')!,
+      q = grants.get(code)
+    grants.delete(code)
+    if (
+      !q ||
+      data.get('redirect_uri') !== callback ||
+      data.get('grant_type') !== 'authorization_code' ||
+      createHash('sha256')
+        .update(data.get('code_verifier') ?? '')
+        .digest('base64url') !== q.get('code_challenge')
+    )
+      return fail()
+    const id_token = await new SignJWT({
+      nonce: mode === 'nonce' ? 'wrong' : q.get('nonce'),
+    })
+      .setProtectedHeader({ alg: 'RS256', kid: 'demo' })
+      .setIssuer(issuer)
+      .setAudience(mode === 'aud' ? 'other' : clientId)
+      .setSubject(mode === 'subject' ? 'unknown' : 'demo-user')
+      .setIssuedAt()
+      .setExpirationTime('5m')
+      .sign(mode === 'signature' ? other.privateKey : privateKey)
+    res.end(
+      JSON.stringify({
+        id_token,
+        access_token: randomUUID(),
+        token_type: 'Bearer',
+        expires_in: 300,
+      }),
+    )
+  })
+  const old = process.env.CURNUL_OIDC_CONFIG
+  delete process.env.CURNUL_OIDC_CONFIG
+  const context = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 375, height: 760 },
+  })
+  const peer = await context.newPage()
+  const app = await preview({
+    preview: { host: '127.0.0.1', port: 4177, strictPort: true },
+  })
+  const post = (p: Page, data: object, path = '/api/workspace', o = origin) =>
+    p.request.post(origin + path, {
+      data,
+      headers: { Origin: o },
+      maxRedirects: 0,
+    })
+  const call = async (p: Page, data: object) => {
+    const r = await post(p, data)
+    expect(r.status()).toBe(200)
+    return (await r.json()).workspace
+  }
+  const state = { action: 'state' }
+  try {
+    await new Promise<void>((resolve, reject) =>
+      mock.once('error', reject).listen(4178, '127.0.0.2', resolve),
+    )
+    const start = '/api/organization/start'
+    expect((await post(peer, {}, start)).status()).toBe(404)
+    const w = await call(page, {
+      action: 'register',
+      name: 'Demo Owner',
+      password: randomUUID(),
+      organization: 'Demo Organization',
+    })
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify({
+      clientId,
+      clientSecret,
+      appOrigin: origin,
+      issuer,
+      authorize: issuer + '/authorize',
+      token: issuer + '/token',
+      jwks: issuer + '/jwks',
+      workspace: w.code,
+      flowKey: randomBytes(32).toString('hex'),
+      staff: [{ sub: 'demo-user', name: 'Demo Staff', role: 'member' }],
+    })
+    expect((await post(peer, {}, start, issuer)).status()).toBe(403)
+    const login = async () => {
+      await peer.goto(origin + '/#workspace')
+      await peer
+        .getByRole('button', { name: 'Sign in with organization' })
+        .click()
+    }
+    const rejected = async () => {
+      await login()
+      await expect(peer.getByText(/Organization sign-in failed/)).toBeVisible()
+      await expect(peer).toHaveURL(origin + '/#workspace')
+      expect(
+        (await peer.context().cookies()).some((c) =>
+          c.name.startsWith('curnul'),
+        ),
+      ).toBe(false)
+    }
+    for (mode of ['state', 'nonce', 'aud', 'signature', 'subject']) {
+      await rejected()
+      if (mode === 'state') expect(exchanges).toBe(0)
+    }
+    expect(exchanges).toBe(4)
+    mode = 'valid'
+    await login()
+    await peer.getByRole('button', { name: 'Account', exact: true }).click()
+    await expect(peer.locator('input[type=password]')).toHaveCount(0)
+    await peer
+      .getByRole('button', { name: 'Contributions', exact: true })
+      .click()
+    await peer.getByText('Add contribution', { exact: true }).click()
+    const draft = peer.getByLabel('Contribution title')
+    await draft.fill('Demo draft')
+    const another = await peer.context().newPage()
+    await another.goto(origin + '/#workspace')
+    await expect(
+      another.getByRole('button', { name: 'Account', exact: true }),
+    ).toBeVisible()
+    await another.close()
+    await expect(draft).toHaveValue('Demo draft')
+    const staff = await call(peer, state)
+    expect(staff.federated).toBe(true)
+    expect(staff.actor.role).toBe('member')
+    expect((await call(page, state)).federatedIds).toEqual([staff.actor.id])
+    await call(page, {
+      action: 'remove',
+      id: staff.actor.id,
+      actorId: w.actor.id,
+      sessionTag: w.sessionTag,
+    })
+    expect(await call(peer, state)).toBeFalsy()
+    await peer.goto('about:blank')
+    await peer.context().clearCookies()
+    await rejected()
+    expect(leaks).toBe(0)
+  } finally {
+    if (old === undefined) delete process.env.CURNUL_OIDC_CONFIG
+    else process.env.CURNUL_OIDC_CONFIG = old
+    mock.closeAllConnections()
+    mock.close()
+    await context.close()
+    await app.close()
+  }
+})

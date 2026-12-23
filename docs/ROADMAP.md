@@ -48,7 +48,7 @@ Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem
 
 ## Mốc 2 · Quyền từng phiếu
 
-Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Đã tách quyền theo dự án cho phiếu, đề cử, hoạt động và chứng nhận. Kho nguồn do chủ nhóm quản lý chung. Có thể chỉ định vai trò riêng trong từng dự án. Đã thử hạn mức theo vai trò trên dữ liệu giả. Chưa có xác thực tổ chức hoặc kiểm toán độc lập tại đơn vị.
+Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Đã tách quyền theo dự án cho phiếu, đề cử, hoạt động và chứng nhận. Kho nguồn do chủ nhóm quản lý chung. Có thể chỉ định vai trò riêng trong từng dự án. Đã thử hạn mức theo vai trò trên dữ liệu giả. Đã có luồng OIDC cho danh sách tài khoản thử. Chưa nghiệm thu với nhà cung cấp thật hay kiểm toán độc lập tại đơn vị.
 
 ## Mốc 2 và 6 · Khôi phục nhóm
 
@@ -64,7 +64,11 @@ Máy chủ giới hạn người duyệt theo từng phiếu được giao và k
 
 ## Phiên đăng nhập và lời mời
 
-Người dùng có thể xem và thu hồi phiên của mình, đổi mật khẩu và đăng nhập lại. Chủ nhóm có thể hủy lời mời chưa dùng. Để qua mốc 2 cần kiểm tra với nhà cung cấp danh tính của đơn vị, quy trình thu hồi nhân sự, xử lý mất quyền truy cập và diễn tập độc lập.
+Người dùng có thể xem và thu hồi phiên của mình. Tài khoản cục bộ có thể đổi mật khẩu. Chủ nhóm có thể hủy lời mời chưa dùng. Để qua mốc 2 cần kiểm tra với nhà cung cấp danh tính của đơn vị, quy trình thu hồi nhân sự, xử lý mất quyền truy cập và diễn tập độc lập.
+
+### Điều kiện nghiệm thu OIDC
+
+Bản thử [OIDC](BACKEND.md#đăng-nhập-tổ-chức-bằng-oidc) giới hạn một nhóm và một nhà cung cấp. Trước khi qua mốc 2, thử với môi trường riêng của đơn vị, kiểm tra chính sách MFA, thay khóa và thu hồi khi nhân sự nghỉ việc. Dừng nếu phiên cũ dùng lại được sau khi đã chấm dứt quyền. Tạm loại tên khỏi danh sách cho phép chưa đủ để kết thúc phiên.
 
 ## Mã khôi phục tài khoản
 

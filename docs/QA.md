@@ -163,3 +163,9 @@ Bộ E2E trên cổng 4176 dùng tệp mẫu cục bộ để mô phỏng lần 
 ## Cảnh báo nội dung nhạy cảm
 
 Bộ kiểm thử công khai tests/privacy.test.ts gồm 37 ví dụ cần cảnh báo và 13 ví dụ đối chứng do nhóm tự soạn. Kiểm tra thêm dạng Unicode phân rã và ký tự ẩn. Đây là ca hồi quy, không dùng để công bố độ chính xác. Thử trường bằng chứng trên 375 px, kiểm tra không gửi POST khi bị cảnh báo. Gửi trực tiếp mẫu qua API và kiểm tra mã 422 cùng trạng thái không đổi. Thay tệp đã xác nhận bằng tệp có dòng thứ hai chứa mã OTP giả, kiểm tra xóa xác nhận và không lặp lại nội dung trong cảnh báo. Nút từ chối cũng phải chặn ghi chú bị gắn cờ.
+
+## Đăng nhập qua tổ chức thử nghiệm
+
+Sau khi build, chạy `npx playwright test organization`. Trình duyệt dùng ứng dụng trên 127.0.0.1 và nhà cung cấp giả lập trên 127.0.0.2. Kiểm tra không có cookie ứng dụng ở máy chủ cấp danh tính, từ chối sai state trước khi đổi mã, kiểm tra PKCE, nonce, aud, chữ ký và sub. Luồng hợp lệ chỉ tạo tài khoản thành viên được phép. Mở tab thứ hai phải giữ nguyên bản nháp. Xóa tài khoản chặn cả phiên hiện tại và lần đăng nhập tiếp theo.
+
+Chạy `npx vitest run tests/federation.test.ts tests/dr.test.ts` để kiểm tra cấu hình, phân quyền, đăng xuất khi cấu hình bị gỡ và loại liên kết khỏi bản sao lưu. Khi chưa có cấu hình thật, kiểm tra `GET /api/organization/status` trả `available: false`, yêu cầu bắt đầu trả 404 và trang đăng nhập ẩn tùy chọn tổ chức. Đây chỉ là kiểm tra trạng thái tắt trên Vercel.

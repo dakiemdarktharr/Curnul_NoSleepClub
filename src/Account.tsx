@@ -191,87 +191,101 @@ export default function Account({
           )}
         </section>
       )}
-      <RecoverySettings
-        totpEnabled={data.totpEnabled}
-        vi={vi}
-        expires={data.recoveryExpires}
-        busy={busy}
-        send={send}
-        code={recoveryCode}
-        hide={hideRecovery}
-      />
-      <TwoStep
-        key={data.totpPendingUntil ?? 0}
-        vi={vi}
-        busy={busy}
-        data={data}
-        secret={totpSecret}
-        hide={hideRecovery}
-        send={send}
-      />
-      <section className="panel ws-box ws-stack">
-        <h2>{t("Password settings", "Cài đặt mật khẩu")}</h2>
-        <p className="ws-hint">{signOut}</p>
-        <form
-          method="post"
-          className="ws-stack"
-          onSubmit={change}
-          onInput={() => setIssue(undefined)}
-        >
-          <label>
-            {t("Current password", "Mật khẩu hiện tại")}
-            <input
-              type="password"
-              autoComplete="current-password"
-              name="currentPassword"
-              required
-              minLength={12}
-              maxLength={128}
-            />
-          </label>
-          <small id={description}>{lengthHint}</small>
-          <label>
-            {t("New password", "Mật khẩu mới")}
-            <input
-              type="password"
-              autoComplete="new-password"
-              name="newPassword"
-              required
-              minLength={12}
-              maxLength={128}
-              aria-describedby={description}
-              aria-invalid={issue === "different"}
-            />
-          </label>
-          <label>
-            {t("Confirm new password", "Xác nhận mật khẩu mới")}
-            <input
-              type="password"
-              autoComplete="new-password"
-              name="confirmation"
-              required
-              maxLength={128}
-              aria-invalid={issue === "match"}
-            />
-          </label>
-          {data.totpEnabled && (
-            <OtpField
-              label={t(
-                "Password change verification code",
-                "Mã xác thực để đổi mật khẩu",
+      {data.federated ? (
+        <section className="panel ws-box ws-stack">
+          <h2>{t("Organization sign-in", "Đăng nhập qua tổ chức")}</h2>
+          <p>
+            {t(
+              "You are using a test identity set up by the operator. Contact the operator for help signing in. Revoking a Curnul session here does not sign you out of the organization’s site.",
+              "Bạn đang dùng tài khoản thử nghiệm do người vận hành cấp. Hãy liên hệ họ nếu cần hỗ trợ đăng nhập. Thu hồi phiên Curnul tại đây không đăng xuất bạn khỏi trang của tổ chức.",
+            )}
+          </p>
+        </section>
+      ) : (
+        <>
+          <RecoverySettings
+            totpEnabled={data.totpEnabled}
+            vi={vi}
+            expires={data.recoveryExpires}
+            busy={busy}
+            send={send}
+            code={recoveryCode}
+            hide={hideRecovery}
+          />
+          <TwoStep
+            key={data.totpPendingUntil ?? 0}
+            vi={vi}
+            busy={busy}
+            data={data}
+            secret={totpSecret}
+            hide={hideRecovery}
+            send={send}
+          />
+          <section className="panel ws-box ws-stack">
+            <h2>{t("Password settings", "Cài đặt mật khẩu")}</h2>
+            <p className="ws-hint">{signOut}</p>
+            <form
+              method="post"
+              className="ws-stack"
+              onSubmit={change}
+              onInput={() => setIssue(undefined)}
+            >
+              <label>
+                {t("Current password", "Mật khẩu hiện tại")}
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  name="currentPassword"
+                  required
+                  minLength={12}
+                  maxLength={128}
+                />
+              </label>
+              <small id={description}>{lengthHint}</small>
+              <label>
+                {t("New password", "Mật khẩu mới")}
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  name="newPassword"
+                  required
+                  minLength={12}
+                  maxLength={128}
+                  aria-describedby={description}
+                  aria-invalid={issue === "different"}
+                />
+              </label>
+              <label>
+                {t("Confirm new password", "Xác nhận mật khẩu mới")}
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  name="confirmation"
+                  required
+                  maxLength={128}
+                  aria-invalid={issue === "match"}
+                />
+              </label>
+              {data.totpEnabled && (
+                <OtpField
+                  label={t(
+                    "Password change verification code",
+                    "Mã xác thực để đổi mật khẩu",
+                  )}
+                />
               )}
-            />
-          )}
-          {issue && (
-            <p className="ws-error" role="alert">
-              {problems[issue]}
-            </p>
-          )}
-          <button className="btn primary" disabled={busy}>
-            {t("Change password", "Đổi mật khẩu")}
-          </button>
-        </form>
-      </section>
+              {issue && (
+                <p className="ws-error" role="alert">
+                  {problems[issue]}
+                </p>
+              )}
+              <button className="btn primary" disabled={busy}>
+                {t("Change password", "Đổi mật khẩu")}
+              </button>
+            </form>
+          </section>
+        </>
+      )}
     </div>
   );
 }

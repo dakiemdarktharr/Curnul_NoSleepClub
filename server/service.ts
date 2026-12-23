@@ -1,3 +1,11 @@
+import {
+  federatedIds,
+  isFederated,
+  provisionStaff,
+  requireAccountCapacity,
+  sessionAllowed,
+  staffIdentity,
+} from "./federation.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { checkPull, importFeeds, latestFeedSync } from "./feedSync.js";
@@ -123,12 +131,56 @@ export const lifetime = 12 * 60 * 60;
 function allowedAI(code: string) {
   return vnptConfigured() && process.env.VNPT_WORKSPACE_CODE === code;
 }
-function sessionActor(db: DatabaseSync, cookie: string, now: number) {
+function newSession(db: DatabaseSync, code: string, uid: string) {
+  const sid = code + "." + random();
+  const now = Date.now();
+  db.prepare("DELETE FROM sessions WHERE expiry<=?").run(now);
+  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+    hash(sid),
+    uid,
+    now + lifetime * 1000,
+  );
+  return sid;
+}
+
+// Only the verified identity-provider callback calls this entry point.
+// Never accept these identity claims through execute() or request payloads.
+export async function federatedLogin(
+  issuer: string,
+  clientId: string,
+  sub: string,
+  dir?: string,
+): Promise<string> {
+  const { workspace } = staffIdentity(issuer, clientId, sub);
+  return access(
+    workspace,
+    false,
+    async (db) => {
+      const pinned = staffIdentity(issuer, clientId, sub);
+      if (pinned.workspace !== workspace) throw Error("FORBIDDEN");
+      const uid = provisionStaff(db, pinned);
+      const sid = newSession(db, workspace, uid);
+      log(db, "staff", "federatedLogin", "");
+      return sid;
+    },
+    dir,
+  ).catch((error) => {
+    if (error instanceof Error && error.message === "INVALID_LOGIN")
+      throw Error("FORBIDDEN");
+    throw error;
+  });
+}
+function storedSession(db: DatabaseSync, cookie: string, now: number) {
   return db
     .prepare(
       "SELECT a.id,a.name,a.role FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.digest=? AND s.expiry>? AND a.enabled=1",
     )
     .get(hash(cookie), now) as Actor | undefined;
+}
+function sessionActor(db: DatabaseSync, cookie: string, now: number) {
+  const actor = storedSession(db, cookie, now);
+  if (actor && !sessionAllowed(db, actor, cookie.slice(0, 20))) return;
+  return actor;
 }
 function checkBinding(
   user: Actor,
@@ -154,6 +206,11 @@ function view(
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
+    ...(admin
+      ? { federatedIds: federatedIds(db) }
+      : isFederated(db, actor.id)
+        ? { federated: true }
+        : {}),
     ...(feedSync ? { feedSync } : {}),
     ...totpState(db, actor.id, hash("totp-session:" + sid)),
     ...(recoveryExpires === undefined ? {} : { recoveryExpires }),
@@ -261,6 +318,7 @@ export async function execute(
       const now = Date.now();
       if (a === "recover") {
         const account = consumeRecovery(db, input.name, input.recoveryCode);
+        if (isFederated(db, account.id)) fail("INVALID_RECOVERY");
         // Only a valid one-use code permits a comparison. Return the same
         // refusal for either reused secret and roll back the pending deletion.
         const newPassword = input.newPassword as string;
@@ -292,9 +350,13 @@ export async function execute(
         }
         let actor: Actor;
         if (a === "login") {
-          const user = db
+          const candidate = db
             .prepare("SELECT * FROM accounts WHERE normalized=? AND enabled=1")
             .get(normalized);
+          const user =
+            candidate && !isFederated(db, String(candidate.id))
+              ? candidate
+              : undefined;
           if (user && Number(user.blockedUntil) > now) fail("RATE_LIMITED");
           const key = await derive(
             input.password,
@@ -342,17 +404,7 @@ export async function execute(
               .get(normalized)
           )
             fail("NAME_TAKEN");
-          if (
-            // Retired identities from a restored copy have no login material.
-            Number(
-              db
-                .prepare(
-                  "SELECT COUNT(*) AS n FROM accounts WHERE enabled=1 OR secret<>'' OR salt<>''",
-                )
-                .get()!.n,
-            ) >= 50
-          )
-            fail("CAPACITY");
+          requireAccountCapacity(db);
           const salt = random(16),
             digest = await derive(input.password, salt);
           actor = { id: random(12), name, role };
@@ -360,22 +412,29 @@ export async function execute(
             "INSERT INTO accounts(id,name,normalized,role,salt,secret) VALUES(?,?,?,?,?,?)",
           ).run(actor.id, name, normalized, role, salt, digest.toString("hex"));
         }
-        const sid = code + "." + random();
-        db.prepare("DELETE FROM sessions WHERE expiry<=?").run(now);
-        db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-          hash(sid),
-          actor.id,
-          now + lifetime * 1000,
-        );
+        const sid = newSession(db, code, actor.id);
         log(db, actor.name, a, actor.role);
         return {
           body: { ok: true, workspace: view(db, actor, code, sid) },
           cookie: sid,
         };
       }
+      // Logout can only destroy the exact bound session, even when a
+      // provider configuration change has suspended all other access.
+      if (a === "logout") {
+        const stored = storedSession(db, cookie, now);
+        if (!stored) return { body: { ok: true, workspace: null } };
+        checkBinding(stored, cookie, input);
+        db.prepare("DELETE FROM sessions WHERE digest=? AND uid=?").run(
+          hash(cookie),
+          stored.id,
+        );
+        log(db, isFederated(db, stored.id) ? "staff" : stored.name, a, "");
+        return { body: { ok: true, workspace: null }, cookie: "" };
+      }
       const user = sessionActor(db, cookie, now);
       if (!user) {
-        if (a === "state" || a === "logout")
+        if (a === "state")
           return { body: { ok: true, workspace: null }, cookie: "" };
         return fail("UNAUTHORIZED");
       }
@@ -419,6 +478,18 @@ export async function execute(
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
+      if (
+        [
+          "issueRecovery",
+          "revokeRecovery",
+          "changePassword",
+          "beginTotp",
+          "confirmTotp",
+          "disableTotp",
+        ].includes(a) &&
+        isFederated(db, user.id)
+      )
+        fail("FORBIDDEN");
       if (a === "revokeRecovery") {
         if (totpState(db, user.id).totpEnabled) fail("INVALID_STATE");
         clearPending(db, user.id);
@@ -505,11 +576,6 @@ export async function execute(
         if (usesActiveCode(db, user.id, newPassword as string))
           fail("INVALID_INPUT");
         await replacePassword(db, user.id, newPassword);
-        log(db, user.name, a, "");
-        return { body: { ok: true, workspace: null }, cookie: "" };
-      }
-      if (a === "logout") {
-        db.prepare("DELETE FROM sessions WHERE digest=?").run(hash(cookie));
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: null }, cookie: "" };
       }

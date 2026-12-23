@@ -46,7 +46,13 @@ Chủ nhóm mở mục Lên lịch duyệt, chọn một ca 30 phút, các phi�
 
 ## Phiên đăng nhập và lời mời
 
-Đăng nhập bằng tên giả, lưu mã nhóm rồi mở Tài khoản. Mở thêm cửa sổ riêng tư và đăng nhập lại. Quay về phiên đầu, tải lại và thu hồi phiên thứ hai. Khi trở lại cửa sổ riêng tư, kiểm tra trạng thái đăng xuất. Đổi mật khẩu yêu cầu đăng nhập lại trên mọi thiết bị. Nếu có lời mời không còn kiểm soát, chủ nhóm có thể hủy toàn bộ lời mời chưa dùng. Rà riêng danh sách thành viên đã tham gia. Chưa có khôi phục qua email, MFA hoặc xác minh nhân viên.
+Đăng nhập bằng tên giả, lưu mã nhóm rồi mở Tài khoản. Mở thêm cửa sổ riêng tư và đăng nhập lại. Quay về phiên đầu, tải lại và thu hồi phiên thứ hai. Khi trở lại cửa sổ riêng tư, kiểm tra trạng thái đăng xuất. Đổi mật khẩu yêu cầu đăng nhập lại trên mọi thiết bị. Nếu có lời mời không còn kiểm soát, chủ nhóm có thể hủy toàn bộ lời mời chưa dùng. Rà riêng danh sách thành viên đã tham gia. Tài khoản cục bộ có thể bật TOTP. Chưa hỗ trợ khôi phục qua email hoặc xác minh nhân viên.
+
+## Đăng nhập tổ chức cho nhóm thử
+
+- Mặc định dùng đăng nhập cục bộ. Chạy `npx vitest run tests/federation.test.ts` để kiểm tra ánh xạ và thu hồi bằng dữ liệu giả. Để thử luồng trình duyệt, chạy `npm run build` rồi `npx playwright test e2e/organization.spec.ts`. Bài thử dựng nhà cung cấp giả trên máy. Chưa nghiệm thu với nhà cung cấp thật.
+- Khi có môi trường thử riêng, làm theo [cấu hình OIDC](BACKEND.md#đăng-nhập-tổ-chức-bằng-oidc). Giữ `CURNUL_OIDC_CONFIG` ngoài repo. Mở `/#workspace`, chọn **Đăng nhập qua tổ chức** và kiểm tra đúng nhóm, vai trò, phiên. Thử lại với tài khoản ngoài danh sách. Tránh lưu URL callback, cookie hoặc token trong báo cáo lỗi.
+- Giữ một phiên chủ nhóm cục bộ để kiểm tra **Thành viên**. Đổi vai trò phải kết thúc phiên cũ. Chỉ thử **Xóa** với tài khoản dùng một lần vì liên kết bị khóa vĩnh viễn. Tạm bỏ người dùng khỏi cấu hình rồi thêm lại có thể khiến phiên chưa hết hạn tiếp tục dùng được.
 
 ## Mã khôi phục tài khoản
 

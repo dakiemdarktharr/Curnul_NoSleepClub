@@ -28,6 +28,14 @@ Curnul chạy một ứng dụng React và TypeScript trong trình duyệt. Vite
 | E · Điểm nghẽn | OPS-43 cần OPS-47 đã xong và OPS-42 chờ chứng từ duyệt OPS-41. Duyệt đúng v3, quyền phiên bản 2, sau đó hoàn thành OPS-42 mới gỡ chặn OPS-43. Giao OPS-44 không xử lý được chuỗi này. | Chỉ trả đường chặn đầu tiên theo thứ tự phụ thuộc. Chứng từ là phiếu giả lập. Độ trễ OPS-44 là giả định tình huống, chưa tính từ nhật ký thời gian. |
 | F · Mô phỏng nhân sự | Để Bình nghỉ, bỏ dự phòng và nhập 49999999. Chọn kiểm tra và duyệt cùng giờ. Chỉ Duy đủ điều kiện cho cả hai bước nên thiếu một người. Thêm Hà để đủ ca. | Tính sức chứa cho đúng hai bước đồng thời. Chưa tối ưu nhiều ca hay đồng bộ lịch thực. |
 
+### Đăng nhập tổ chức trên workspace máy chủ
+
+[OIDC tùy chọn](BACKEND.md#đăng-nhập-tổ-chức-bằng-oidc) chỉ áp dụng cho workspace máy chủ. Trình duyệt gửi `POST /api/organization/start` cùng origin. Máy chủ tạo `state`, `nonce` và PKCE S256, giữ dữ liệu giao dịch trong cookie mã hóa HttpOnly, SameSite=Lax, hạn 5 phút. Khi nhà cung cấp trả mã về callback, máy chủ dùng `openid-client` đổi mã, kiểm tra ID token bằng JWKS và đối chiếu issuer, audience, nonce cùng danh sách cho phép. Trình duyệt trở về `/#workspace` với phiên Curnul 12 giờ khi thành công.
+
+[Ánh xạ tài khoản](../server/federation.ts) lưu giá trị băm của bộ `issuer`, `clientId`, `sub` trong bảng `federated_accounts` riêng của nhóm. Máy chủ kiểm tra danh sách cho phép khi đọc phiên và dùng vai trò trong SQLite. Khôi phục sang nhóm mới loại bỏ liên kết cũ. Chưa thử với nhà cung cấp thật.
+
+Tham chiếu [OpenID Connect Core 1.0, mục 3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html) về kiểm tra ID token và [RFC 9700, mục 2.1](https://datatracker.ietf.org/doc/html/rfc9700) về bảo vệ luồng chuyển hướng.
+
 ## 2. Kiến trúc đích cho một phòng đối soát
 
 Khởi đầu với một API chia theo mô-đun và một tiến trình xử lý nền. Dùng chung hợp đồng dữ liệu và luật nghiệp vụ. Chỉ tách dịch vụ khi đo được nhu cầu cô lập dữ liệu, mở rộng tải hoặc triển khai độc lập.

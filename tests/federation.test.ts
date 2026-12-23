@@ -1,0 +1,433 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { beforeEach, afterEach, expect, it, vi } from "vitest";
+import { organization } from "../server/organization";
+import { execute, federatedLogin } from "../server/service";
+import { access } from "../server/storage";
+import { issueRecovery } from "../server/accountRecovery";
+import type { WorkspaceData } from "../shared/session";
+
+const env = "CURNUL_OIDC_CONFIG";
+const issuer = "https://issuer.example.invalid";
+const clientId = "synthetic-client";
+const password = randomUUID();
+const first = {
+  sub: "synthetic-external-subject-a",
+  name: "Example Participant",
+  role: "member",
+};
+const second = {
+  sub: "synthetic-external-subject-b",
+  name: "Example Observer",
+  role: "viewer",
+};
+let dir: string, workspace: string, ownerSid: string, admin: WorkspaceData;
+function config(fields: object = {}) {
+  vi.stubEnv(
+    env,
+    JSON.stringify({
+      workspace,
+      issuer,
+      clientId,
+      appOrigin: "https://demo.example.invalid",
+      authorize: issuer + "/authorize",
+      token: issuer + "/token",
+      jwks: issuer + "/keys",
+      clientSecret: randomBytes(24).toString("hex"),
+      flowKey: randomBytes(32).toString("hex"),
+      staff: [first, second],
+      ...fields,
+    }),
+  );
+}
+const login = (sub = first.sub) => federatedLogin(issuer, clientId, sub, dir);
+async function state(sid: string) {
+  const { body } = await execute({ action: "state" }, sid, dir);
+  if (!body.ok) throw Error("request failed");
+  return body.workspace;
+}
+async function active(sid: string) {
+  const w = await state(sid);
+  if (!w) throw Error("session expired");
+  return w;
+}
+function request(
+  sid: string,
+  w: WorkspaceData,
+  action: string,
+  args: object = {},
+) {
+  return execute(
+    { action, actorId: w.actor.id, sessionTag: w.sessionTag, ...args },
+    sid,
+    dir,
+  );
+}
+const manage = (action: string, args: object) =>
+  request(ownerSid, admin, action, args);
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), "curnul-staff-"));
+  const { body, cookie } = await execute(
+    {
+      action: "register",
+      name: "Example Owner",
+      organization: "Synthetic workspace",
+      password,
+    },
+    "",
+    dir,
+  );
+  if (!cookie || !body.ok || !body.workspace) throw Error("setup");
+  ownerSid = cookie;
+  admin = body.workspace;
+  workspace = admin.code;
+  config();
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await rm(dir, { recursive: true, force: true });
+});
+
+it("provisions one dedicated identity on concurrent callbacks, exposes no provider identifiers and keeps the roster owner-only", async () => {
+  expect(admin.federatedIds).toEqual([]);
+  const [sid, other] = await Promise.all([login(), login()]);
+  const w = await active(sid);
+  expect(w.actor).toMatchObject({ name: first.name, role: "member" });
+  expect(w.federated).toBe(true);
+  expect(w).not.toHaveProperty("federatedIds");
+  expect(w.sessions).toHaveLength(2);
+  expect((await active(other)).actor.id).toBe(w.actor.id);
+  const viewer = await active(await login(second.sub));
+  expect(viewer.actor.role).toBe("viewer");
+  expect(viewer.federated).toBe(true);
+  expect(viewer).not.toHaveProperty("federatedIds");
+  const owner = await active(ownerSid);
+  expect(owner.federatedIds).toEqual([w.actor.id, viewer.actor.id]);
+  expect(owner).not.toHaveProperty("federated");
+  expect(owner.audit.filter((e) => e.action === "federatedLogin")).toHaveLength(
+    3,
+  );
+  expect(JSON.stringify(owner.audit)).not.toContain(first.name);
+  const bytes = await readFile(join(dir, workspace + ".sqlite"));
+  for (const value of [first.sub, second.sub, issuer, clientId, sid]) {
+    expect(bytes.includes(value)).toBe(false);
+    expect(JSON.stringify(owner).includes(value)).toBe(false);
+  }
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      const bindings = db
+        .prepare("SELECT binding FROM federated_accounts")
+        .all();
+      expect(bindings).toHaveLength(2);
+      for (const row of bindings) expect(row.binding).toMatch(/^[a-f0-9]{64}$/);
+    },
+    dir,
+  );
+  await request(sid, w, "revokeOthers");
+  expect(await state(other)).toBeNull();
+  await request(sid, w, "logout");
+  expect(await state(sid)).toBeNull();
+}, 15000);
+
+it("rejects unpinned claims, sensitive aliases, owner mappings and local alias collisions without linking or logging a rejected attempt", async () => {
+  await expect(
+    federatedLogin(issuer + "/", clientId, first.sub, dir),
+  ).rejects.toThrow("FORBIDDEN");
+  await expect(
+    federatedLogin(issuer, "another", first.sub, dir),
+  ).rejects.toThrow("FORBIDDEN");
+  await expect(login("unlisted")).rejects.toThrow("FORBIDDEN");
+  await expect(
+    execute(
+      { action: "federatedLogin", issuer, clientId, sub: first.sub },
+      "",
+      dir,
+    ),
+  ).rejects.toThrow("UNAUTHORIZED");
+  await expect(
+    manage("federatedLogin", { issuer, clientId, sub: first.sub }),
+  ).rejects.toThrow("INVALID_INPUT");
+  for (const change of [
+    { role: "owner" },
+    { role: "reviewer" },
+    { name: "CCCD 012345678901" },
+  ]) {
+    config({ staff: [{ ...first, ...change }] });
+    await expect(login()).rejects.toThrow("FORBIDDEN");
+  }
+  config({ staff: [{ ...first, name: admin.actor.name.toUpperCase() }] });
+  await expect(login()).rejects.toThrow("NAME_TAKEN");
+  const owner = await active(ownerSid);
+  expect(owner.members).toEqual([owner.actor]);
+  expect(owner.audit).toEqual(admin.audit);
+  expect(owner.federatedIds).toEqual([]);
+  config({ workspace: "f".repeat(20) });
+  await expect(login()).rejects.toThrow("FORBIDDEN");
+}, 15000);
+
+it("rechecks the pinned workspace, issuer, client and subject on reads and writes while leaving local owners accessible", async () => {
+  const sid = await login(),
+    w = await active(sid);
+  const changed = "https://replacement.example.invalid";
+  for (const setting of [
+    { workspace: "e".repeat(20) },
+    { clientId: "replacement" },
+    {
+      issuer: changed,
+      authorize: changed + "/authorize",
+      token: changed + "/token",
+      jwks: changed + "/keys",
+    },
+    { staff: [second] },
+    undefined,
+  ]) {
+    if (setting) config(setting);
+    else vi.stubEnv(env, undefined);
+    expect(await state(sid)).toBeNull();
+    await expect(
+      request(sid, w, "create", {
+        title: "Demo",
+        source: "Sample",
+        role: "test",
+        evidence: "Example",
+      }),
+    ).rejects.toThrow("UNAUTHORIZED");
+    expect((await active(ownerSid)).actor.id).toBe(admin.actor.id);
+    config();
+  }
+  config({ staff: [{ ...first, sub: "replacement" }] });
+  await expect(login("replacement")).rejects.toThrow("NAME_TAKEN");
+  expect(await state(sid)).toBeNull();
+}, 15000);
+
+it("keeps the local role on sign-in, revokes sessions on role changes and never resurrects a removed account", async () => {
+  const sid = await login(),
+    w = await active(sid);
+  const id = w.actor.id;
+  config({
+    staff: [{ ...first, role: "viewer", name: "Updated display name" }],
+  });
+  expect((await active(await login())).actor).toEqual(w.actor);
+  await manage("setRole", { id, role: "reviewer" });
+  expect(await state(sid)).toBeNull();
+  const promoted = await login();
+  expect((await active(promoted)).actor).toMatchObject({
+    id,
+    role: "reviewer",
+  });
+  await manage("setRole", { id, role: "viewer" });
+  expect(await state(promoted)).toBeNull();
+  const downgraded = await login();
+  expect((await active(downgraded)).actor.role).toBe("viewer");
+  await manage("remove", { id });
+  expect(await state(downgraded)).toBeNull();
+  config();
+  await expect(login()).rejects.toThrow("FORBIDDEN");
+  expect((await active(ownerSid)).federatedIds).toEqual([]);
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      expect(
+        db
+          .prepare("SELECT count(*) AS n FROM federated_accounts WHERE uid=?")
+          .get(id)?.n,
+      ).toBe(1);
+    },
+    dir,
+  );
+}, 15000);
+
+it("blocks local credential paths even if an old password and recovery code are present", async () => {
+  const sid = await login(),
+    w = await active(sid);
+  const recoveryCode = await access(
+    workspace,
+    false,
+    async (db) => {
+      db.prepare(
+        "UPDATE accounts SET (salt,secret)=(SELECT salt,secret FROM accounts WHERE role='owner') WHERE id=?",
+      ).run(w.actor.id);
+      return issueRecovery(db, w.actor.id);
+    },
+    dir,
+  );
+  const identity = { code: workspace, name: w.actor.name };
+  const local = await execute(
+    { action: "login", ...identity, password },
+    "",
+    dir,
+  );
+  expect(local.body).toEqual({ ok: false, error: "INVALID_LOGIN" });
+  await expect(
+    execute(
+      {
+        action: "recover",
+        ...identity,
+        recoveryCode,
+        newPassword: randomUUID(),
+      },
+      "",
+      dir,
+    ),
+  ).rejects.toThrow("INVALID_RECOVERY");
+  for (const action of [
+    "changePassword",
+    "issueRecovery",
+    "revokeRecovery",
+    "beginTotp",
+    "confirmTotp",
+    "disableTotp",
+  ]) {
+    await expect(
+      request(sid, w, action, {
+        currentPassword: password,
+        newPassword: randomUUID(),
+      }),
+    ).rejects.toThrow("FORBIDDEN");
+  }
+  expect((await active(sid)).actor).toEqual(w.actor);
+}, 15000);
+
+it("enforces account capacity for first sign-in only", async () => {
+  const sid = await login();
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      const insert = db.prepare(
+        "INSERT INTO accounts(id,name,normalized,role,salt,secret) VALUES(?,?,?,'viewer','a','b')",
+      );
+      for (let i = 0; i < 48; i++)
+        insert.run("id" + i, "Sample " + i, "sample " + i);
+    },
+    dir,
+  );
+  await expect(login(second.sub)).rejects.toThrow("CAPACITY");
+  expect((await active(await login())).actor.id).toBe(
+    (await active(sid)).actor.id,
+  );
+}, 15000);
+
+it("rejects malformed configuration, duplicate identities and unsupported staff roles before provisioning", async () => {
+  for (const raw of [undefined, "", "{", "null", "[]", "{}".padStart(16385)]) {
+    vi.stubEnv(env, raw);
+    expect(organization() === undefined).toBe(true);
+    await expect(login()).rejects.toThrow("FORBIDDEN");
+  }
+  const shared = randomBytes(32).toString("hex");
+  for (const fields of [
+    { workspace: "abc" },
+    { clientId: "client id" },
+    { clientSecret: "short" },
+    { flowKey: "x".repeat(64) },
+    { clientSecret: shared, flowKey: shared },
+    { staff: null },
+    { staff: [] },
+    {
+      staff: Array.from({ length: 50 }, (_, i) => ({
+        sub: "sub" + i,
+        name: "Alias " + i,
+        role: "member",
+      })),
+    },
+    { staff: [first, { ...second, sub: first.sub }] },
+    { staff: [first, { ...second, name: first.name.toUpperCase() }] },
+    ...[
+      { role: "owner" },
+      { role: "reviewer" },
+      { role: "administrator" },
+      { role: null },
+      { sub: "bad subject" },
+      { sub: "" },
+      { name: " hidden " },
+      { name: "A\u200bB" },
+      { name: "0901 234 567" },
+    ].map((change) => ({ staff: [{ ...first, ...change }] })),
+  ]) {
+    config(fields);
+    expect(organization() === undefined).toBe(true);
+    await expect(login()).rejects.toThrow("FORBIDDEN");
+  }
+  expect((await active(ownerSid)).members).toEqual([admin.actor]);
+}, 15000);
+
+it("pins the issuer origin and secure protocol for every provider endpoint and permits HTTP only for local loopback tests", () => {
+  const endpoints = (base: string) => ({
+    issuer: base,
+    authorize: base + "/authorize",
+    token: base + "/token",
+    jwks: base + "/keys",
+  });
+  for (const fields of [
+    { appOrigin: issuer },
+    { appOrigin: "https://demo.example.invalid/path" },
+    { issuer: "not a URL" },
+    {
+      appOrigin: "http://demo.example.invalid",
+      ...endpoints("http://issuer.example.invalid"),
+    },
+    {
+      appOrigin: "ftp://demo.example.invalid",
+      ...endpoints("ftp://issuer.example.invalid"),
+    },
+    { appOrigin: "http://127.0.0.1:4100" },
+    { authorize: "https://other.example.invalid/authorize" },
+    { jwks: issuer + ":444/keys" },
+    { token: "https://user:pw@issuer.example.invalid/token" },
+    { token: issuer + "/token?sample=1" },
+    { jwks: issuer + "/keys#fragment" },
+    { authorize: issuer + "/old/../authorize" },
+    { authorize: "/authorize" },
+    { token: null },
+    { jwks: "file:///fixture" },
+  ]) {
+    config(fields);
+    expect(organization() === undefined).toBe(true);
+  }
+  vi.stubEnv("VERCEL", undefined);
+  config({
+    appOrigin: "http://127.0.0.1:4100",
+    ...endpoints("http://127.0.0.1:4200"),
+  });
+  expect(organization() === undefined).toBe(true);
+  config({
+    appOrigin: "http://127.0.0.1:4100",
+    ...endpoints("http://127.0.0.2:4200"),
+  });
+  expect(organization()?.workspace).toBe(workspace);
+  vi.stubEnv("VERCEL", "1");
+  expect(organization() === undefined).toBe(true);
+});
+
+it("logs out a suspended session without letting a stale tab revoke a newer login", async () => {
+  const firstSid = await login(),
+    firstState = await active(firstSid);
+  const secondSid = await login(),
+    secondState = await active(secondSid);
+  vi.stubEnv(env, undefined);
+  expect(await state(firstSid)).toBeNull();
+  await expect(request(secondSid, firstState, "logout")).rejects.toThrow(
+    "UNAUTHORIZED",
+  );
+  await expect(request(ownerSid, firstState, "logout")).rejects.toThrow(
+    "UNAUTHORIZED",
+  );
+  expect(await request(firstSid, firstState, "logout")).toEqual({
+    body: { ok: true, workspace: null },
+    cookie: "",
+  });
+  expect(await request(firstSid, firstState, "logout")).not.toHaveProperty(
+    "cookie",
+  );
+  config();
+  expect(await state(firstSid)).toBeNull();
+  const survivor = await active(secondSid);
+  expect(survivor.sessionTag).toBe(secondState.sessionTag);
+  expect(survivor.sessions).toHaveLength(1);
+  expect((await active(ownerSid)).actor.id).toBe(admin.actor.id);
+}, 15000);

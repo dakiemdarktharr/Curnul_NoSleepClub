@@ -4,7 +4,7 @@ Mở [không gian nhóm](https://curnul.vercel.app/#workspace) hoặc chạy Nod
 
 ## Hai chế độ
 
-Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò giả lập ở đó không cấp quyền máy chủ. /#workspace gửi JSON POST cùng origin tới /api/workspace và chỉ dùng chủ thể trong phiên máy chủ. Dữ liệu không đồng bộ giữa hai chế độ. Tài khoản là tên thử trong một nhóm, chưa xác minh danh tính thật. Không có khôi phục mật khẩu qua email. Lưu mã nhóm, tên và mật khẩu ở nơi riêng.
+Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò giả lập ở đó không cấp quyền máy chủ. /#workspace gửi JSON POST cùng origin tới /api/workspace và chỉ dùng chủ thể trong phiên máy chủ. Dữ liệu không đồng bộ giữa hai chế độ. Tài khoản là tên thử trong một nhóm, chưa xác minh danh tính thật. Không có khôi phục mật khẩu qua email. Với tài khoản cục bộ, lưu mã nhóm, tên và mật khẩu ở nơi riêng.
 
 ## Thử nghiệm độc lập
 
@@ -30,7 +30,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 
 ## Giới hạn và điều kiện nâng cấp
 
-Mức tối đa 50 tài khoản kể cả đã khóa, trừ danh tính lịch sử đã xóa thông tin đăng nhập khi phục hồi, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Chưa có phục hồi tự động, MFA, SSO, kiểm toán bất biến, xác thực tổ chức, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
+Mức tối đa 50 tài khoản kể cả đã khóa, trừ danh tính lịch sử đã xóa thông tin đăng nhập khi phục hồi, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Đã có TOTP tùy chọn cho tài khoản cục bộ và OIDC cho một nhóm thử. Chưa có phục hồi tự động, chính sách MFA bắt buộc, kiểm toán bất biến, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
 
 Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu và quy trình đóng workspace, thử đồng thời, tách tài nguyên production khỏi preview, rà soát chi phí và chuyển sang cơ sở dữ liệu giao dịch quản lý nếu tải vượt giới hạn. K01–K08 đã duyệt hướng. Workspace bảo vệ dữ liệu đóng góp. Mô phỏng phân ca chưa đặt chỗ trong lịch doanh nghiệp.
 
@@ -183,9 +183,28 @@ Phản hồi workspace trả `sessions` của chính người đang đăng nhậ
 
 Máy chủ từ chối phiên đã thu hồi ở lần yêu cầu kế tiếp. Tab đã mở có thể giữ dữ liệu từng tải tới khi kiểm tra lại. Không có cơ chế xóa bản sao trên thiết bị từ xa. Phản hồi state không đặt cookie để tránh xóa phiên đăng nhập mới từ tab khác. Đối chiếu [hướng dẫn xác thực OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) và [quản lý phiên OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 
+## Đăng nhập tổ chức bằng OIDC
+
+Tùy chọn cho một nhóm có sẵn và một nhà cung cấp thử nghiệm. Chưa kết nối nhà cung cấp thật hay xác minh nhân viên. Chủ nhóm giữ tài khoản cục bộ. Khi cấu hình thiếu, sai hoặc khác origin, nút đăng nhập tổ chức ẩn.
+
+1. Đăng ký ứng dụng web với URL trả về chính xác `<appOrigin>/api/organization/callback`, luồng Authorization Code, PKCE S256, scope `openid`, `client_secret_basic` và ID token ký RS256. Curnul yêu cầu `aud` là chuỗi bằng `clientId`.
+2. Đặt **`CURNUL_OIDC_CONFIG`** trong kho bí mật của môi trường máy chủ, dưới dạng một đối tượng JSON tối đa 16.384 ký tự. Không đưa vào repo, biến `VITE_`, chat hay nhật ký. Xem [bộ kiểm tra cấu hình](../server/organization.ts).
+3. Khởi động lại máy chủ hoặc triển khai lại. Kiểm tra `GET /api/organization/status` tại đúng origin. `available: true` chỉ xác nhận cấu hình hợp lệ. Thử đăng nhập bằng tài khoản giả trước khi đánh giá kết nối.
+
+| Trường JSON | Giá trị cần chuẩn bị |
+|---|---|
+| `workspace`, `appOrigin` | Mã nhóm 20 ký tự hex thường khớp `meta.workspace_code`. Origin ứng dụng gồm giao thức, máy chủ và cổng nếu cần, không có dấu `/` cuối. |
+| `issuer`, `authorize`, `token`, `jwks` | URL cố định, không có thông tin đăng nhập, query hoặc fragment. Ba endpoint cùng origin với issuer. Ứng dụng và issuer dùng HTTPS với hai tên máy chủ khác nhau. Khi chạy thử HTTP ngoài Vercel, dùng `127.0.0.1` cho ứng dụng và `127.0.0.2` cho issuer. |
+| `clientId`, `clientSecret`, `flowKey` | Mã ứng dụng và bí mật do nhà cung cấp cấp. Bí mật dài 16–1.024 ký tự ASCII in được, không có khoảng trắng. Dùng khóa riêng cho luồng đăng nhập, sinh ngẫu nhiên 32 byte và mã hóa thành 64 ký tự hex thường. |
+| `staff` | Mảng 1–49 mục gồm `sub` duy nhất do issuer cấp, `name` giả duy nhất dài 2–50 ký tự và `role` ban đầu là `member` hoặc `viewer`. Tên trùng tài khoản sẵn có bị từ chối. Áp dụng giới hạn chung 50 tài khoản. |
+
+Lần đăng nhập đầu tạo tài khoản riêng. Thay tên hay vai trò trong cấu hình không cập nhật tài khoản đã tạo. Chủ nhóm đổi quyền tại **Thành viên**. Tài khoản OIDC chỉ quản lý phiên trong Curnul. Mật khẩu, TOTP và mã khôi phục cục bộ không áp dụng. Đăng xuất Curnul vẫn có thể để phiên tại nhà cung cấp hoạt động.
+
+**Thu hồi quyền.** Bỏ `sub` khỏi `staff` chặn yêu cầu tiếp theo khi cấu hình mới có hiệu lực. Nếu thêm lại trước khi phiên hết hạn và phiên chưa bị thu hồi, cookie cũ có thể dùng lại. Để chấm dứt truy cập, chủ nhóm chọn **Xóa** trong **Thành viên** rồi loại mục tương ứng khỏi cấu hình. Xóa là vĩnh viễn với liên kết đó trong nhóm. Curnul chưa tự nhận sự kiện nghỉ việc từ nhà cung cấp.
+
 ## Mã khôi phục tài khoản
 
-Mọi vai trò có thể gọi `issueRecovery` kèm currentPassword. Kiểm tra phiên và mật khẩu hiện tại, dùng chung bộ đếm sai với đăng nhập. Tạo 32 byte ngẫu nhiên và trả recoveryCode đúng một lần. Bảng account_recovery được tạo khi cần, chỉ lưu mã tài khoản, giá trị băm có tiền tố riêng và thời hạn. Lần đọc sau chỉ trả recoveryExpires của người đang đăng nhập nếu mã còn hạn. Có thể gọi `revokeRecovery` để thu hồi.
+Tài khoản cục bộ ở mọi vai trò có thể gọi `issueRecovery` kèm currentPassword. Kiểm tra phiên và mật khẩu hiện tại, dùng chung bộ đếm sai với đăng nhập. Tạo 32 byte ngẫu nhiên và trả recoveryCode đúng một lần. Bảng account_recovery được tạo khi cần, chỉ lưu mã tài khoản, giá trị băm có tiền tố riêng và thời hạn. Lần đọc sau chỉ trả recoveryExpires của người đang đăng nhập nếu mã còn hạn. Có thể gọi `revokeRecovery` để thu hồi.
 
 `recover` nhận code của nhóm, name, recoveryCode và newPassword. Kiểm tra tài khoản đang hoạt động và mã còn hạn. Tiêu thụ mã, cập nhật mật khẩu, đặt lại bộ đếm sai và xóa phiên trong một giao dịch. Không tự đăng nhập, không thay cookie của trình duyệt. Khi lỗi ghi, không tự gửi lại yêu cầu. Mã sai, hết hạn, đã dùng hoặc không có tài khoản đều trả INVALID_RECOVERY. Giới hạn yêu cầu tại API tính theo tiến trình, chưa có bộ đếm phân tán. Bản sao lưu mới loại dữ liệu mã trước khi đóng gói. Khôi phục sang nhóm mới cũng xóa bảng mã về rỗng.
 
