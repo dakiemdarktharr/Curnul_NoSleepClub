@@ -352,6 +352,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t(
       "Reviewer assignment updated",
       "Cập nhật phân công duyệt",

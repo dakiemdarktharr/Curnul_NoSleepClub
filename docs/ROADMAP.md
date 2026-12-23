@@ -49,3 +49,7 @@ Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem
 ## Mốc 2 · Quyền từng phiếu
 
 Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Chưa có phân vùng dự án bên trong một nhóm, chính sách ủy quyền theo nghiệp vụ hay kiểm toán độc lập tại đơn vị.
+
+## Mốc 2 và 6 · Khôi phục nhóm
+
+Đã diễn tập sao lưu mã hóa và khôi phục sang nhóm mới cục bộ. Giữ dữ liệu và lịch sử, yêu cầu xác lập lại quyền. Cần xác nhận trên kho riêng được cấp phép, đặt lịch sao lưu, thử mất hẳn kho nguồn, đo thời gian ngừng và lượng dữ liệu có thể mất, diễn tập chuyển nhóm và thu hồi quyền tại nguồn.

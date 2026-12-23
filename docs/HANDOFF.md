@@ -23,3 +23,7 @@ Orchestrator nhận yêu cầu, định nghĩa tiêu chí, mở tối đa ba lu�
 ## Phân công duyệt
 
 Xem [phạm vi](BACKEND.md). Các phiếu cũ mặc định chưa giao. Chủ nhóm cần chọn người trước khi đặt lịch. Giữ đồng bộ điều kiện đọc và ghi trong server/work.ts, server/scope.ts, server/activity.ts và server/reservations.ts. Chạy cả e2e/scope.spec.ts và e2e/api.spec.ts. Bộ đánh giá SOP công khai vẫn tách riêng khỏi phiếu nội bộ.
+
+## Phục hồi sau sự cố
+
+Đọc [quy trình vận hành](BACKEND.md#phục-hồi-nhóm-từ-bản-sao-mã-hóa). Chạy `npx vitest run tests/dr.test.ts tests/drBlob.test.ts` trên Node 24. Nếu thêm bảng, cột hoặc quyền, cập nhật danh sách lược đồ và quy tắc vô hiệu hóa trong server/restore.ts. Chưa chạy phục hồi trên kho Blob thật.

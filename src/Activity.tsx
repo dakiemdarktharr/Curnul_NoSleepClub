@@ -105,6 +105,7 @@ export default function Activity({
     share: t("Shared", "Đã chia sẻ"),
     unshare: t("Sharing stopped", "Ngừng chia sẻ"),
     export: t("Exported", "Đã xuất"),
+    restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t("Review access changed", "Thay đổi quyền duyệt"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
   };

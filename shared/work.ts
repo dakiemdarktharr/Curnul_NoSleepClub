@@ -18,6 +18,7 @@ export type WorkAction =
   | 'share'
   | 'unshare'
   | 'export'
+  | 'restore'
   | 'assignReviewer'
   | 'expireEvidence'
 

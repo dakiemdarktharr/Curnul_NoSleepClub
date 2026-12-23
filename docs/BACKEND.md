@@ -30,7 +30,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 
 ## Giới hạn và điều kiện nâng cấp
 
-Mức tối đa 50 tài khoản kể cả đã khóa, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Chưa có phục hồi tự động, MFA, SSO, kiểm toán bất biến, xác thực tổ chức, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
+Mức tối đa 50 tài khoản kể cả đã khóa, trừ danh tính lịch sử đã xóa thông tin đăng nhập khi phục hồi, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Chưa có phục hồi tự động, MFA, SSO, kiểm toán bất biến, xác thực tổ chức, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
 
 Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu và quy trình đóng workspace, thử đồng thời, tách tài nguyên production khỏi preview, rà soát chi phí và chuyển sang cơ sở dữ liệu giao dịch quản lý nếu tải vượt giới hạn. K01–K08 đã duyệt hướng. Workspace bảo vệ dữ liệu đóng góp. Mô phỏng phân ca chưa đặt chỗ trong lịch doanh nghiệp.
 
@@ -88,7 +88,7 @@ Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử
 
 Chạy `npx vitest run tests/service.test.ts` để diễn tập ngoại tuyến bằng dữ liệu giả. Hàm `archive` chỉ nhận tệp mới có mã nhóm khớp trong bảng meta. Nhóm cũ vẫn đăng nhập được, chưa hỗ trợ lưu trữ ngoại tuyến nếu thiếu mã. Kiểm tra tổng kiểm giúp phát hiện hư hỏng ngẫu nhiên, không chứng thực nguồn. Chỉ dùng tệp nội bộ đáng tin trong thư mục riêng.
 
-Hàm `recover` tạo một tệp SQLite cách ly mới trên hệ thống hỗ trợ liên kết cứng. Chỉ phục hồi nội dung phiếu hiện tại và mã tác giả. Mọi phiếu chờ xét lại. Không mang theo quyền công bố, tài khoản, phiên, lời mời hay khóa. Không gắn tệp này vào ứng dụng. Chưa có sao lưu định kỳ, khôi phục toàn bộ lịch sử hoặc chuyển đổi dự phòng trên Vercel.
+Hàm `recover` tạo một tệp SQLite cách ly mới trên hệ thống hỗ trợ liên kết cứng. Chỉ phục hồi nội dung phiếu hiện tại và mã tác giả. Mọi phiếu chờ xét lại. Không mang theo quyền công bố, tài khoản, phiên, lời mời hay khóa. Không gắn tệp này vào ứng dụng. Công cụ vận hành bên dưới giữ cả lịch sử. Chưa có sao lưu định kỳ hoặc chuyển đổi dự phòng tự động trên Vercel.
 
 ## Hồ sơ cá nhân và bản sao sau khi rời nhóm
 
@@ -111,3 +111,20 @@ Trình đọc tại [#wallet](https://curnul.vercel.app/#wallet) dùng khóa cô
 - Biến nhạy cảm `CURNUL_RECEIPT_V1_PKCS8` chỉ đặt trong môi trường production, chứa PKCS#8 DER dạng base64. Không đặt tiền tố VITE, không sao chép vào kho mã, log hoặc CI. Vercel phải cung cấp `VERCEL_ENV=production`. Máy chủ đối chiếu khóa công khai tương ứng với mã đang dùng. Nếu biến thiếu hoặc không khớp, xuất tệp sẽ báo UNAVAILABLE và giao dịch bị hủy.
 - Khi đổi khóa, chuẩn bị cặp mới trong môi trường quản trị tin cậy, thêm mã khóa công khai mới và giữ mã cũ trong danh sách nếu vẫn tin cậy. Dùng biến nhạy cảm phiên bản mới, đổi cấu hình máy chủ cùng mã khóa và kiểm tra bản triển khai trước khi chuyển lưu lượng. Nếu nghi lộ khóa, ngừng cấp, bỏ mã bị ảnh hưởng khỏi trình đọc và thông báo người đã nhận. Trình đọc ngoại tuyến cũ cần được tải lại để nhận thay đổi. Không có kiểm tra thu hồi trực tuyến.
 - Kiểm tra bằng `npx vitest run tests/receipt.test.ts tests/issuance.test.ts`. Khóa kiểm thử sinh trong bộ nhớ. Tham khảo [Node.js Crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html), [Web Crypto verify](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/verify) và [biến nhạy cảm Vercel](https://vercel.com/docs/environment-variables/sensitive-environment-variables).
+
+## Phục hồi nhóm từ bản sao mã hóa
+
+Dành cho người vận hành có quyền quản lý kho dữ liệu giả lập. Chỉ dùng tệp do chính đơn vị tạo và kiểm soát. Không nhận tệp người dùng gửi lên. Chạy Node 24 sau npm ci từ gốc repo. Chọn thư mục riêng ngoài repo, có quyền truy cập hạn chế, hỗ trợ liên kết cứng. Máy chạy cần giữ an toàn cả thư mục tạm nơi SQLite tồn tại dưới dạng rõ trong lúc thao tác. Kiểm tra và dọn đúng thư mục tạm của phiên nếu máy bị ngắt đột ngột.
+
+1. Ghi riêng mã nhóm nguồn, môi trường, thời điểm, phiên bản mã và tên chủ nhóm. Cấp biến môi trường CURNUL_BACKUP_PASSPHRASE ngẫu nhiên, dài 24–256 ký tự từ kho bí mật. Giữ khóa tách khỏi tệp sao lưu. Không đưa khóa vào dòng lệnh, chat hay Git. CURNUL_DR_DIR trỏ đến thư mục dữ liệu khi dùng local, mặc định là .curnul-local trong thư mục người dùng.
+2. Chạy hai lệnh dưới đây ở hai thời điểm riêng. Thay SOURCE bằng mã nhóm 20 ký tự hex thường và PATH bằng đường dẫn tuyệt đối riêng. Không ghi đè tệp có sẵn. Đối với restore, cấp thêm CURNUL_NEW_OWNER_PASSWORD mới dài 12–128 ký tự, khác mật khẩu gốc và khóa sao lưu. Công cụ tạo mã nhóm đích ngẫu nhiên và in số lượng phiếu, sự kiện và tài khoản. Xóa biến bí mật sau phiên.
+
+```sh
+node scripts/workspace-dr.mjs backup local SOURCE PATH.curnul-backup
+node scripts/workspace-dr.mjs restore local SOURCE PATH.curnul-backup
+```
+
+3. Với Vercel, thay local bằng dev hoặc prod ở cả hai lệnh. Cấp BLOB_READ_WRITE_TOKEN đúng kho riêng và CURNUL_DR_TARGET trùng môi trường từ phiên vận hành được ủy quyền. Không chạy với dữ liệu thật. Kiểm tra mã ứng viên nếu ghi lỗi hoặc không nhận được xác nhận. Đối chiếu trực tiếp với kho trước khi quyết định tiếp, vì khóa đích có thể đã được tạo. Không tự ghi đè hoặc xóa. Tải xuống kiểm tra ETag trước và sau, tải lên chỉ tạo khóa mới rồi đọc lại so từng byte. Đường này mới thử bằng mô phỏng.
+4. Đăng nhập nhóm mới bằng tên chủ nhóm cũ và mật khẩu mới. So phiếu, nguồn, lịch sử, kết quả SOP đã khóa. Kiểm tra không có người khác đang hoạt động, lịch đặt, lời mời, công bố hoặc phiên cũ. Mời lại với tên mới vì danh tính cũ được giữ để đối chiếu. Tạo phiếu với tham chiếu nguồn mới khi cần xét lại. Khởi động lại việc gán nhãn chưa khóa. Đối chiếu thay đổi phát sinh sau thời điểm sao lưu trước khi cho phép chuyển nhóm. Nếu có sai khác, giữ nhóm mới cách ly. Bản gốc và tệp đã ký vẫn tồn tại độc lập. Chưa có cơ chế chuyển tuyến hoặc đóng nhóm cũ tự động.
+
+Bản sao dùng scrypt và AES-256-GCM, gắn với mã nhóm và môi trường. Có dữ liệu nghiệp vụ, nhật ký và thông tin kiểm tra mật khẩu cũ của chủ nhóm. Phiên, mã mời, thông tin đăng nhập người khác và yêu cầu phát lại được loại trước khi mã hóa. Mỗi lần sao lưu chạy thử khôi phục trên tệp tạm, kiểm tra lược đồ, tính toàn vẹn và chừa 576 KiB trong mức 4 MiB. CAPACITY nghĩa là cần giải quyết dung lượng trước khi công nhận có bản sao dùng được. INVALID_ARCHIVE có thể do sai khóa, sai mã, sai môi trường, tệp hỏng hoặc phiên bản lược đồ chưa hỗ trợ. Không sửa bản gốc. Khi đổi lược đồ, cập nhật server/restore.ts và kiểm tra tương thích trước khi triển khai.

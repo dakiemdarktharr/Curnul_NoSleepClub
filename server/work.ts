@@ -351,6 +351,7 @@ export function work(
       const existing: RecordData = JSON.parse(String(match.data))
       if (
         action === 'create' &&
+        existing.state !== 'expired' &&
         existing.title === item.title &&
         existing.evidence === item.evidence
       ) {

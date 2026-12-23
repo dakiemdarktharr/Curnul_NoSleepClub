@@ -56,7 +56,7 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     ${join}
     WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
         (?='reviewer' AND json_extract(w.data,'$.assignedReviewer')=?))))
-      AND json_extract(h.event,'$.action')NOT IN ('export','assignReviewer')
+      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','restore')
     ORDER BY at DESC,h.seq DESC
   `,
     )

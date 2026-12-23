@@ -200,8 +200,14 @@ export async function execute(
           )
             fail("NAME_TAKEN");
           if (
-            Number(db.prepare("SELECT COUNT(*) AS n FROM accounts").get()!.n) >=
-            50
+            // Retired identities from a restored copy have no login material.
+            Number(
+              db
+                .prepare(
+                  "SELECT COUNT(*) AS n FROM accounts WHERE enabled=1 OR secret<>'' OR salt<>''",
+                )
+                .get()!.n,
+            ) >= 50
           )
             fail("CAPACITY");
           const salt = random(16),

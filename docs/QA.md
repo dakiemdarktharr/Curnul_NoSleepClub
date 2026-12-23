@@ -100,3 +100,7 @@ Chạy `npx vitest run tests/assessment.test.ts tests/scoring.test.ts` và `npm 
 ## Phạm vi duyệt từng phiếu
 
 Tạo hai người duyệt A, B và một phiếu của chủ nhóm. Kiểm tra chưa ai thấy phiếu qua state, profile và assessment. Giao A rồi xác minh bằng A. Chuyển sang B. A mất lịch sử, không được gửi lại yêu cầu cũ hoặc cấp quyền. Chuyển lại A, kiểm tra thao tác từ phiên bản lịch sử cũ bị từ chối. Gỡ, giao lại rồi hạ và khôi phục vai trò A. Phiên cũ bị thu hồi, đăng nhập lại không khôi phục phân công. Thử riêng trên hai ngữ cảnh Chromium ở 375 px với nút xác minh từ tab chưa cập nhật sau khi gỡ.
+
+## Diễn tập bản sao nhóm
+
+Kiểm thử CLI bằng tiến trình Node riêng với SQLite do dịch vụ tạo. Thử sai khóa, sai nhóm, đổi byte, cắt tệp, sai lược đồ, quá dung lượng, dùng lại mật khẩu và tệp đích đã có. Đăng nhập nhóm phục hồi ở thư mục ban đầu và thư mục mới. Kiểm tra nguồn, phiếu đã chia sẻ, lịch sử, phiên cũ, tài khoản cũ, lịch duyệt, đề cử, nhãn đang thu thập và kết quả đã khóa. Chạy lại với 50 tài khoản, xác nhận mời mới thành công. Kiểm thử Blob dùng SDK giả lập. Chưa đo thời gian khôi phục sau sự cố hạ tầng.
