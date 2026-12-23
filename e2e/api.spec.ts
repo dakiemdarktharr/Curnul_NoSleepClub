@@ -543,8 +543,39 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     await refused(request, lock, 409, 'INVALID_STATE')
     const halfHour = 30 * 60 * 1000
     const start = (Math.ceil(Date.now() / halfHour) + 2) * halfHour
-    const booking = {
+    const assign = {
       ...initial,
+      action: 'assignReviewer',
+      reviewer: checker.actorId,
+    }
+    const hidden = await success(reviewer, { action: 'state' })
+    expect(hidden.workspace.items).toEqual([])
+    expect(JSON.stringify(hidden)).not.toContain(fields.evidence)
+    await refused(
+      reviewer,
+      { ...checker, action: 'verify', ...initial },
+      404,
+      'NOT_FOUND',
+    )
+    await refused(reviewer, { ...checker, ...assign }, 403, 'FORBIDDEN')
+    await refused(
+      request,
+      { ...owner, ...assign, action: 'reserve', start },
+      403,
+      'FORBIDDEN',
+    )
+    const assigned = await success(request, { ...owner, ...assign })
+    await refused(
+      request,
+      { ...owner, ...assign, reviewer: '' },
+      409,
+      'STALE_VERSION',
+    )
+    const scoped = await success(reviewer, { action: 'state' })
+    expect(scoped.workspace.items.map((i) => i.id)).toEqual([initial.id])
+    expect(scoped.workspace.items[0].evidence).toBe(fields.evidence)
+    const booking = {
+      ...decision(assigned.workspace),
       action: 'reserve',
       reviewer: checker.actorId,
       start,
@@ -576,7 +607,11 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
       id: checker.actorId,
     })
     expect(removed.workspace.slots).toEqual([])
-    await refused(request, { ...booking, ...owner }, 403, 'FORBIDDEN')
+    expect(
+      removed.workspace.items.find((i) => i.id === initial.id)
+        ?.assignedReviewer,
+    ).toBeFalsy()
+    await refused(request, { ...booking, ...owner }, 409, 'STALE_VERSION')
     const checkVisibility = async (shared: boolean) => {
       for (const client of [viewer, other]) {
         const result = await success(client, { action: 'state' })
@@ -605,7 +640,7 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     const approved = await success(request, {
       ...owner,
       action: 'verify',
-      ...initial,
+      ...decision(removed.workspace),
     })
     await refused(
       request,

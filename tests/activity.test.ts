@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { Actor, WorkRole } from '../shared/work'
+import { assignReviewer } from '../server/scope'
 import { activity } from '../server/activity'
 import { inbox, intake } from '../server/intake'
 import { nominate, nominations, reconcile } from '../server/nominations'
@@ -20,21 +21,29 @@ let db: DatabaseSync
 beforeEach(() => {
   db = new DatabaseSync(':memory:')
   db.exec(`PRAGMA trusted_schema=OFF; PRAGMA foreign_keys=ON;
-    CREATE TABLE accounts(id TEXT PRIMARY KEY,role TEXT,enabled INTEGER DEFAULT 1);
+    CREATE TABLE accounts(id TEXT PRIMARY KEY,name TEXT,role TEXT,enabled INTEGER DEFAULT 1);
     CREATE TABLE auth_log(actor TEXT,action TEXT);
     INSERT INTO auth_log VALUES('owner','register');`)
   for (const actor of [owner, member, reviewer, viewer])
-    db.prepare('INSERT INTO accounts(id,role) VALUES(?,?)').run(
+    db.prepare('INSERT INTO accounts(id,role,name) VALUES(?,?,?)').run(
       actor.id,
       actor.role,
+      actor.name,
     )
   initWork(db)
 })
 afterEach(() => db.close())
+function assign(ref: { id: string; version: number }) {
+  const revision = db
+    .prepare('SELECT COUNT(*) AS n FROM work_history WHERE item=?')
+    .get(ref.id)!.n
+  assignReviewer(db, owner, { ...ref, revision, reviewer: reviewer.id })
+}
 function create() {
   return { ...work(db, member, 'create', manual) }
 }
 function verify(ref: { id: string; version: number }) {
+  assign(ref)
   work(db, reviewer, 'verify', { ...ref })
   work(db, member, 'confirm', { ...ref })
   work(db, owner, 'grant', { ...ref })
@@ -42,6 +51,7 @@ function verify(ref: { id: string; version: number }) {
 
 it('groups by the Vietnam business day across UTC year and midnight boundaries', () => {
   const ref = create()
+  assign(ref)
   work(db, reviewer, 'verify', ref)
   const stamp = db.prepare(
     "UPDATE work_history SET event=json_set(event,'$.at',?) WHERE actor=?",
@@ -58,6 +68,7 @@ it('groups by the Vietnam business day across UTC year and midnight boundaries',
 
 it('counts only current author credit and drops exports, audit events and sensitive fields', () => {
   const ref = create()
+  assign(ref)
   work(db, reviewer, 'verify', ref)
   work(db, member, 'confirm', ref)
   expect(activity(db, member).some((e) => e.verified)).toBe(false)
@@ -87,6 +98,7 @@ it('counts only current author credit and drops exports, audit events and sensit
     ...manual,
     title: 'Corrected title',
   })
+  expect(activity(db, reviewer)).toEqual([])
   verify(next)
   const timeline = activity(db, member)
   expect(timeline.filter((e) => e.verified).map((e) => e.action)).toEqual([
@@ -144,6 +156,7 @@ it('does not count unrelated work or expose another author after demotion', () =
     title: 'Own record',
     role: 'write',
   })
+  assign(ref)
   work(db, reviewer, 'verify', ref)
   work(db, owner, 'grant', ref)
   work(db, owner, 'verify', { ...own })
@@ -161,6 +174,7 @@ it('does not count unrelated work or expose another author after demotion', () =
 
 it('checks actor identity by ID and active membership, even with a matching display name', () => {
   const ref = create()
+  assign(ref)
   work(db, { ...reviewer, name: member.name }, 'verify', ref)
   expect(
     activity(db, member).find((e) => e.action === 'verify')?.performed,

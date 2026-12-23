@@ -96,3 +96,7 @@ Trên Vercel production, dùng tài khoản giả có quyền xuất, tải tệ
 ## Diễn tập đánh giá SOP
 
 Chạy `npx vitest run tests/assessment.test.ts tests/scoring.test.ts` và `npm run e2e`. Thử quyền người xem, thành viên, cách ly nhóm, phiếu trùng, đồng thuận ẩn, bất đồng, người phân xử độc lập, mất quyền trước và sau khi khóa. Kiểm tra 59/60 phiếu phải từ chối khóa, đủ nhãn mới cho phép chủ nhóm khóa. Kết quả lưu nguyên sau khi đọc lại. Nhãn trong kiểm thử tự động là dữ liệu tạo để thử chức năng, không dùng để báo cáo chất lượng.
+
+## Phạm vi duyệt từng phiếu
+
+Tạo hai người duyệt A, B và một phiếu của chủ nhóm. Kiểm tra chưa ai thấy phiếu qua state, profile và assessment. Giao A rồi xác minh bằng A. Chuyển sang B. A mất lịch sử, không được gửi lại yêu cầu cũ hoặc cấp quyền. Chuyển lại A, kiểm tra thao tác từ phiên bản lịch sử cũ bị từ chối. Gỡ, giao lại rồi hạ và khôi phục vai trò A. Phiên cũ bị thu hồi, đăng nhập lại không khôi phục phân công. Thử riêng trên hai ngữ cảnh Chromium ở 375 px với nút xác minh từ tab chưa cập nhật sau khi gỡ.

@@ -19,3 +19,7 @@
 ## Phân công và giới hạn
 
 Orchestrator nhận yêu cầu, định nghĩa tiêu chí, mở tối đa ba luồng độc lập, tổng hợp và chịu trách nhiệm cho bản phát hành. Monitor đối chiếu đường dẫn, hợp đồng dữ liệu, trạng thái kiểm thử và cảnh báo khi lệch. Auditor kiểm lại trên bản mã cuối, không tự chứng nhận phần mình đã viết. Những việc cần quyền bên ngoài, chi phí hoặc dữ liệu thật luôn được ghi rõ. Không suy ra quyền sản xuất từ việc repo public.
+
+## Phân công duyệt
+
+Xem [phạm vi](BACKEND.md). Các phiếu cũ mặc định chưa giao. Chủ nhóm cần chọn người trước khi đặt lịch. Giữ đồng bộ điều kiện đọc và ghi trong server/work.ts, server/scope.ts, server/activity.ts và server/reservations.ts. Chạy cả e2e/scope.spec.ts và e2e/api.spec.ts. Bộ đánh giá SOP công khai vẫn tách riêng khỏi phiếu nội bộ.

@@ -5,6 +5,7 @@ import {
   reservations,
   reserve,
 } from '../server/reservations'
+import { assignReviewer } from '../server/scope'
 import { initWork, work } from '../server/work'
 import type { Actor } from '../shared/work'
 
@@ -33,7 +34,7 @@ function request(fields: Record<string, unknown> = {}) {
     reviewer: first.id,
     start,
     version: 1,
-    revision: 1,
+    revision: 2,
     ...fields,
   }
 }
@@ -58,6 +59,8 @@ beforeEach(() => {
   }
   id = work(db, author, 'create', evidence).id
   other = work(db, author, 'create', { ...evidence, source: 'OUT-02' }).id
+  for (const item of [id, other])
+    assignReviewer(db, owner, request({ id: item, revision: 1 }))
 })
 
 afterEach(() => {
@@ -73,7 +76,7 @@ describe('K05 reviewer reservations', () => {
     const booking = list()[0].booking
     expect(list()).toEqual([{ booking, item: id, reviewer: first.id, start }])
     expect(() => book({ id: other })).toThrow('CONFLICT')
-    expect(() => book({ reviewer: second.id })).toThrow('CONFLICT')
+    expect(() => book({ reviewer: second.id })).toThrow('FORBIDDEN')
     expect(() => book({ start: start + halfHour })).toThrow('CONFLICT')
     book({ id: other, start: start + halfHour })
     expect(list()).toHaveLength(2)
@@ -82,7 +85,8 @@ describe('K05 reviewer reservations', () => {
     book()
     expect(() => book({ action: 'release', booking })).toThrow('STALE_VERSION')
     book({ action: 'release', booking: list()[0].booking })
-    book({ reviewer: second.id })
+    assignReviewer(db, owner, request({ reviewer: second.id }))
+    book({ reviewer: second.id, revision: 3 })
     expect(list()).toMatchObject([
       { item: id, reviewer: second.id, start },
       { item: other, reviewer: first.id, start: start + halfHour },
@@ -128,21 +132,23 @@ describe('K05 reviewer reservations', () => {
 
   it('invalidates a booking on a new work version and detects stale input', () => {
     book()
-    work(db, author, 'revise', { id, version: 1, revision: 1, ...evidence })
+    work(db, author, 'revise', { id, version: 1, revision: 2, ...evidence })
     expect(list()).toEqual([])
     expect(() => book({ revision: 2 })).toThrow('STALE_VERSION')
     expect(() => book({ version: 2 })).toThrow('STALE_VERSION')
-    book({ version: 2, revision: 2 })
+    expect(() => book({ version: 2, revision: 3 })).toThrow('FORBIDDEN')
+    assignReviewer(db, owner, request({ version: 2, revision: 3 }))
+    book({ version: 2, revision: 4 })
     expect(() => book({ action: 'release' })).toThrow('STALE_VERSION')
     expect(list()).toHaveLength(1)
   })
 
   it('drops a booking on a decision with unchanged document version', () => {
     book()
-    work(db, first, 'verify', { id, version: 1, revision: 1 })
+    work(db, first, 'verify', { id, version: 1, revision: 2 })
     expect(list()).toEqual([])
     expect(() => book()).toThrow('STALE_VERSION')
-    expect(() => book({ revision: 2 })).toThrow('INVALID_STATE')
+    expect(() => book({ revision: 3 })).toThrow('INVALID_STATE')
     book({ id: other })
     expect(list()[0].item).toBe(other)
   })

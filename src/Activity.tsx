@@ -105,6 +105,7 @@ export default function Activity({
     share: t("Shared", "Đã chia sẻ"),
     unshare: t("Sharing stopped", "Ngừng chia sẻ"),
     export: t("Exported", "Đã xuất"),
+    assignReviewer: t("Review access changed", "Thay đổi quyền duyệt"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
   };
   const roles: Record<WorkRole, string> = {

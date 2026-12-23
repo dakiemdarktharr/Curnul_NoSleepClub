@@ -18,6 +18,7 @@ export type WorkAction =
   | 'share'
   | 'unshare'
   | 'export'
+  | 'assignReviewer'
   | 'expireEvidence'
 
 export interface WorkEvent {
@@ -37,6 +38,7 @@ export interface Item {
   source: string
   evidence: string
   version: number
+  assignedReviewer?: string
   linked?: boolean
   state: 'pending' | 'changes' | 'verified' | 'declined' | 'expired'
   reviewer: string

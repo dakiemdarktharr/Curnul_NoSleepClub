@@ -1,3 +1,4 @@
+import { assignReviewer, clearAssignments } from "./scope.js";
 import { issueReceipt, signingRequired } from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
 import { review } from "./review.js";
@@ -295,6 +296,16 @@ export async function execute(
             ? String(command.source)
             : String(input.ticket) + " / " + String(input.sop),
         );
+      } else if (a === "assignReviewer") {
+        assignReviewer(db, user, input);
+        log(
+          db,
+          user.name,
+          input.reviewer ? "assignReviewer" : "clearReviewer",
+          input.reviewer
+            ? String(input.id) + " → " + String(input.reviewer)
+            : String(input.id),
+        );
       } else if (a === "reserve" || a === "release") {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");
@@ -353,7 +364,10 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
-          if (target.role === "reviewer") invalidateVotes(db, id);
+          if (target.role === "reviewer") {
+            invalidateVotes(db, id);
+            clearAssignments(db, user, id);
+          }
           cancelReservations(db, id);
           if (a === "remove" || role === "viewer") cancelPending(db, id);
           if (a === "remove" || role === "viewer")
@@ -440,7 +454,8 @@ export async function execute(
       "withdraw",
       "unshare",
       "revoke",
-    ].includes(a),
+    ].includes(a) ||
+      (a === "assignReviewer" && input.reviewer === ""),
     (a === "create" &&
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||

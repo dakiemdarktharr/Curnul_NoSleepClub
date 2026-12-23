@@ -54,16 +54,13 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
       ${pair}
     FROM work_history h JOIN work_items w ON w.id=h.item
     ${join}
-    WHERE (w.author=? OR (?=1 AND h.actor=?))
-      AND json_extract(h.event,'$.action')!='export'
+    WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
+        (?='reviewer' AND json_extract(w.data,'$.assignedReviewer')=?))))
+      AND json_extract(h.event,'$.action')NOT IN ('export','assignReviewer')
     ORDER BY at DESC,h.seq DESC
   `,
     )
-    .iterate(
-      actor.id,
-      Number(actor.role === 'owner' || actor.role === 'reviewer'),
-      actor.id,
-    )
+    .iterate(actor.id, actor.id, actor.role, actor.role, actor.id)
 
   const tokens = new Map<string, string>()
   const events: ActivityEvent[] = []

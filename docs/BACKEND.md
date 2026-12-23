@@ -16,7 +16,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 | Vai trò | Phạm vi |
 |---|---|
 | Owner | Quản lý mã mời và thành viên, xem 40 sự kiện quản trị gần nhất, thử VNPT khi đủ cấu hình. Không thể tự duyệt hoặc thêm owner thứ hai. |
-| Reviewer | Xem và duyệt hồ sơ trong nhóm, cấp hoặc rút quyền xuất của người khác. |
+| Reviewer | Xem phiếu của mình và phiếu đích danh được giao. Chỉ xác minh, cấp hoặc rút quyền xuất trên phiếu được giao của người khác. |
 | Member | Tạo, xem, sửa, xác nhận và chia sẻ hồ sơ của mình theo điều kiện. |
 | Viewer | Chỉ đọc trường chứng nhận đã được phép chia sẻ. Không đọc lịch sử nghiệp vụ, nguồn hoặc danh sách thành viên. |
 
@@ -36,7 +36,11 @@ Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu v�
 
 ## Lịch duyệt nội bộ
 
-Chỉ chủ nhóm xem, đặt và hủy lịch. Gửi `reserve` hoặc `release` với `id`, `reviewer`, `start` (mili giây UTC chia hết cho 1.800.000), `version` và `revision` (độ dài lịch sử). Chọn khung 30 phút trong 14 ngày tới. Mỗi phiếu chờ có tối đa một lịch, mỗi người duyệt nhận tối đa một phiếu cùng giờ. Đặt lại y hệt trước giờ bắt đầu giữ nguyên lịch. Cùng giao dịch, máy chủ kiểm tra lại vai trò, tác giả, phiên bản, lịch sử và chỗ trống. Khi gặp 409 hãy tải lại trước khi chọn lịch khác.
+Chủ nhóm chọn **Chỉ định người duyệt** rồi **Lưu phân công**. Mỗi phiếu có tối đa một người duyệt được giao, ngoài chủ nhóm. Người này đọc được bằng chứng hiện tại và lịch sử sự kiện, gồm ghi chú trước đó. Quyền vẫn còn sau quyết định để xử lý cấp hoặc rút quyền xuất. Gỡ phân công không tự hủy quyết định hay quyền xuất đã cấp. Muốn dừng chia sẻ, hãy rút quyền xuất riêng.
+
+Lệnh `assignReviewer` nhận `id`, `version`, `revision` và `reviewer` (ID tài khoản hoặc chuỗi rỗng để gỡ). Việc thay đổi phân công tạo sự kiện lịch sử, vô hiệu hóa lịch đã đặt và loại hoạt động liên quan khỏi hồ sơ người duyệt cũ. Phiếu sửa nội dung, nguồn hết hiệu lực hoặc người duyệt mất vai trò đều mất phân công. Dữ liệu đã tải trên máy không thể bị thu hồi từ xa. Máy chủ áp dụng quyền mới từ yêu cầu tiếp theo. Với phiếu cũ, cần giao lại và đặt lịch mới. Không suy ra quyền từ lịch cũ.
+
+Chỉ chủ nhóm xem, đặt và hủy lịch cho người đã được giao. Gửi `reserve` hoặc `release` với `id`, `reviewer`, `start` (mili giây UTC chia hết cho 1.800.000), `version` và `revision` (độ dài lịch sử). Chọn khung 30 phút trong 14 ngày tới. Mỗi phiếu chờ có tối đa một lịch, mỗi người duyệt nhận tối đa một phiếu cùng giờ. Đặt lại y hệt trước giờ bắt đầu giữ nguyên lịch. Cùng giao dịch, máy chủ kiểm tra lại vai trò, tác giả, phiên bản, lịch sử và chỗ trống. Khi gặp 409 hãy tải lại trước khi chọn lịch khác.
 
 Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm mất hiệu lực giữ chỗ. Nhật ký của chủ nhóm lưu mã lý do từ chối nghiệp vụ sau kiểm tra quyền. Lỗi ghi Blob xảy ra ngoài giao dịch nên không thể ghi vào cùng bản chụp. Lịch chỉ để điều phối nội bộ, không cấp quyền duyệt, không gửi thông báo hay đồng bộ lịch ngoài.
 

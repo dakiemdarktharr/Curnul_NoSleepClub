@@ -38,6 +38,7 @@ const active = `
   JOIN work_items w ON w.id=s.item
   JOIN accounts a ON a.id=s.reviewer
   WHERE s.start > ? AND a.enabled=1 AND a.role='reviewer'
+    AND a.id=json_extract(w.data,'$.assignedReviewer')
     AND a.id<>w.author AND json_extract(w.data,'$.state')='pending'
     AND json_extract(w.data,'$.version')=s.version
     AND s.revision=(SELECT COUNT(*) FROM work_history h WHERE h.item=s.item)
@@ -105,7 +106,7 @@ export function reserve(
   const item = db
     .prepare(
       `
-    SELECT author, json_extract(data,'$.state') AS state,
+    SELECT author, json_extract(data,'$.assignedReviewer') AS assigned, json_extract(data,'$.state') AS state,
       json_extract(data,'$.version') AS version,
       (SELECT COUNT(*) FROM work_history h WHERE h.item=w.id) AS revision
     FROM work_items w WHERE w.id=?
@@ -113,10 +114,11 @@ export function reserve(
     )
     .get(id)
   if (!item) throw Error('NOT_FOUND')
+  if (reviewer === item.author) throw Error('SELF_REVIEW')
   if (version !== item.version || revision !== item.revision)
     throw Error('STALE_VERSION')
   if (item.state !== 'pending') throw Error('INVALID_STATE')
-  if (reviewer === item.author) throw Error('SELF_REVIEW')
+  if (reviewer !== item.assigned) throw Error('FORBIDDEN')
   if (
     !db
       .prepare(

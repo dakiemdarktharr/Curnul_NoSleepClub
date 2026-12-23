@@ -71,6 +71,28 @@ function fields(input: Input) {
 function canReview(actor: Actor) {
   return actor.role === 'reviewer' || actor.role === 'owner'
 }
+function active(db: DatabaseSync, actor: Actor) {
+  return (
+    !!db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='accounts'",
+      )
+      .get() &&
+    !!db
+      .prepare('SELECT 1 FROM accounts WHERE id=? AND role=? AND enabled=1')
+      .get(actor.id, actor.role)
+  )
+}
+// Legacy rows have no assignedReviewer. NULL never grants access.
+const visible =
+  "(?=1 OR w.author=? OR json_extract(w.data,'$.assignedReviewer')=?)"
+function visibility(actor: Actor) {
+  return [
+    Number(actor.role === 'owner'),
+    actor.id,
+    actor.role === 'reviewer' ? actor.id : null,
+  ]
+}
 // G07: the author's private copy does not grant workspace viewers access.
 function privateCredential(item: RecordData): Credential | undefined {
   if (item.state === 'verified' && item.confirmed && item.granted) {
@@ -80,6 +102,7 @@ function privateCredential(item: RecordData): Credential | undefined {
 
 export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   const result: WorkSnapshot = { items: [], credentials: [] }
+  if (!active(db, actor)) return result
   if (actor.role === 'viewer') {
     // Project only the approved credential fields. Never return source IDs or audit counts.
     const rows = db
@@ -102,11 +125,11 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   }
   if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
   const items = new Map<string, Item>()
-  const scope = [Number(canReview(actor)), actor.id]
+  const scope = visibility(actor)
   const rows = db
     .prepare(
       `
-    SELECT id,data FROM work_items WHERE (?=1 OR author=?)
+    SELECT w.id,w.data FROM work_items w WHERE ${visible}
     ORDER BY json_extract(data,'$.updated') DESC,id
   `,
     )
@@ -118,7 +141,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     .prepare(
       `
     SELECT h.item,h.event FROM work_history h JOIN work_items w ON h.item=w.id
-    WHERE (?=1 OR w.author=?) ORDER BY h.seq
+    WHERE ${visible} ORDER BY h.seq
   `,
     )
     .iterate(...scope)
@@ -131,6 +154,13 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
 
 function load(db: DatabaseSync, id: string): RecordData {
   const row = db.prepare('SELECT data FROM work_items WHERE id=?').get(id)
+  if (!row) fail('NOT_FOUND')
+  return JSON.parse(String(row.data))
+}
+function accessible(db: DatabaseSync, actor: Actor, id: string): RecordData {
+  const row = db
+    .prepare(`SELECT w.data FROM work_items w WHERE w.id=? AND ${visible}`)
+    .get(id, ...visibility(actor))
   if (!row) fail('NOT_FOUND')
   return JSON.parse(String(row.data))
 }
@@ -159,6 +189,7 @@ function apply(
     if (String(input.source).trim().startsWith('evidence:'))
       fail('INVALID_INPUT')
     Object.assign(item, fields(input))
+    delete item.assignedReviewer
     item.version++
     item.state = 'pending'
     item.reviewer = ''
@@ -231,6 +262,7 @@ export function work(
   action: string,
   input: Input,
 ): WorkResult {
+  if (!active(db, actor)) fail('FORBIDDEN')
   if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
   if (!input || Array.isArray(input) || typeof input !== 'object')
     fail('INVALID_INPUT')
@@ -268,14 +300,16 @@ export function work(
       )
       .get(actor.id, requestId)
     if (entry) {
+      const current = accessible(db, actor, String(entry.item))
       if (entry.fingerprint !== fingerprint) fail('CONFLICT')
+      if (independent.includes(action) && current.version !== entry.version)
+        fail('STALE_VERSION')
       const result: WorkResult = {
         id: String(entry.item),
         version: Number(entry.version),
       }
       // Never cache or replay a revoked credential. Reauthorize against the current row.
       if (action === 'export') {
-        const current = load(db, result.id)
         apply(current, actor, 'export', input)
         result.credential = privateCredential(current)
       }
@@ -303,7 +337,7 @@ export function work(
       updated: at,
     }
   } else {
-    item = load(db, text(input.id, 100))
+    item = accessible(db, actor, text(input.id, 100))
     note = apply(item, actor, action as WorkAction, input)
     item.updated = at
   }
@@ -331,7 +365,7 @@ export function work(
   return remember(result)
 }
 
-function persistEvent(
+export function persistEvent(
   db: DatabaseSync,
   item: RecordData,
   actor: Actor,
@@ -436,6 +470,7 @@ export function invalidateEvidence(
   if (!item.linked) fail('INVALID_STATE')
   if (item.state === 'expired') return
   item.state = 'expired'
+  delete item.assignedReviewer
   item.version++
   item.updated = new Date().toISOString()
   item.note = ''

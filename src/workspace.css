@@ -89,6 +89,20 @@
 .ws form.ws-row {
   align-items: flex-end;
 }
+.ws-assignment {
+  gap: 8px;
+  border-left: 3px solid var(--green);
+  background: #f3f8f6;
+  padding: 14px;
+  border-radius: 8px;
+}
+.ws-assignment label {
+  flex: 1 1 210px;
+}
+.ws-assignment select {
+  min-width: 0;
+  width: 100%;
+}
 .ws-choice {
   padding: 9px 12px;
   font-size: 13px;
@@ -173,6 +187,10 @@
   color: #50605a;
 }
 @media (max-width: 620px) {
+  .ws-assignment :is(label, .btn) {
+    flex-basis: 100%;
+    white-space: normal;
+  }
   .ws-grid {
     grid-template-columns: minmax(0, 1fr);
   }

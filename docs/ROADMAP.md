@@ -45,3 +45,7 @@ Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem
 ## Mốc 4 · Diễn tập đánh giá
 
 [Quy trình gán nhãn](VNPT.md) đã hỗ trợ so văn bản và luật trên 30 cặp giả lập công khai, kiểm soát vai trò, giải quyết bất đồng và khóa điểm. Chưa có hai kiểm soát viên nghiệp vụ độc lập, bộ đánh giá kín, kết quả mô hình VNPT, chi phí hoặc thời gian xử lý toàn quy trình. Các điều kiện nghiệm thu mốc 4 vẫn giữ nguyên.
+
+## Mốc 2 · Quyền từng phiếu
+
+Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Chưa có phân vùng dự án bên trong một nhóm, chính sách ủy quyền theo nghiệp vụ hay kiểm toán độc lập tại đơn vị.

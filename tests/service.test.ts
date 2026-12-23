@@ -374,3 +374,71 @@ it("replays only rejected writes on fresh snapshots and stops after revocation",
   ).rejects.toThrow("UNAUTHORIZED");
   expect(put).toHaveBeenCalledTimes(3);
 }, 15000);
+
+it("rechecks access across assignments, personal activity, session rotation and old requests", async () => {
+  const dir = await directory(),
+    admin = await register(dir);
+  async function joinReviewer(name: string) {
+    const r = await admin.call("invite", { role: "reviewer" });
+    if (!r.body.ok) throw Error();
+    return auth(dir, { action: "join", name, invite: r.body.invite });
+  }
+  const a = await joinReviewer("Synthetic A"),
+    b = await joinReviewer("Synthetic B");
+  const created = await admin.call("create", {
+    title: "Scope fixture",
+    role: "write",
+    source: "Synthetic-001",
+    evidence: "PRIVATE-SCOPE",
+  });
+  if (!created.body.ok) throw Error();
+  const { id, version } = created.body.workspace!.items[0];
+  const assign = (reviewer: string, revision: number) =>
+    admin.call("assignReviewer", { id, version, revision, reviewer });
+  const assertHidden = async (person: typeof a) => {
+    for (const action of ["state", "profile", "assessment"]) {
+      const result = await person.call(action);
+      if (!result.body.ok) throw Error();
+      expect(result.body.workspace!.items).toEqual([]);
+      expect(JSON.stringify(result.body)).not.toMatch(
+        /Scope fixture|PRIVATE-SCOPE/,
+      );
+      if (action === "profile")
+        expect(result.body.workspace!.activity).toEqual([]);
+    }
+  };
+  await assertHidden(a);
+  await assign(a.actor.id, 1);
+  const vote = { id, version, revision: 2, requestId: "synthetic-check" };
+  await a.call("verify", vote);
+  expect(JSON.stringify((await a.call("profile")).body)).toContain(
+    "Scope fixture",
+  );
+  await assign(b.actor.id, 3);
+  await assertHidden(a);
+  await expect(a.call("verify", vote)).rejects.toThrow("NOT_FOUND");
+  await expect(a.call("grant", { id, version, revision: 4 })).rejects.toThrow(
+    "NOT_FOUND",
+  );
+  await assign(a.actor.id, 4);
+  await assertHidden(b);
+  await expect(a.call("grant", { id, version, revision: 3 })).rejects.toThrow(
+    "STALE_VERSION",
+  );
+  await a.call("grant", { id, version, revision: 5 });
+  await assign("", 6);
+  await assertHidden(a);
+  await assign(a.actor.id, 7);
+  for (const role of ["member", "reviewer"])
+    await admin.call("setRole", { id: a.actor.id, role });
+  await expect(a.call("profile")).rejects.toThrow("UNAUTHORIZED");
+  const back = await auth(dir, {
+    action: "login",
+    name: a.actor.name,
+    code: admin.code,
+  });
+  await assertHidden(back);
+  await expect(
+    back.call("revoke", { id, version, revision: 9 }),
+  ).rejects.toThrow("NOT_FOUND");
+}, 15000);

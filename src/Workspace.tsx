@@ -141,6 +141,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         retry.current = null;
       };
       const current = identity.current;
+      let missingRecord = false;
       if (action === "logout") {
         if (current) logoutIdentity.current = current;
         clear();
@@ -197,6 +198,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (workAction) retry.current = null;
         if (!result.ok) {
           if (
+            result.error === "NOT_FOUND" &&
+            current &&
+            action !== "state" &&
+            action !== "logout"
+          ) {
+            clear();
+            missingRecord = true;
+            return false;
+          }
+          if (
             result.error === "UNAUTHORIZED" ||
             (result.error === "FORBIDDEN" &&
               action !== "reserve" &&
@@ -252,9 +263,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         lock.current = false;
         setBusy(false);
         setLoading(false);
-        if (mounted.current && stale.current) {
+        if (mounted.current && (stale.current || missingRecord)) {
           stale.current = false;
-          void request("state");
+          void request("state").then((refreshed) => {
+            if (
+              refreshed &&
+              missingRecord &&
+              mounted.current &&
+              current?.sessionTag === identity.current?.sessionTag
+            )
+              setError("NOT_FOUND");
+          });
         }
       }
     },
@@ -333,6 +352,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    assignReviewer: t(
+      "Reviewer assignment updated",
+      "Cập nhật phân công duyệt",
+    ),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     create: t("Submit for review", "Gửi xét duyệt"),
     revise: t("Submit revision", "Gửi bản sửa"),
@@ -430,9 +453,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       data?.members.filter(
         (m) => m.role === "reviewer" && m.id !== item.authorId,
       ) ?? [];
+    const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
+    const candidates = reviewers.filter((m) => m.id !== item.assignedReviewer);
     const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
     const mine = item.authorId === data?.actor.id;
-    const reviewer = !mine && (owner || data?.actor.role === "reviewer");
+    const reviewer =
+      !mine &&
+      (owner ||
+        (data?.actor.role === "reviewer" &&
+          item.assignedReviewer === data.actor.id));
     const verified = item.state === "verified";
     const pending = item.state === "pending";
     const base = {
@@ -471,17 +500,89 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
           </p>
         )}
-        {owner && pending && (
-          <details>
+        {owner && item.state !== "expired" && (
+          <div className="ws-assignment ws-stack">
+            <strong>
+              {assigned
+                ? t(
+                    `Assigned reviewer · ${assigned.name}`,
+                    `Người duyệt được chỉ định · ${assigned.name}`,
+                  )
+                : t("No reviewer assigned", "Chưa phân công người duyệt")}
+            </strong>
+            <small>
+              {t(
+                "The reviewer can still see this contribution after a decision. Access ends when you replace or remove them, or the author revises the content. These changes also cancel the booking.",
+                "Người duyệt vẫn xem được đóng góp sau khi có quyết định. Khi bạn đổi hoặc gỡ người duyệt hay tác giả sửa nội dung, quyền xem kết thúc và lịch đã giữ sẽ bị hủy.",
+              )}
+            </small>
+            <form
+              className="ws-row"
+              key={JSON.stringify([
+                data?.sessionTag,
+                item.assignedReviewer,
+                base.revision,
+                candidates.map((m) => m.id),
+              ])}
+              onSubmit={submit("assignReviewer", base)}
+            >
+              {candidates.length > 0 ? (
+                <>
+                  <label>
+                    {t("Assign reviewer", "Chỉ định người duyệt")}
+                    <select
+                      name="reviewer"
+                      aria-label={t("Assign reviewer", "Chỉ định người duyệt")}
+                      required
+                      defaultValue=""
+                    >
+                      <option disabled value="">
+                        {t("Choose a reviewer", "Chọn người duyệt")}
+                      </option>
+                      {candidates.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="btn">
+                    {t("Save assignment", "Lưu phân công")}
+                  </button>
+                </>
+              ) : (
+                !assigned && (
+                  <small>
+                    {t(
+                      "Invite an independent reviewer first.",
+                      "Hãy mời một người duyệt độc lập trước.",
+                    )}
+                  </small>
+                )
+              )}
+              {item.assignedReviewer && (
+                <button
+                  type="button"
+                  className="btn"
+                  onClick={() =>
+                    request("assignReviewer", { ...base, reviewer: "" })
+                  }
+                >
+                  {t("Clear assignment", "Gỡ phân công")}
+                </button>
+              )}
+            </form>
+          </div>
+        )}
+        {owner && pending && assigned && (
+          <details key={assigned.id}>
             <summary>
               {t("Book a reviewer", "Giữ lịch người duyệt")}
               {slot ? " · " + time(new Date(slot.start).toISOString()) : ""}
             </summary>
             {slot ? (
               <div className="ws-row">
-                <strong>
-                  {reviewers.find((m) => m.id === slot.reviewer)?.name}
-                </strong>
+                <strong>{assigned.name}</strong>
                 <button
                   className="btn"
                   onClick={() =>
@@ -496,13 +597,6 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   {t("Release slot", "Hủy giữ lịch")}
                 </button>
               </div>
-            ) : reviewers.length === 0 ? (
-              <small>
-                {t(
-                  "Invite an independent reviewer first.",
-                  "Hãy mời một người duyệt độc lập trước.",
-                )}
-              </small>
             ) : (
               <form
                 className="ws-stack"
@@ -511,7 +605,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   const fd = new FormData(e.currentTarget);
                   void request("reserve", {
                     ...base,
-                    reviewer: fd.get("reviewer"),
+                    reviewer: assigned.id,
                     start: Number(fd.get("start")),
                   });
                 }}
@@ -524,12 +618,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 </small>
                 <label>
                   {t("Reviewer", "Người duyệt")}
-                  <select name="reviewer">
-                    {reviewers.map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {m.name}
-                      </option>
-                    ))}
+                  <select
+                    name="reviewer"
+                    aria-label={t("Reviewer", "Người duyệt")}
+                    disabled
+                  >
+                    <option value={assigned.id}>{assigned.name}</option>
                   </select>
                 </label>
                 <label>

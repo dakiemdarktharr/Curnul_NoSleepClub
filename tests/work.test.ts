@@ -1,11 +1,20 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { initWork, snapshot, work, unpublishDeparting } from '../server/work'
+import {
+  initWork,
+  snapshot,
+  work,
+  unpublishDeparting,
+  createFromEvidence,
+  invalidateEvidence,
+} from '../server/work'
+import { assignReviewer, clearAssignments } from '../server/scope'
 import type { Actor } from '../shared/work'
 
 const member: Actor = { id: 'a', name: 'An', role: 'member' }
 const owner: Actor = { id: 'b', name: 'Bình', role: 'owner' }
 const reviewer: Actor = { id: 'c', name: 'Chi', role: 'reviewer' }
+const backup: Actor = { id: 'f', name: 'Lan', role: 'reviewer' }
 const viewer: Actor = { id: 'd', name: 'Duy', role: 'viewer' }
 const other: Actor = { id: 'e', name: 'Hà', role: 'member' }
 const evidence = {
@@ -14,19 +23,47 @@ const evidence = {
   role: 'test',
   evidence: 'QA-PRIVATE-04',
 }
+function setup(db: DatabaseSync) {
+  db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF')
+  db.exec(
+    'CREATE TABLE accounts(id TEXT PRIMARY KEY, role TEXT, enabled INTEGER DEFAULT 1)',
+  )
+  for (const actor of [member, owner, reviewer, backup, viewer, other])
+    db.prepare('INSERT INTO accounts(id,role) VALUES(?,?)').run(
+      actor.id,
+      actor.role,
+    )
+  initWork(db)
+}
 let db: DatabaseSync
 beforeEach(() => {
   db = new DatabaseSync(':memory:')
-  db.exec('PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF')
-  initWork(db)
+  setup(db)
 })
 afterEach(() => db.close())
 
 function create(actor = member) {
   return work(db, actor, 'create', evidence)
 }
+function assignment(
+  ref: { id: string; version: number },
+  target = reviewer.id,
+) {
+  return {
+    action: 'assignReviewer',
+    id: ref.id,
+    version: ref.version,
+    revision: snapshot(db, owner).items.find((row) => row.id === ref.id)!
+      .history.length,
+    reviewer: target,
+  }
+}
+function assign(ref: { id: string; version: number }, target = reviewer.id) {
+  assignReviewer(db, owner, assignment(ref, target))
+}
 function published() {
   const ref = create()
+  assign(ref)
   work(db, reviewer, 'verify', { ...ref })
   work(db, member, 'confirm', { ...ref })
   work(db, owner, 'grant', { ...ref })
@@ -47,19 +84,20 @@ describe('workspace contribution lifecycle', () => {
       expect(() => work(db, actor, 'verify', { ...own })).toThrow('SELF_REVIEW')
       expect(() => work(db, actor, 'grant', { ...own })).toThrow('SELF_REVIEW')
       expect(() => work(db, actor, 'revise', { ...ref, ...evidence })).toThrow(
-        'FORBIDDEN',
+        actor.role === 'owner' ? 'FORBIDDEN' : 'NOT_FOUND',
       )
     }
     expect(() => create(viewer)).toThrow('FORBIDDEN')
     expect(() => work(db, viewer, 'export', { ...ref })).toThrow('FORBIDDEN')
     expect(snapshot(db, other)).toEqual({ items: [], credentials: [] })
     expect(snapshot(db, member).items).toHaveLength(1)
-    expect(snapshot(db, reviewer).items).toHaveLength(3)
+    expect(snapshot(db, reviewer).items).toHaveLength(1)
     expect(snapshot(db, owner).items).toHaveLength(3)
   })
 
   it('does not apply late votes to a new source revision', () => {
     const ref = create()
+    assign(ref)
     expect(() => work(db, reviewer, 'changes', { ...ref, note: ' ' })).toThrow(
       'INVALID_INPUT',
     )
@@ -70,6 +108,9 @@ describe('workspace contribution lifecycle', () => {
       evidence: 'v2',
     })
     expect(next.version).toBe(2)
+    expect(snapshot(db, reviewer).items).toEqual([])
+    expect(() => work(db, reviewer, 'verify', { ...ref })).toThrow('NOT_FOUND')
+    assign(next)
     expect(() => work(db, reviewer, 'verify', { ...ref })).toThrow(
       'STALE_VERSION',
     )
@@ -86,11 +127,13 @@ describe('workspace contribution lifecycle', () => {
     })
     expect(item.history.map((e) => [e.action, e.version])).toEqual([
       ['create', 1],
+      ['assignReviewer', 1],
       ['changes', 1],
       ['revise', 2],
+      ['assignReviewer', 2],
       ['verify', 2],
     ])
-    expect(item.history[1].note).toBe('Attach test evidence')
+    expect(item.history[2].note).toBe('Attach test evidence')
   })
 
   it('G07 permits private downloads without publishing to viewers', () => {
@@ -102,6 +145,7 @@ describe('workspace contribution lifecycle', () => {
     hidden()
     work(db, owner, 'verify', ref)
     hidden()
+    assign(ref)
     work(db, reviewer, 'grant', ref)
     hidden()
     expect(() => work(db, reviewer, 'confirm', ref)).toThrow('FORBIDDEN')
@@ -116,7 +160,7 @@ describe('workspace contribution lifecycle', () => {
       credentials: [credential],
     })
     expect(work(db, member, 'export', ref).credential).toEqual(credential)
-    expect(() => work(db, other, 'export', ref)).toThrow('FORBIDDEN')
+    expect(() => work(db, other, 'export', ref)).toThrow('NOT_FOUND')
     expect(() => work(db, owner, 'export', ref)).toThrow('FORBIDDEN')
     work(db, member, 'unshare', ref)
     expect(work(db, member, 'export', ref).credential).toEqual(credential)
@@ -135,6 +179,7 @@ describe('workspace contribution lifecycle', () => {
       [member, second],
       [other, unaffected],
     ] as const) {
+      assign(item)
       work(db, reviewer, 'verify', item)
       work(db, author, 'confirm', item)
       work(db, owner, 'grant', item)
@@ -211,12 +256,13 @@ describe('workspace contribution lifecycle', () => {
       work(db, member, 'create', { ...evidence, evidence: 'different' }),
     ).toThrow('CONFLICT')
     const once = { ...ref, requestId: 'same-vote' }
+    assign(ref)
     expect(work(db, reviewer, 'verify', once)).toEqual(ref)
     expect(work(db, reviewer, 'verify', once)).toEqual(ref)
     expect(() =>
       work(db, reviewer, 'changes', { ...once, note: 'changed' }),
     ).toThrow('CONFLICT')
-    expect(snapshot(db, owner).items[0].history).toHaveLength(2)
+    expect(snapshot(db, owner).items[0].history).toHaveLength(3)
   })
 
   it('holds a retry key even when a duplicate was originally detected by source', () => {
@@ -267,6 +313,7 @@ describe('workspace contribution lifecycle', () => {
       reviewer: '',
       note: '',
     })
+    assign(next)
     expect(work(db, reviewer, 'verify', { ...next })).toEqual(next)
   })
 
@@ -285,7 +332,7 @@ describe('workspace contribution lifecycle', () => {
     const ref = published()
     const otherDb = new DatabaseSync(':memory:')
     try {
-      initWork(otherDb)
+      setup(otherDb)
       expect(snapshot(otherDb, owner).items).toEqual([])
       expect(() => work(otherDb, owner, 'revoke', ref)).toThrow('NOT_FOUND')
     } finally {
@@ -293,5 +340,130 @@ describe('workspace contribution lifecycle', () => {
     }
     db.exec('ROLLBACK')
     expect(snapshot(db, owner)).toEqual({ items: [], credentials: [] })
+  })
+})
+
+describe('item reviewer scope', () => {
+  it('denies legacy items by default and limits replacement reviewers to the assigned item', () => {
+    const ref = create()
+    const own = create(reviewer)
+    const another = create(other)
+    work(db, owner, 'verify', { ...another })
+    expect(snapshot(db, reviewer).items.map((i) => i.id)).toEqual([own.id])
+    expect(() => work(db, reviewer, 'verify', { ...ref })).toThrow('NOT_FOUND')
+    assign(ref)
+    const once = { ...ref, requestId: 'decision' }
+    work(db, reviewer, 'verify', once)
+    work(db, reviewer, 'grant', { ...ref })
+    work(db, reviewer, 'revoke', { ...ref })
+    expect(
+      snapshot(db, reviewer).items.find((i) => i.id === ref.id)
+        ?.assignedReviewer,
+    ).toBe(reviewer.id)
+    assign(ref, backup.id)
+    expect(snapshot(db, reviewer).items.map((i) => i.id)).toEqual([own.id])
+    expect(() => work(db, reviewer, 'verify', once)).toThrow('NOT_FOUND')
+    expect(() => work(db, reviewer, 'grant', { ...ref })).toThrow('NOT_FOUND')
+    expect(snapshot(db, backup).items.map((i) => i.id)).toEqual([ref.id])
+    work(db, backup, 'grant', { ...ref })
+    assign(ref, '')
+    expect(snapshot(db, backup).items).toEqual([])
+    expect(snapshot(db, member).items[0].assignedReviewer).toBeUndefined()
+    expect(snapshot(db, member).items[0].state).toBe('verified')
+    work(db, owner, 'revoke', { ...ref })
+  })
+  it('guards owner authority, distinct enabled reviewer, content version and history revision', () => {
+    const ref = create()
+    const request = assignment(ref)
+    for (const actor of [
+      reviewer,
+      member,
+      viewer,
+      { ...reviewer, role: 'owner' as const },
+    ]) {
+      expect(() => assignReviewer(db, actor, request)).toThrow('FORBIDDEN')
+      expect(() => clearAssignments(db, actor, reviewer.id)).toThrow(
+        'FORBIDDEN',
+      )
+    }
+    for (const target of [other.id, viewer.id, owner.id, 'unknown']) {
+      expect(() => assign(ref, target)).toThrow('FORBIDDEN')
+    }
+    const own = create(reviewer)
+    expect(() => assign(own)).toThrow('SELF_REVIEW')
+    db.prepare('UPDATE accounts SET enabled=0 WHERE id=?').run(backup.id)
+    expect(() => assign(ref, backup.id)).toThrow('FORBIDDEN')
+    expect(() => assignReviewer(db, owner, { ...request, version: 2 })).toThrow(
+      'STALE_VERSION',
+    )
+    assign(ref)
+    expect(() =>
+      assignReviewer(db, owner, { ...request, reviewer: '' }),
+    ).toThrow('STALE_VERSION')
+    const current = assignment(ref, '')
+    work(db, reviewer, 'verify', { ...ref })
+    expect(() => assignReviewer(db, owner, current)).toThrow('STALE_VERSION')
+    expect(
+      snapshot(db, owner).items.find((i) => i.id === ref.id)?.assignedReviewer,
+    ).toBe(reviewer.id)
+  })
+  it.each(['demote', 'remove'])(
+    'permanently clears assignments on %s even after role restoration',
+    (mode) => {
+      const ref = create()
+      const second = create(other)
+      const retained = create(owner)
+      assign(ref)
+      assign(second)
+      assign(retained, backup.id)
+      const retry = { ...ref, requestId: 'assigned' }
+      work(db, reviewer, 'verify', retry)
+      db.prepare(
+        mode === 'demote'
+          ? "UPDATE accounts SET role='member' WHERE id=?"
+          : 'UPDATE accounts SET enabled=0 WHERE id=?',
+      ).run(reviewer.id)
+      expect(snapshot(db, reviewer).items).toEqual([])
+      expect(() => work(db, reviewer, 'verify', retry)).toThrow()
+      clearAssignments(db, owner, reviewer.id)
+      clearAssignments(db, owner, reviewer.id)
+      db.prepare(
+        "UPDATE accounts SET role='reviewer',enabled=1 WHERE id=?",
+      ).run(reviewer.id)
+      expect(snapshot(db, reviewer).items).toEqual([])
+      expect(() => work(db, reviewer, 'verify', retry)).toThrow('NOT_FOUND')
+      expect(snapshot(db, backup).items[0].id).toBe(retained.id)
+      for (const item of snapshot(db, owner).items.filter(
+        (i) => i.id !== retained.id,
+      )) {
+        expect(item.assignedReviewer).toBeUndefined()
+        expect(
+          item.history.filter((e) => e.action === 'assignReviewer'),
+        ).toHaveLength(2)
+      }
+    },
+  )
+  it('clears assignment when evidence expires and rolls back failed history inserts', () => {
+    const id = createFromEvidence(db, member, {
+      nominationId: 'n',
+      role: 'write',
+      title: 'Example',
+    })
+    const ref = { id, version: 1 }
+    assign(ref)
+    db.exec(
+      "CREATE TRIGGER fail_assignment BEFORE INSERT ON work_history BEGIN SELECT RAISE(ABORT,'AUDIT_FAILED'); END",
+    )
+    expect(() => clearAssignments(db, owner, reviewer.id)).toThrow(
+      'AUDIT_FAILED',
+    )
+    expect(() => assign(ref, backup.id)).toThrow('AUDIT_FAILED')
+    expect(snapshot(db, reviewer).items[0].id).toBe(id)
+    db.exec('DROP TRIGGER fail_assignment')
+    invalidateEvidence(db, owner, id)
+    expect(snapshot(db, reviewer).items).toEqual([])
+    expect(snapshot(db, member).items[0].assignedReviewer).toBeUndefined()
+    expect(() => assign(ref)).toThrow('STALE_VERSION')
+    expect(() => assign({ ...ref, version: 2 })).toThrow('INVALID_STATE')
   })
 })
