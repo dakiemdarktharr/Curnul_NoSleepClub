@@ -155,3 +155,7 @@ Chạy hai trình duyệt tách biệt. Tạo mã dự phòng và đăng ký TOT
 ## Hạn mức duyệt theo dự án
 
 Kiểm tra chưa đặt số tiền, thiếu quyền, sai vai trò, vượt đúng 1 VND, bằng ngưỡng, quyền hết hạn trước khi ca kết thúc và đúng lúc ca kết thúc. Thử thu hồi ở tab khác trong lúc đang xem phiếu. Không để quyết định cũ được ghi sau thu hồi. Xem lại lịch sử và lịch duyệt. Thử cả đặt lịch theo lô. Khôi phục sang nhóm mới phải giữ cờ kiểm soát, bỏ hạn mức và phân công, đồng thời không đổi dữ liệu nhóm nguồn.
+
+## Đồng bộ hai nguồn mẫu qua GitHub
+
+Bộ E2E trên cổng 4176 dùng tệp mẫu cục bộ để mô phỏng lần đầu SOP trả 503. Kiểm tra không có hàng chờ mới hoặc dấu thành công. Thử lại, ghép cặp, tải bản tiếp theo, phát lại và tải bản cũ. Ghi riêng kết quả trên Vercel dùng GitHub thật. Kiểm tra thêm trường hợp nội dung khác cùng phiên bản ở nguồn thứ hai, đăng xuất hoặc thêm bản ghi trong lúc đang chờ mạng. Không ghi một phần. Không tự thử lại khi chưa xác nhận kết quả ghi.

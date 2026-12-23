@@ -77,3 +77,7 @@ Giai đoạn 2 đã có mã dự phòng do người dùng tạo trước khi m�
 ## Hạn mức duyệt theo dự án
 
 K05 đã có kiểm tra hạn mức từng phiếu giả lập trong dự án bật kiểm soát. Để nghiệm thu với đơn vị, phải đối chiếu số tiền và hiệu lực với hai nguồn độc lập, xử lý dữ liệu cũ, thử ca đổi quyền khi đang thao tác, và kiểm tra quy tắc cộng dồn nếu có. Chưa xác minh thẩm quyền ngoài Curnul.
+
+## Đồng bộ hai nguồn mẫu qua GitHub
+
+Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ động chọn bản phát hành, có thể thử lại sau lỗi. Chưa có kết nối với hệ thống phiếu và kho SOP của doanh nghiệp. Cần kiểm tra quyền dịch vụ, phân trang, xóa bản ghi, lịch đồng bộ, độ mới và đối chiếu danh mục từ hai hệ thống độc lập trước khi nghiệm thu.

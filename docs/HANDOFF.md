@@ -67,3 +67,9 @@ Trong Tài khoản, tạo mã dự phòng trước. Nhập mật khẩu để l�
 Dùng hai phiên độc lập. Chủ nhóm tạo dự án, chọn bắt buộc hạn mức trước khi lưu, thêm người duyệt và cấp hạn mức 500.000 VND cho vai trò kiểm thử đến ngày mai. Tạo một phiếu kiểm thử trong dự án. Chủ nhóm đặt 500.001 VND và kiểm tra chưa thể giao. Đổi còn 500.000 VND, giao phiếu rồi mở ở phiên người duyệt. Thu hồi hạn mức trước khi người duyệt gửi quyết định. Máy chủ phải giữ phiếu ở trạng thái chờ và gỡ phân công.
 
 Chỉ nhập số tiền giả. Việc duyệt xác nhận phần đóng góp trong bản thử. Không dùng Curnul làm nguồn thẩm quyền hoặc phê duyệt giao dịch ngân hàng.
+
+## Đồng bộ hai nguồn mẫu qua GitHub
+
+Đăng nhập chủ nhóm, mở mục nhập mẫu và chọn Mẫu từ GitHub. Lấy bản 1, đối chiếu sáu bản ghi rồi xác nhận ghép DEMO-T-801 với DEMO-S-801. Lấy bản 2 và kiểm tra liên kết vừa tạo đã được gỡ vì phiếu đổi nội dung. Lấy lại bản 2 không tạo thêm kết quả. Lấy bản 1 lần nữa không hạ phiên bản mới hơn.
+
+Để phát hành bộ mẫu khác, rà dữ liệu giả trước, ghim commit riêng trong server/feeds.ts và cập nhật giá trị SHA-256 theo đúng byte từ Git. Cập nhật bài kiểm thử, mô phỏng ở scripts/preview.mjs và mô tả trên giao diện cùng lúc. Không thêm địa chỉ hệ thống thật vào luồng demo.

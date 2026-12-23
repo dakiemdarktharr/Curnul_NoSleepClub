@@ -48,7 +48,7 @@ Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm m
 
 Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Hai bộ mẫu có sẵn gồm ba phiếu và năm quy trình. Đánh dấu Dùng mẫu cập nhật để thử phiên bản 2 của bản ghi đầu mỗi nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
 
-Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa kết nối hệ thống ngoài. Ghép cặp cho phép đề cử. Việc này chưa cấp quyền hay công bố chứng nhận.
+Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa kết nối hệ thống nghiệp vụ của doanh nghiệp. Ghép cặp cho phép đề cử. Việc này chưa cấp quyền hay công bố chứng nhận.
 
 Khi hủy lịch duyệt, gửi thêm trường `booking` lấy từ lịch hiện tại. Nếu người khác đã hủy và đặt lại lịch, mã cũ không thể xóa lịch mới.
 
@@ -207,3 +207,11 @@ Cờ controlled của createProject chỉ đặt lúc tạo. Dự án cũ và ph
 - `setAmount` cần id, version, revision theo độ dài lịch sử phiếu và amount. Chỉ chủ nhóm đặt số tiền khi phiếu đang chờ và chưa giao. Sửa nội dung phải xác định lại số tiền. Giá trị gửi theo thao tác tạo phiếu không cấp quyền.
 - Kiểm tra người nhận, vai trò, số tiền và hiệu lực khi giao, đặt lịch và quyết định. Thời hạn phải bao phủ cả ca 30 phút, có thể trùng chính xác giờ kết thúc. Người duyệt không thể tự duyệt. Chủ nhóm không được dùng quyền quản trị để duyệt thay. Thay đổi hạn mức gỡ phân công và lịch liên quan, giữ lịch sử quyết định đã ghi. Không tự cấp lại khi gia hạn.
 - Khôi phục sang nhóm mới giữ yêu cầu kiểm soát và xóa toàn bộ hạn mức trước khi xóa thành viên dự án. Không tự cấp quyền từ lịch sử.
+
+## Đồng bộ hai nguồn mẫu qua GitHub
+
+Chỉ chủ nhóm gọi `pullFeeds` với release bằng 1 hoặc 2, revision của inbox và rowCount bằng số bản ghi chờ cộng hai lần số cặp. Kèm actorId và sessionTag. Không nhận URL, khóa hoặc nội dung từ người gọi. Trước khi tải, máy chủ kiểm tra phiên, vai trò và hàng chờ. Sau khi tải, kiểm tra lại trong giao dịch ghi. Thêm bản ghi mới làm đổi số lượng kể cả khi revision chưa đổi. Cập nhật nội dung và thay đổi liên kết làm đổi revision.
+
+Hai yêu cầu GET song song đọc tệp công khai trong [bộ mẫu cố định](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/531cebdf3011b950f648cbf5b8b0333712337b07/samples/feeds). Không chuyển tiếp cookie hoặc dữ liệu nhóm. Từ chối chuyển hướng, tệp quá 12.288 byte, sai nội dung đã duyệt hoặc sai cấu trúc. Cả hai nguồn dùng chung thời gian chờ 7 giây. FEED_UNAVAILABLE nghĩa là chưa chuyển dữ liệu sang bước ghi. Nếu không xác định được kết quả ghi, tải lại trạng thái và kiểm tra trước khi thử lại.
+
+Mỗi lần thành công ghi một sự kiện kiểm toán và thống kê thêm, sửa, trùng, cũ theo nguồn. feedSync dành riêng cho chủ nhóm, ghi lần lấy gần nhất, không đại diện cho phiên bản của mọi bản ghi. Bản cũ bị bỏ qua, bản trùng giữ nguyên, cùng phiên bản khác nội dung hủy cả lô. Không suy ra xóa bản ghi từ việc vắng mặt trong một tệp. Xác nhận liên kết vẫn do người dùng thực hiện.

@@ -90,6 +90,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    FEED_UNAVAILABLE: t(
+      "GitHub samples unavailable. Neither source was imported. Try again.",
+      "Không lấy được mẫu từ GitHub. Chưa nhập nguồn nào. Hãy thử lại.",
+    ),
+    FEED_STALE: t(
+      "The inbox changed and has been refreshed. Review the selected release before pulling both sources again.",
+      "Dữ liệu nguồn đã thay đổi và được tải lại. Hãy kiểm tra bản mẫu trước khi lấy lại cả hai nguồn.",
+    ),
+    FEED_CONFLICT: t(
+      "The import conflicted with existing data. Check the refreshed records for different content at the same version before retrying.",
+      "Dữ liệu nhập xung đột với bản ghi hiện có. Hãy kiểm tra các bản ghi vừa tải lại xem có cùng phiên bản nhưng khác nội dung trước khi thử lại.",
+    ),
+    FEED_UNCONFIRMED: t(
+      "Import unconfirmed. Check the last successful pull and current records before retrying.",
+      "Chưa xác nhận được kết quả nhập. Hãy kiểm tra lần lấy thành công gần nhất và bản ghi hiện tại trước khi thử lại.",
+    ),
     TOTP_UNCONFIRMED: t(
       "Two-step verification change unconfirmed. Check your account before retrying.",
       "Chưa xác nhận được thay đổi xác thực hai bước. Hãy kiểm tra tài khoản trước khi thử lại.",
@@ -290,7 +306,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ...payload,
             requestId: workAction ? retry.current?.id : undefined,
           }),
-          signal: AbortSignal.timeout(action === "analyze" ? 60000 : 30000),
+          signal: AbortSignal.timeout(
+            action === "analyze" || action === "pullFeeds" ? 60000 : 30000,
+          ),
         });
         if (accountMutation && res.status >= 500) throw Error("UNAVAILABLE");
         const result: ResponseData = await res.json();
@@ -300,10 +318,33 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         if (workAction) retry.current = null;
+        const sourceOutage = !result.ok && result.error === "FEED_UNAVAILABLE";
+        if (
+          action === "pullFeeds" &&
+          current &&
+          (res.status >= 500 || sourceOutage)
+        ) {
+          // Only an explicit source outage rules out a committed write.
+          missingRecord = sourceOutage
+            ? "FEED_UNAVAILABLE"
+            : "FEED_UNCONFIRMED";
+          return false;
+        }
         if (!result.ok) {
           if (refreshing) {
             clear();
             setError(result.error || "UNAVAILABLE");
+            return false;
+          }
+          if (
+            action === "pullFeeds" &&
+            current &&
+            (result.error === "STALE_VERSION" || result.error === "CONFLICT")
+          ) {
+            // Keep the owner's release selection, but never replay against a
+            // different inbox revision without a fresh confirmation.
+            missingRecord =
+              result.error === "STALE_VERSION" ? "FEED_STALE" : "FEED_CONFLICT";
             return false;
           }
           if (
@@ -435,6 +476,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "pullFeeds" && current) {
+          missingRecord = "FEED_UNCONFIRMED";
+          return false;
+        }
         if (accountMutation) {
           // A lost response cannot distinguish a failed write from a commit.
           // Drop sensitive state everywhere and read back, never replay.
@@ -1209,15 +1254,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         {error && (
           <div role="alert" className="ws-error" ref={notice} tabIndex={-1}>
             {errors[error] ?? errors.UNAVAILABLE}{" "}
-            <button
-              className="btn"
-              disabled={busy}
-              onClick={() =>
-                request(error === "LOGOUT_FAILED" ? "logout" : "state")
-              }
-            >
-              {t("Retry", "Thử lại")}
-            </button>
+            {!error.startsWith("FEED_") && (
+              <button
+                className="btn"
+                disabled={busy}
+                onClick={() =>
+                  request(error === "LOGOUT_FAILED" ? "logout" : "state")
+                }
+              >
+                {t("Retry", "Thử lại")}
+              </button>
+            )}
           </div>
         )}
         <div role="status" className="ws-status">
@@ -1516,6 +1563,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <Intake
                     key={data.sessionTag}
                     stats={stats}
+                    feedSync={data.feedSync}
                     vi={vi}
                     busy={busy}
                     inbox={data.inbox}

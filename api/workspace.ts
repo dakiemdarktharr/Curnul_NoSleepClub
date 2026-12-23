@@ -17,6 +17,7 @@ const status: Record<string, number> = {
   CAPACITY: 409,
   NOT_CONFIGURED: 503,
   PROVIDER_ERROR: 502,
+  FEED_UNAVAILABLE: 503,
   UNAVAILABLE: 503,
 };
 const buckets = new Map<string, { time: number; hits: number }>();

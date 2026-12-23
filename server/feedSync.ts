@@ -1,0 +1,104 @@
+import type { DatabaseSync } from "node:sqlite";
+import {
+  parseSample,
+  type ImportStats,
+  type Sample,
+} from "../shared/import.js";
+import type { Actor } from "../shared/work.js";
+import { inbox, intake } from "./intake.js";
+import { reconcile } from "./nominations.js";
+
+const fields = new Set([
+  "action",
+  "actorId",
+  "sessionTag",
+  "release",
+  "revision",
+  "rowCount",
+]);
+
+export function checkPull(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  if (actor.role !== "owner") throw Error("FORBIDDEN");
+  const { release, revision, rowCount } = input;
+  if (
+    Object.keys(input).some((k) => !fields.has(k)) ||
+    (release !== 1 && release !== 2) ||
+    typeof revision !== "number" ||
+    !Number.isSafeInteger(revision) ||
+    revision < 0 ||
+    typeof rowCount !== "number" ||
+    !Number.isSafeInteger(rowCount) ||
+    rowCount < 0
+  )
+    throw Error("INVALID_INPUT");
+  // New source IDs do not advance the revision. Each link hides exactly
+  // two distinct rows from pending, and neither projection is paginated.
+  const current = inbox(db, actor);
+  if (
+    !current ||
+    current.revision !== revision ||
+    current.pending.length + 2 * current.links.length !== rowCount
+  )
+    throw Error("STALE_VERSION");
+  return release;
+}
+
+// Only called in the service's second write transaction. Both sources,
+// reconciliation and the success log commit together or roll back together.
+export function importFeeds(
+  db: DatabaseSync,
+  actor: Actor,
+  feeds: { ticket: Sample; sop: Sample },
+) {
+  const ticket = parseSample(feeds.ticket);
+  const sop = parseSample(feeds.sop);
+  if (ticket.source !== "ticket" || sop.source !== "sop")
+    throw Error("INVALID_INPUT");
+  const stage = (sample: Sample) => {
+    const stats = intake(db, actor, { action: "import", ...sample });
+    if (!stats) throw Error("INVALID_STATE");
+    return stats;
+  };
+  const result = { ticket: stage(ticket), sop: stage(sop) };
+  reconcile(db, actor);
+  return result;
+}
+
+function stats(value: ImportStats) {
+  const { added, updated, unchanged, older } = value;
+  if (
+    ![added, updated, unchanged, older].every(
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    )
+  )
+    throw Error("INVALID_STATE");
+  return { added, updated, unchanged, older };
+}
+
+// A restored copy has its own sync history. Read beyond the visible audit page
+// and expose only the allowlisted summary from the latest successful pull.
+export function latestFeedSync(db: DatabaseSync, actor: Actor) {
+  if (actor.role !== "owner") return;
+  const row = db
+    .prepare(
+      "SELECT at,action,target FROM auth_log WHERE action IN ('pullFeeds','restore') ORDER BY rowid DESC LIMIT 1",
+    )
+    .get();
+  if (row?.action !== "pullFeeds") return;
+  try {
+    const { release, ticket, sop } = JSON.parse(String(row.target));
+    if (release !== 1 && release !== 2) return;
+    return {
+      release: release as 1 | 2,
+      at: String(row.at),
+      ticket: stats(ticket),
+      sop: stats(sop),
+    };
+  } catch {
+    return;
+  }
+}

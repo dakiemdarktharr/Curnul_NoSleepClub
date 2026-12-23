@@ -8,10 +8,118 @@ type Inbox = NonNullable<WorkspaceData["inbox"]>;
 type Props = {
   vi: boolean;
   stats?: ImportStats;
+  feedSync?: WorkspaceData["feedSync"];
   inbox: Inbox | null | undefined;
   send: (action: string, fields: Record<string, unknown>) => void;
   busy: boolean;
 };
+
+function GitHubSamples({
+  vi,
+  feedSync,
+  disabled,
+  pull,
+}: Pick<Props, "vi" | "feedSync"> & {
+  disabled: boolean;
+  pull: (release: 1 | 2) => void;
+}) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [release, setRelease] = useState<1 | 2>(feedSync?.release ?? 1);
+  const warning = t(
+    "Both sources are imported together or neither is saved. Changes can unlink records, revoke export permissions and stop sharing affected credentials.",
+    "Hệ thống nhập cả hai nguồn cùng lúc hoặc không lưu nguồn nào. Thay đổi có thể gỡ liên kết, thu hồi quyền xuất và ngừng chia sẻ chứng nhận liên quan.",
+  );
+  const sample =
+    release === 1
+      ? t(
+          "Release 1 contains three tickets (DEMO-T-801 to 803) and three procedures (DEMO-S-801 to 803).",
+          "Bản 1 có ba ticket (DEMO-T-801 đến 803) và ba quy trình (DEMO-S-801 đến 803).",
+        )
+      : t(
+          "Release 2 updates DEMO-T-801 and DEMO-S-802 and adds DEMO-T-804 and DEMO-S-804.",
+          "Bản 2 cập nhật DEMO-T-801 và DEMO-S-802, đồng thời thêm DEMO-T-804 và DEMO-S-804.",
+        );
+  return (
+    <section className="panel ws-box ws-stack">
+      <h2>{t("GitHub samples", "Mẫu từ GitHub")}</h2>
+      <p>
+        {t(
+          "The server reads two fixed public JSON files from GitHub. Both contain only synthetic examples. No workspace records are sent to GitHub.",
+          "Máy chủ đọc hai tệp JSON công khai ở địa chỉ cố định trên GitHub. Hai tệp chỉ chứa ví dụ giả lập. Hệ thống không gửi bản ghi của nhóm lên GitHub.",
+        )}
+      </p>
+      <label>
+        {t("Sample release", "Bản mẫu")}
+        <select
+          aria-label={t("Sample release", "Bản mẫu")}
+          value={release}
+          onChange={(event) => setRelease(event.target.value === "2" ? 2 : 1)}
+        >
+          <option value="1">{t("Release 1", "Bản 1")}</option>
+          <option value="2">{t("Release 2", "Bản 2")}</option>
+        </select>
+      </label>
+      <p aria-live="polite">{sample}</p>
+      <small>{warning}</small>
+      <button
+        className="btn primary"
+        type="button"
+        disabled={disabled}
+        onClick={() => {
+          if (
+            window.confirm(
+              [
+                t(
+                  `Pull both GitHub sources for release ${release}?`,
+                  `Lấy cả hai nguồn GitHub của bản ${release}?`,
+                ),
+                sample,
+                warning,
+              ].join("\n\n"),
+            )
+          )
+            pull(release);
+        }}
+      >
+        {t("Pull both sources", "Lấy cả hai nguồn")}
+      </button>
+      {feedSync && (
+        <div className="ws-hint" role="status">
+          <b>
+            {t(
+              "Last successful pull · Release ",
+              "Lần lấy thành công gần nhất · Bản ",
+            )}
+            {feedSync.release}
+          </b>
+          <p>
+            <time dateTime={feedSync.at}>
+              {new Date(feedSync.at).toLocaleString(vi ? "vi-VN" : "en-GB")}
+            </time>
+          </p>
+          {(["ticket", "sop"] as const).map((source) => {
+            const counts = feedSync[source];
+            return (
+              <p className="ws-event" key={source}>
+                <b>{source === "ticket" ? "Ticket" : "SOP"}</b> ·{" "}
+                {t("Added", "Thêm mới")} {counts.added} ·{" "}
+                {t("Updated", "Cập nhật")} {counts.updated} ·{" "}
+                {t("Unchanged", "Giữ nguyên")} {counts.unchanged} ·{" "}
+                {t("Older ignored", "Bỏ qua bản cũ")} {counts.older}
+              </p>
+            );
+          })}
+        </div>
+      )}
+      <small>
+        {t(
+          "Exact matches stay unchanged. Older versions are ignored. Pulling an earlier release does not roll back newer rows.",
+          "Bản ghi trùng khớp được giữ nguyên. Hệ thống bỏ qua phiên bản cũ, nên lấy bản trước không ghi đè dữ liệu mới hơn.",
+        )}
+      </small>
+    </section>
+  );
+}
 
 function sampleUrl(source: Source) {
   const sample: Sample = {
@@ -143,7 +251,14 @@ function SampleFile({ vi, busy, send }: Pick<Props, "vi" | "busy" | "send">) {
   );
 }
 
-export default function Intake({ vi, inbox, send, busy, stats }: Props) {
+export default function Intake({
+  vi,
+  inbox,
+  send,
+  busy,
+  stats,
+  feedSync,
+}: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [reverse, setReverse] = useState(false);
   const [updated, setUpdated] = useState(false);
@@ -227,12 +342,28 @@ export default function Intake({ vi, inbox, send, busy, stats }: Props) {
 
   return (
     <fieldset className="ws-stack" disabled={busy} aria-busy={busy}>
+      <GitHubSamples
+        vi={vi}
+        feedSync={feedSync}
+        disabled={busy || revision === undefined}
+        pull={(release) => {
+          if (busy || !inbox || revision === undefined) return;
+          setSelected({ ticket: "", sop: "" });
+          setConfirmed("");
+          setCorrection(null);
+          send("pullFeeds", {
+            release,
+            revision,
+            rowCount: inbox.pending.length + 2 * inbox.links.length,
+          });
+        }}
+      />
       <section className="panel ws-box ws-stack">
         <h2>{t("Import sample records", "Nhập bản ghi mẫu")}</h2>
         <p>
           {t(
-            "Both sources are read-only simulations. No live systems or real records are connected. Linking never publishes a credential.",
-            "Hai nguồn mô phỏng chỉ cho phép đọc. Không kết nối hệ thống hay dữ liệu thật. Liên kết không tự công khai chứng nhận.",
+            "These built-in simulations run separately from GitHub. Neither uses real records. Linking never publishes a credential.",
+            "Hai bộ mẫu có sẵn hoạt động riêng với GitHub và chỉ dùng dữ liệu giả lập. Liên kết không tự công khai chứng nhận.",
           )}
         </p>
         <div className="ws-row">

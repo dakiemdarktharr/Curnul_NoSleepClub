@@ -12,6 +12,12 @@ export type ActivityEvent = {
   verified: boolean;
 };
 export interface WorkspaceData extends WorkSnapshot {
+  feedSync?: {
+    release: 1 | 2;
+    at: string;
+    ticket: ImportStats;
+    sop: ImportStats;
+  };
   projects: {
     id: string;
     name: string;

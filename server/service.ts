@@ -1,3 +1,5 @@
+import { fetchFeeds } from "./feeds.js";
+import { checkPull, importFeeds, latestFeedSync } from "./feedSync.js";
 import {
   beginTotp,
   clearPending,
@@ -120,6 +122,24 @@ export const lifetime = 12 * 60 * 60;
 function allowedAI(code: string) {
   return vnptConfigured() && process.env.VNPT_WORKSPACE_CODE === code;
 }
+function sessionActor(db: DatabaseSync, cookie: string, now: number) {
+  return db
+    .prepare(
+      "SELECT a.id,a.name,a.role FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.digest=? AND s.expiry>? AND a.enabled=1",
+    )
+    .get(hash(cookie), now) as Actor | undefined;
+}
+function checkBinding(
+  user: Actor,
+  cookie: string,
+  input: Record<string, unknown>,
+) {
+  if (
+    input.actorId !== user.id ||
+    input.sessionTag !== hash("tag:" + cookie).slice(0, 24)
+  )
+    fail("UNAUTHORIZED");
+}
 function view(
   db: DatabaseSync,
   actor: Actor,
@@ -128,10 +148,12 @@ function view(
 ): WorkspaceData {
   const admin = actor.role === "owner";
   const visible = snapshot(db, actor);
+  const feedSync = latestFeedSync(db, actor);
   const recoveryExpires = recoveryExpiry(db, actor.id);
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
+    ...(feedSync ? { feedSync } : {}),
     ...totpState(db, actor.id, hash("totp-session:" + sid)),
     ...(recoveryExpires === undefined ? {} : { recoveryExpires }),
     ...(admin
@@ -211,6 +233,26 @@ export async function execute(
           ? "INVALID_INVITE"
           : "INVALID_LOGIN",
     );
+  let fetched: Awaited<ReturnType<typeof fetchFeeds>> | undefined;
+  if (a === "pullFeeds") {
+    const release = await access(
+      code,
+      false,
+      async (db) => {
+        const actor = sessionActor(db, cookie, Date.now());
+        if (!actor) return fail("UNAUTHORIZED");
+        checkBinding(actor, cookie, input);
+        return checkPull(db, actor, input);
+      },
+      dir,
+    ).catch((error) => {
+      if (error instanceof Error && error.message === "INVALID_LOGIN")
+        fail("UNAUTHORIZED");
+      throw error;
+    });
+    // The workspace queue and connection are released while the provider runs.
+    fetched = await fetchFeeds(release);
+  }
   const result = await access<Result>(
     code,
     a === "register",
@@ -325,11 +367,7 @@ export async function execute(
           cookie: sid,
         };
       }
-      const user = db
-        .prepare(
-          "SELECT a.id,a.name,a.role FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.digest=? AND s.expiry>? AND a.enabled=1",
-        )
-        .get(hash(cookie), now) as Actor | undefined;
+      const user = sessionActor(db, cookie, now);
       if (!user) {
         if (a === "state" || a === "logout")
           return { body: { ok: true, workspace: null }, cookie: "" };
@@ -337,11 +375,7 @@ export async function execute(
       }
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
-      if (
-        input.actorId !== user.id ||
-        input.sessionTag !== hash("tag:" + cookie).slice(0, 24)
-      )
-        fail("UNAUTHORIZED");
+      checkBinding(user, cookie, input);
       if (["assessment", "labelCase", "resolveCase", "lockCases"].includes(a)) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
@@ -475,7 +509,12 @@ export async function execute(
       }
       let invite: string | undefined, credential;
       let stats: ImportStats | undefined;
-      if (
+      if (a === "pullFeeds") {
+        const release = checkPull(db, user, input);
+        if (!fetched) return fail("PROVIDER_ERROR");
+        const summary = importFeeds(db, user, fetched);
+        log(db, user.name, a, JSON.stringify({ release, ...summary }));
+      } else if (
         [
           "nominate",
           "acceptNomination",

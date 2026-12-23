@@ -89,3 +89,7 @@ Trình duyệt chủ nhóm dùng quy hoạch động trên các tập con của 
 ## Hạn mức duyệt theo dự án
 
 Chính sách tùy chọn nằm trên dự án. Bảng project_authorities gắn hạn mức với thành viên và vai trò đóng góp. Số tiền giả lập đi cùng lịch sử phiếu, tách khỏi nội dung do tác giả gửi. Trình duyệt lọc ứng viên, máy chủ kiểm tra lại khi ghi. Hạn mức được chủ nhóm khai báo thủ công. Thử nghiệm này chưa xác thực dữ liệu từ hệ thống ủy quyền của tổ chức, chưa chống được việc người quản trị nhập sai số tiền và không gửi lệnh thanh toán.
+
+## Đồng bộ hai nguồn mẫu qua GitHub
+
+Hai tệp JSON công khai theo từng bản phát hành mô phỏng hệ thống phiếu và kho SOP. Đọc ngoài giao dịch SQLite để thao tác đăng xuất, đổi quyền hoặc sửa dữ liệu không phải chờ mạng. Sau kiểm tra lại phiên và dữ liệu nguồn, nhập cả hai, đối chiếu liên kết và ghi nhật ký trong cùng giao dịch. Chỉ giữ lần thành công gần nhất trên giao diện. Mỗi yêu cầu thành công có một dòng lịch sử riêng kể cả khi không đổi nội dung. Hai tệp dùng chung GitHub, chưa kiểm chứng khả năng vận hành của hai nhà cung cấp độc lập.
