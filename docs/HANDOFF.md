@@ -1,0 +1,21 @@
+# Bàn giao Curnul trên máy mới
+
+**Bản web demo 24/12/2026** · [GitHub main](https://github.com/dakiemdarktharr/Curnul_NoSleepClub) · [CI](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/actions) · [Web](https://curnul.vercel.app)
+
+## Khởi động một phiên Codex
+
+1. Clone theo [README](../README.md). Kiểm tra nhánh và SHA, chạy npm ci, kiểm thử trước khi chỉnh sửa. Không dùng khóa hoặc đường dẫn tuyệt đối từ máy của thành viên khác. Repo có đủ nguồn cho bản demo.
+2. Đọc [quyết định](DECISIONS.md), [kiến trúc](ARCHITECTURE.md), [QA](QA.md), [lộ trình](ROADMAP.md) và [workflow](AGENT_WORKFLOW.md). Cấu hình trong .codex áp dụng cho dự án tin cậy nếu phiên bản Codex hỗ trợ. Vai trò curnul_builder, curnul_monitor và curnul_auditor cùng dùng gpt-6.3-astra mức medium. Không yêu cầu phiên nền để chạy web.
+3. Lệnh giao việc mẫu cho Codex — “Đọc AGENTS.md và docs/HANDOFF.md. Đóng vai orchestrator, lấy mốc đầu chưa đạt trong ROADMAP. Chia build, giám sát và audit độc lập. Chỉ dùng dữ liệu giả, sửa lỗi đến khi đạt kiểm tra. Báo SHA và giới hạn. Không xuất bản nếu chưa được giao quyền.”
+4. Khi phiên kết thúc ghi mã gốc, mục tiêu, file, cách tái hiện, kiểm thử đã chạy, phần còn thiếu và lệnh tiếp theo trong PR. Tránh ghi dữ liệu cá nhân, token và chi tiết tài khoản. Các bản proposal và nghiên cứu trong docs là bản dùng chung.
+
+## Trạng thái và ưu tiên
+
+- Frontend Vite + TypeScript, không cần biến môi trường. Dữ liệu tổng quan là mẫu cố định năm 2026. Những thao tác được lưu trong trình duyệt và các kịch bản lab độc lập không tạo hồ sơ thật. Không dùng để đánh giá nhân viên.
+- Đường kiểm thử ngắn: chuyển ngôn ngữ → thêm đóng góp giả → chọn người duyệt mô phỏng → xác nhận → tải lại → kiểm tra lịch. Chạy các bài A–F theo [ma trận](COMPETITION.md) và ghi riêng kết quả thiếu bằng chứng.
+- Bước kế tiếp là khóa bộ ca ẩn với hai kiểm soát viên, xác nhận API VNPT khả dụng, thử phân tích điều khoản có trích dẫn so với luật, thiết kế quyền phía máy chủ và lưu nhật ký trước khi tích hợp dữ liệu thật. K01–08 còn chờ quyết định. Chưa được dùng bất kỳ đo lường giả lập nào làm kết quả đối chứng.
+- Bản production Vercel là nơi phát hành bản trình diễn. Build bằng npm run build, đầu ra dist. Không nhúng bí mật vào biến môi trường VITE_. Xác minh SHA deployment, URL công khai, trang tải đủ và hành vi chính bằng phiên trình duyệt mới. Nếu bản lỗi, dừng phát hành tiếp, phục hồi bản ổn định đã xác minh theo quyền của chủ dự án rồi sửa bằng commit mới.
+
+## Phân công và giới hạn
+
+Orchestrator nhận yêu cầu, định nghĩa tiêu chí, mở tối đa ba luồng độc lập, tổng hợp và chịu trách nhiệm cho bản phát hành. Monitor đối chiếu đường dẫn, hợp đồng dữ liệu, trạng thái kiểm thử và cảnh báo khi lệch. Auditor kiểm lại trên bản mã cuối, không tự chứng nhận phần mình đã viết. Những việc cần quyền bên ngoài, chi phí hoặc dữ liệu thật luôn được ghi rõ. Không suy ra quyền sản xuất từ việc repo public.

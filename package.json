@@ -1,0 +1,41 @@
+{
+  "name": "curnul",
+  "version": "1.0.0",
+  "description": "Curnul is an independent hackathon project exploring how banking operations teams can trace changes to procedures and give contributors credit for their work.",
+  "scripts": {
+    "test": "vitest run tests",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "check": "npm test && npm run build",
+    "e2e": "playwright test"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dakiemdarktharr/Curnul_NoSleepClub.git"
+  },
+  "keywords": [],
+  "author": "",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/dakiemdarktharr/Curnul_NoSleepClub/issues"
+  },
+  "homepage": "https://github.com/dakiemdarktharr/Curnul_NoSleepClub#readme",
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.3.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  },
+  "private": true
+}

@@ -1,0 +1,37 @@
+# Từ bản web Curnul đến vận hành
+
+**Điểm xuất phát.** Đã có ứng dụng song ngữ chạy với dữ liệu giả trong trình duyệt. Chưa có khách hàng triển khai, kết quả pilot, tích hợp AI hay kiểm chứng độc lập về khác biệt. Xem [kiến trúc và giới hạn](ARCHITECTURE.md), [đề xuất](PROPOSAL.md) và [phép thử đối chứng](COMPETITION.md).
+
+## Kế hoạch nguồn lực
+
+Dự trù 20–26 tuần từ lúc chốt phạm vi đến lần mở có giới hạn đầu tiên. Đây là ước tính cho một phòng đối soát, một hệ thống phiếu, một kho SOP và một cơ chế đăng nhập doanh nghiệp. Thời gian chờ hợp đồng, phê duyệt dữ liệu, môi trường riêng và danh mục API chưa tính vào lịch. Đánh giá lại sau mỗi mốc. Nếu không có quyền truy cập, tiếp tục trên dữ liệu giả và giữ nguyên trạng thái chưa nghiệm thu phần tích hợp.
+
+Đội dự kiến có một trưởng kỹ thuật kiêm lập trình máy chủ, một kỹ sư tích hợp, một kỹ sư giao diện và một kỹ sư kiểm thử. Bố trí thêm nửa thời gian cho phụ trách sản phẩm, nửa thời gian cho vận hành và an toàn thông tin. Cần hai kiểm soát viên độc lập gán nhãn, một chủ dữ liệu có quyền quyết định và một người kiểm toán độc lập trước phát hành. Khi thử AI, bổ sung kỹ sư đánh giá mô hình trong 3–4 tuần.
+
+| Mốc và thời lượng | Bàn giao | Ai quyết định đi tiếp và điều kiện |
+|---|---|---|
+| 0 · 1 tuần | Chốt dữ liệu giả, luồng demo, ca đối chứng, khối lượng và thời gian xử lý hiện tại. | Sản phẩm và nghiệp vụ ký đáp án trước khi thử. Ghi phiên bản, quyền và tiêu chí dừng. |
+| 1 · 2–3 tuần | Hoàn thiện luồng web, ngôn ngữ, bàn phím, trạng thái lỗi và bộ hồi quy theo [QA](QA.md). | QA chạy lại trên ba kích thước màn hình, kiểm tra phát lại, số liệu theo ngày, phiếu muộn, ca sát ngưỡng và xung đột lịch. Giữ bằng chứng trên cùng bản mã. |
+| 2 · 4–5 tuần | API, đăng nhập, tách đơn vị, nhật ký, kho nguồn và sổ phiên bản. Chuyển dữ liệu mẫu sang môi trường thử riêng. | Chủ dữ liệu kiểm tra truy cập trực tiếp, chéo đơn vị, nghỉ việc, thu hồi và quyền xuất. Dừng nếu lộ dữ liệu mồi hoặc tự duyệt được. |
+| 3 · 3–4 tuần | Đồng bộ chỉ đọc từ hai nguồn, hàng chờ xử lý, gộp có xác nhận và khôi phục khi mất kết nối. | Vận hành đối chiếu từng mã, thử gửi trùng, đảo thứ tự và mô phỏng gián đoạn. Không mất sự kiện, không tăng số kết quả khi phát lại. |
+| 4 · 3–4 tuần | Thử luật và VNPT AI trong môi trường được duyệt. Ghi nhận chất lượng, thời gian và chi phí từng phương án. | Nghiệp vụ chọn từng bước có ích. Giữ xử lý thủ công nếu chưa có API hoặc chưa đạt. Không tự công bố kết quả. |
+| 5 · 4–5 tuần | Chạy song song quy trình hiện tại tại một phòng. Tắt chia sẻ công khai và mọi thao tác ghi vào hệ thống giao dịch. | Trưởng phòng kiểm tra thời gian ròng, sai sót nghiêm trọng, chi phí, khiếu nại và mức tự nguyện. Người tham gia có thể từ chối ghi công. |
+| 6 · 3–4 tuần | Kiểm tra tải, khôi phục, phân quyền, trực sự cố, tài liệu hỗ trợ và mở dần từng nhóm. | Kiểm toán độc lập, chủ hệ thống và chủ dữ liệu cùng xem bằng chứng. Phải có người trực, bản khôi phục đã thử và cách quay về quy trình cũ. |
+
+## Thí nghiệm VNPT AI
+
+1. Xác minh danh mục API được phép với ban tổ chức, vùng xử lý, điều khoản lưu dữ liệu, hạn mức và chi phí. Chỉ dùng OCR VNPT cho bản quét được phép. Thử SmartBot VNPT trên trích đoạn đã lọc. Chưa chốt nhà cung cấp hay cấp ngân sách qua tài liệu này.
+2. Hai kiểm soát viên gán nhãn độc lập 30 cặp tài liệu giả. Xử lý bất đồng trước khi chạy. Tách theo họ tài liệu thành 10 cặp phát triển và 20 cặp đánh giá kín. Không dùng lại ca trình diễn để tính kết quả đánh giá.
+3. So sánh văn bản thuần, luật, AI và AI kết hợp luật trên cùng dữ liệu. Thử phủ định, đổi cách diễn đạt, ngoại lệ liên trang, OCR mờ, sửa chính tả và ngưỡng bằng nhau. Đảo thứ tự giữa nhóm. Đo từ lúc tiếp nhận đến lúc hoàn tất, gồm cả thời gian chờ và chuyển người.
+4. Báo số phát hiện đúng trên tổng thay đổi quan trọng, số trích dẫn đúng trên tổng trích dẫn, số lần bỏ sót, thời gian trung vị, phân vị 90 và chi phí mỗi hồ sơ. Báo riêng ca chuyển người. Khi mẫu số bằng 0, ghi chưa đủ dữ liệu.
+5. Mục tiêu pilot là phát hiện ít nhất 90% thay đổi quan trọng, trích dẫn đúng ít nhất 95% và giảm ít nhất 25% thời gian trung vị so với quy trình cũ. Không chấp nhận lộ dữ liệu mồi hoặc đếm trùng. Khi có sai quyết định nghiêm trọng, dừng luồng, phân tích nguyên nhân rồi thử lại trên ca độc lập. Mẫu nhỏ chỉ hỗ trợ quyết định thử tiếp.
+
+## Miễn phí, chi phí và mở rộng
+
+- **Cá nhân và nhóm cơ bản.** Đề xuất miễn phí cho nhập tay, lịch, ghi nhận vai trò và duyệt cơ bản. Đặt hạn mức theo dung lượng và số lượt xử lý sau khi đo chi phí thực. Khi hết hạn mức AI, giữ luồng thủ công. Duy trì cùng tiêu chuẩn phân quyền ở mọi gói.
+- **Tổ chức.** Thử thu phí cho đồng bộ lớn, tích hợp riêng và AI nâng cao. Mức giả định 6 triệu đồng/tháng tương đương 40 giờ công ở giá 150.000 đồng/giờ trước chi phí triển khai. Tính cả thời gian sửa sai, cấu hình, bảo trì và chi phí hạ tầng trong 90 ngày. Đối chiếu với phương án ghép công cụ. Kỳ theo dõi 90 ngày có thể kéo dài sau mốc mở giới hạn.
+- **Tăng tải.** Kịch bản 5 đơn vị × 2 nhóm × 20 người là 200 người tiềm năng. Chạy thử với tải quan sát của một nhóm, sau đó tăng đến tải của 10 nhóm đồng thời. Theo dõi phân vị 90, hàng chờ, số lần thử lại, độ trễ đồng bộ và chi phí từng đơn vị. Chốt giới hạn với đội vận hành trước khi tăng tải. Khi vượt giới hạn, dừng mở thêm nhóm và xử lý điểm nghẽn đã đo.
+
+## Phiếu quyết định phát hành
+
+Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kết quả thực tế, bằng chứng, lỗi tồn đọng và quyết định mở hoặc hoãn. Tách rõ kết quả kiểm tra cục bộ, CI và đối chứng thị trường. Mục tiêu 5/11 nhiệm vụ khác biệt vẫn cần xác minh riêng. Không dùng số kiểm thử tự động để thay cho kết quả thị trường.

@@ -1,0 +1,61 @@
+# Nghiệm thu bản web Curnul
+
+## Biên bản chạy cục bộ ngày 24/12/2026
+
+Lúc 02:17 trên Windows, Node 24.22.3, bản làm việc chưa commit, gói Vite `index-DrZ5do0p.js`. Lệnh `npm run check` đạt 19/19 ca Vitest, TypeScript và bản dựng. Vite cảnh báo về chỉ thị `use client` trong lucide-react. Lệnh `npm run e2e -- --timeout 10000` đạt 9/9 ca Chromium trong 12,5 giây. Kết quả này chỉ áp dụng cho bản dựng nêu trên.
+
+| Phạm vi đã chạy | Quan sát |
+| --- | --- |
+| Tổng quan và lưu cục bộ | Bàn phím chọn ngày 24/12 và mở 6 bản ghi. Thêm đóng góp, chọn Duy duyệt cho Bình rồi tải lại vẫn thấy xác nhận. Đặt lại khôi phục 895 đóng góp, 892 đã xác minh, 3 chờ duyệt và 5 thành viên. Dòng lưu bị hỏng không làm trang trắng. |
+| Quyền riêng tư mô phỏng | Tiêu đề có email và yêu cầu sửa có chuỗi số bị chặn. Chưa chọn người duyệt thì nút xác minh của Bình bị khóa. Tệp tải về có OUT-01 và không chứa chuỗi mồi trong tiêu đề. Không quan sát thấy yêu cầu HTTP ra ngoài trong các ca đã chạy. |
+| Thay đổi và ghi công | Chỉ đúng 50 triệu đổi quyết định. Bản mờ và ngoại lệ thiếu căn cứ chuyển người kiểm tra. Phiếu v2 trễ và quyền cũ không đóng duyệt §4 của v3. Sau phát lại có 16 lượt nhận, 8 sự kiện gốc, 1 kết quả. Sửa vai trò tại OUT-02 giữ nguyên tổng hai kết quả. |
+| Nhân sự và điểm nghẽn | Thêm Hà giải quyết thiếu người ở ngưỡng 50 triệu. Tại 49.999.999 đồng, thiếu một người khi hai bước cùng giờ. Số phiếu bị chặn lần lượt là 6, 4, 3 và 2 trên 7 sau duyệt v3, hoàn tất OPS-42 và giao OPS-44 cho Hà. Tăng thêm một đồng trên ngưỡng thì hết người đủ quyền. Vòng phụ thuộc vẫn bị chặn. |
+| Bố cục | Trang tiếng Việt ban đầu chừa lề trái 208 px ở màn hình 375 px. Sau sửa, năm màn hình đã thử vừa khung 375 × 667 và 768 × 1024. Các ca tiếng Anh dùng 1440 × 900. |
+
+Để chạy lại sau khi cài gói và Chromium, dùng `npm run check` rồi `npm run e2e`. [Playwright](../playwright.config.ts) tự mở bản dựng ở cổng 4173, cần để cổng này trống. [Kịch bản](../e2e/smoke.spec.ts) lưu ảnh và trace khi lỗi trong `test-results/`. Kết quả chạy cục bộ chưa xác nhận CI, thiết bị thật, phân quyền máy chủ, liên kết sau khi nghỉ việc hoặc toàn bộ tiêu chí bên dưới. Bộ lọc theo mẫu có thể bỏ sót dữ liệu nhạy cảm.
+
+## Kế hoạch kiểm tra đầy đủ
+
+Chỉ dùng dữ liệu giả lập. Các kết quả dưới đây là **đáp án mong đợi**. Mỗi lần kiểm thử, ghi mã bản dựng, ngày, trình duyệt, kích thước màn hình, vai trò và trạng thái ban đầu. Khôi phục dữ liệu mẫu trước mỗi bài độc lập.
+
+## 1. Kiểm tra logic độc lập
+
+| Ca | Cách thử | Kết quả cần đối chiếu |
+| --- | --- | --- |
+| T4.1 | Chỉ nạp hai bản SOP. So §4 v1 “từ 50 triệu đồng trở lên” với v2 “trên 50 triệu đồng”. | Dẫn đúng hai đoạn và phiên bản. Chỉ giao dịch ở hàng giữa bảng dưới đổi quyết định. |
+| T4.2 | Chỉ sửa chính tả §5. Thử riêng bản quét mờ mất dấu bằng và trích dẫn sai. | §5 không gây cảnh báo nghiệp vụ. Hai ca thiếu căn cứ phải chuyển người kiểm tra. |
+| T5.1 | Không dùng SOP. Nạp 5 lần sửa và 3 ticket cho OUT-01, phát lại cả 8 theo thứ tự đảo ngược. | Vẫn 8 sự kiện gốc, 1 kết quả trong tháng. An phát hiện, Bình viết, Chi kiểm thử, Duy duyệt. Đối chiếu từng ngày trên lịch với ngày nguồn. |
+| T5.2 · J03 | Thêm OUT-02 cùng tên ở đơn vị khác. Sửa vai trò gán nhầm cho Chi. Thử thêm một sự kiện thiếu mã chung. | Hai kết quả riêng, sửa vai trò không đổi tổng. Sự kiện thiếu mã chờ chủ việc xác nhận liên kết có nguồn và lý do. |
+| T6.1 · J04 | Nhập trực tiếp thay đổi §4 và quan hệ phụ thuộc. Khôi phục v1 thành v3 rồi mới trả phiếu v2. Thử lại khi quyền duyệt đã đổi. | Chỉ mở lại duyệt áp dụng §4. Kiểm cả phiên bản nguồn và quyền. Phản hồi muộn chỉ vào lịch sử v2. Giữ §5, ghi công Bình viết v2 và trạng thái chưa xác minh của KPI giảm lỗi 20%. |
+| J01 | Mô phỏng ba bước kiểm soát. An tạo giao dịch, Bình nghỉ, Chi hết ủy quyền, Duy chỉ đủ hạn mức thấp. Sau đó thêm người độc lập, đúng kỹ năng, đủ quyền và rảnh. | Nêu bước duyệt ngưỡng cao bị chặn và lý do loại từng người. Khi thêm người, chỉ bước đó hết chặn. Quản lý quyết định giao việc. |
+
+| Số tiền (đồng) | Cần người thứ hai theo v1 | Theo v2 | Theo v3 |
+| ---: | --- | --- | --- |
+| 49.999.999 | Không | Không | Không |
+| 50.000.000 | Có | Không | Có |
+| 50.000.001 | Có | Có | Có |
+
+## 2. Kiểm tra quyền và dữ liệu (T6.2 · J05)
+
+1. Gắn chuỗi giả `QA-PRIVATE-04` vào phần nguồn nội bộ của bộ mẫu cục bộ. Mở Network trước khi tải trang. Thử mọi luồng demo, kể cả lỗi và đặt lại. Kiểm tra yêu cầu gửi ra ngoài, URL, nhật ký và bản xuất. Dừng nếu có nội dung nội bộ gửi ra dịch vụ ngoài. Không nhập dữ liệu thật để thử.
+2. Thử người viết tự duyệt. Phiếu phải chuyển người độc lập. Thử từ chối gắn tên và yêu cầu sửa riêng một vai trò. Nhật ký nghiệp vụ còn nguyên. Không tự bật quyền xuất, công khai hoặc xác minh KPI.
+3. Cho Bình nghỉ việc. Thử mở lại tài liệu gốc và liên kết đã cấp trong phiên mới. Kiểm tra cả tổng, ngày, URL, nội dung trả về và chuỗi mồi. Bình chỉ giữ thông tin tối thiểu được cấp. Lần lượt thử hết hạn lưu nguồn, thu hồi quyền xem, tranh chấp và bác xác nhận. Bốn trạng thái phải phân biệt được.
+4. Nếu trình duyệt tải toàn bộ dữ liệu mẫu rồi ẩn bớt theo vai trò, ghi rõ **mô phỏng giao diện**. Chưa thể kết luận máy chủ thực thi phân quyền. Nếu chưa có liên kết hoặc bản xuất, ghi rõ phần chưa thử.
+
+## 3. Chạy trên trình duyệt và ra quyết định
+
+- Chạy bộ kiểm thử của dự án rồi lặp lại các thao tác có trên web ở 1440 × 900, 768 × 1024 và 375 × 667. Dùng Tab, Enter và phím cách. Kiểm tra tiêu điểm, nhãn trạng thái, số tiền, trích dẫn, nút thao tác, lỗi console và khả năng đọc khi màn hình hẹp.
+- Đối chiếu số liệu giữa các màn hình sau từng thay đổi. Bấm lại thao tác, đổi màn hình rồi quay về, tải lại và đặt lại mẫu. Ghi rõ trạng thái nào được giữ. Chụp trước và sau thao tác quan trọng, che dữ liệu ngoài phạm vi.
+- Ghi riêng kết quả kiểm thử logic và giao diện theo mẫu bên dưới. Chỉ ghi **Đạt** khi có bằng chứng cho cả ca đúng và ca phản chứng. Chức năng chưa có hoặc thiếu bằng chứng ghi **Chưa kiểm chứng**. Nếu sai quyết định, cộng trùng, lộ dữ liệu, duyệt sai quyền hoặc mất lịch sử, dừng trình diễn luồng đó, sửa và chạy lại cả ca liên quan.
+
+| Mã ca | Lớp kiểm thử | Bước tái hiện | Quan sát thực tế | Kết luận | Đường dẫn bằng chứng |
+| --- | --- | --- | --- | --- | --- |
+| | | | | | |
+
+## 4. Đánh giá sau demo
+
+- **J02** — So văn bản, luật, AI và AI kết hợp luật trên cùng bộ ca diễn đạt lại, phủ định kép, ngoại lệ liên trang và sửa hình thức. Tách ca chuyển người khỏi số ca tự phát hiện.
+- **J06–J07** — So chi phí cấu hình, sửa sai và bảo trì trong 90 ngày ở cùng sản lượng. Đảo thứ tự thử giữa các nhóm. Đo từ tiếp nhận đến duyệt xong, kể cả chờ và xử lý thủ công. Báo trung vị, phân vị 90 và lỗi nghiêm trọng.
+- **J08** — Theo dõi tỷ lệ tự nguyện nhận chứng nhận, khiếu nại và thời gian sửa theo vai trò. Số lượt xác nhận riêng lẻ chưa cho biết mức hài lòng.
+
+Kết quả demo nội bộ chưa chứng minh mức khác biệt 30% hay mức giảm thời gian 25%. Muốn đối chứng, khóa trước nhiệm vụ, dữ liệu, quyền, phiên bản và đáp án. Lưu bằng chứng từ cả hai bên. Thiếu quyền thử đối thủ thì ghi `UNKNOWN`.

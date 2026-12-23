@@ -1,0 +1,238 @@
+import { expect, test, type Page } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+const button = (page: Page, name: string) =>
+  page.getByRole('button', { name, exact: true })
+const marker = 'QA-PRIVATE-04'
+const errorsByPage = new WeakMap<Page, string[]>()
+
+test.beforeEach(async ({ page, baseURL }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(message.text())
+  })
+  await page.route('**/*', (route) => {
+    const request = route.request()
+    if (
+      new URL(request.url()).origin !== baseURL ||
+      request.url().includes(marker) ||
+      request.postData()?.includes(marker)
+    ) {
+      errors.push('Unexpected outbound request or exposed marker')
+      return route.abort()
+    }
+    return route.continue()
+  })
+  errorsByPage.set(page, errors)
+  await page.goto('/')
+  await expect(
+    page.getByRole('heading', { name: 'Team overview' }),
+  ).toBeVisible()
+})
+
+test.afterEach(async ({ page }) => {
+  expect(errorsByPage.get(page)).toEqual([])
+})
+
+test('Overview calendar supports keyboard navigation and day filtering', async ({
+  page,
+}) => {
+  await expect(page.locator('.stat b')).toHaveText(['895', '892', '3', '5'])
+  await page.getByRole('button', { name: /^2026-12-23/ }).press('ArrowDown')
+  const today = page.getByRole('button', { name: /^2026-12-24/ })
+  await expect(today).toBeFocused()
+  await today.press('Enter')
+  await expect(page.locator('input[type=date]')).toHaveValue('2026-12-24')
+  await expect(page.locator('.record')).toHaveCount(6)
+})
+
+test('Sensitive input, independent review, persistence, minimal export and reset', async ({
+  page,
+}) => {
+  await button(page, 'Add contribution').click()
+  const title = page.getByPlaceholder('What changed?')
+  await title.fill('sample@example.invalid')
+  await expect(page.getByRole('alert')).toBeVisible()
+  await expect(button(page, 'Submit for review')).toBeDisabled()
+  await title.fill(marker)
+  await button(page, 'Submit for review').click()
+  const row = page.locator('.record').filter({ hasText: marker })
+  await row.click()
+  const verify = button(page, 'Verify role')
+  await expect(verify).toBeDisabled()
+  await page.getByLabel('Reviewer', { exact: true }).selectOption('Duy')
+  const note = page.getByPlaceholder(/Optional/)
+  await note.fill('customer 1234567')
+  await expect(button(page, 'Request changes')).toBeDisabled()
+  await page.keyboard.press('Control+k')
+  await expect(note).toBeVisible()
+  await note.clear()
+  await verify.click()
+  await page.reload()
+  await expect(row).toContainText('Verified')
+  await row.click()
+  await expect(page.getByRole('dialog')).toContainText(
+    'Simulated reviewer · Duy',
+  )
+  await page.keyboard.press('Escape')
+  await button(page, 'Profile').click()
+  const download = page.waitForEvent('download')
+  await button(page, 'Export sample role').click()
+  const data = await readFile(await (await download).path(), 'utf8')
+  expect(data).toContain('DEMO ONLY')
+  expect(data).toContain('OUT-01')
+  expect(data).not.toContain(marker)
+  await page.keyboard.press('Escape')
+  await button(page, 'Settings').click()
+  await button(page, 'Reset demo').click()
+  await button(page, 'Restore demo').click()
+  await page.reload()
+  await expect(page.locator('.stat b')).toHaveText(['895', '892', '3', '5'])
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain(
+    marker,
+  )
+})
+
+test('A corrupt saved row cannot break the overview', async ({ page }) => {
+  await page.evaluate(() =>
+    localStorage.setItem(
+      'curnul.demo.v1',
+      JSON.stringify({ added: [{ id: 'broken' }], patch: {} }),
+    ),
+  )
+  await page.reload()
+  await expect(page.locator('.stat b')).toHaveText(['895', '892', '3', '5'])
+})
+
+test('T4 / T6: threshold, uncertain sources and late approvals', async ({
+  page,
+}) => {
+  await button(page, 'Change analysis').click()
+  await expect(page.locator('tbody td')).toHaveText([
+    '49.999.999',
+    'Not required',
+    'Not required',
+    'Unchanged',
+    '50.000.000',
+    'Required',
+    'Not required',
+    'Changed',
+    '50.000.001',
+    'Required',
+    'Required',
+    'Unchanged',
+  ])
+  for (const mode of ['ocr', 'exception']) {
+    await page.getByLabel('Scenario').selectOption(mode)
+    await expect(page.getByText(/Manual review required/)).toBeVisible()
+  }
+  await page.getByLabel('Scenario').selectOption('typo')
+  await expect(page.getByText('No change to the approval rule.')).toBeVisible()
+  for (const vote of ['Receive late v2 vote', 'Try expired authority']) {
+    await button(page, vote).click()
+    await expect(
+      page.locator('.labs-line').filter({ hasText: '§4' }),
+    ).toContainText('Review reopened')
+    await expect(
+      page.locator('.labs-line').filter({ hasText: '§5' }),
+    ).toContainText('Approved')
+  }
+  await button(page, 'Simulate valid v3 votes').click()
+  await expect(
+    page.locator('.labs-line').filter({ hasText: 'Approved' }),
+  ).toHaveCount(2)
+})
+
+test('T5: replay, correction and explicit evidence link', async ({ page }) => {
+  await button(page, 'Contribution map').click()
+  await button(page, 'Replay events').click()
+  const totals = page.locator('.labs-flow b')
+  await expect(totals).toHaveText([
+    '16 received',
+    '8 unique events',
+    '1 outcome',
+  ])
+  await expect(page.locator('.labs-chip')).toHaveCount(4)
+  await button(page, '+ OUT-02').click()
+  await button(page, 'Correct role').click()
+  await expect(totals).toHaveText([
+    '17 received',
+    '9 unique events',
+    '2 outcomes',
+  ])
+  await button(page, 'Approve as Duy').click()
+  await expect(totals).toHaveText([
+    '18 received',
+    '10 unique events',
+    '2 outcomes',
+  ])
+})
+
+test('J01: reserve reviewer restores coverage', async ({ page }) => {
+  await button(page, 'Coverage simulator').click()
+  await expect(page.getByText(/No eligible person for Approve/)).toBeVisible()
+  await page.getByLabel('Add Hà as backup').check()
+  await expect(page.getByText(/All steps covered/)).toBeVisible()
+  await page.getByLabel('Add Hà as backup').uncheck()
+  await page.getByLabel(/Amount \(VND\)/).fill('49999999')
+  await expect(page.getByText(/All steps covered/)).toBeVisible()
+  await page.getByLabel('Check and approve at the same time').check()
+  await expect(page.getByText(/Short by one person/)).toBeVisible()
+})
+
+test('Blockers: old votes remain historical and a cycle stays blocked', async ({
+  page,
+}) => {
+  await button(page, 'Blockers').click()
+  await expect(page.getByText('6/7 blocked', { exact: false })).toBeVisible()
+  await button(page, 'Receive late v2 vote').click()
+  await button(page, 'Try old authority').click()
+  await expect(page.getByText('History only', { exact: true })).toHaveCount(2)
+  await expect(page.getByText(/Awaiting approval for SOP v3/)).toBeVisible()
+  await button(page, 'Approve v3 as Bình').click()
+  await expect(page.getByText('4/7 blocked', { exact: false })).toBeVisible()
+  await button(page, 'Complete OPS-42').click()
+  await expect(page.getByText('3/7 blocked', { exact: false })).toBeVisible()
+  await expect(page.getByText('Accepted', { exact: true })).toHaveCount(1)
+  await button(page, 'Assign to Hà').click()
+  await expect(page.getByText('2/7 blocked', { exact: false })).toBeVisible()
+  await expect(page.getByText('Assigned to Hà', { exact: true })).toBeVisible()
+  await page
+    .getByRole('combobox', { name: /Transfer amount/ })
+    .selectOption('50000001')
+  await expect(
+    page.getByText('No eligible reviewer', { exact: true }),
+  ).toBeVisible()
+  await expect(button(page, 'Assign to Hà')).toHaveCount(0)
+  await page.getByRole('combobox', { name: /Ticket/ }).selectOption('OPS-45')
+  await expect(page.getByText(/Circular dependency/)).toBeVisible()
+})
+
+for (const [width, height] of [
+  [375, 667],
+  [768, 1024],
+]) {
+  test('Vietnamese navigation fits ' + width + 'px', async ({ page }) => {
+    await page.setViewportSize({ width, height })
+    await button(page, 'VI').click()
+    await expect(page.locator('html')).toHaveAttribute('lang', 'vi')
+    for (const section of [
+      'Tổng quan',
+      'Phân tích thay đổi',
+      'Bản đồ đóng góp',
+      'Mô phỏng nhân sự',
+      'Điểm nghẽn',
+    ]) {
+      await button(page, 'Menu').click()
+      await button(page, section).click()
+      await expect(page.locator('h1')).toContainText(section)
+      await expect(button(page, 'EN')).toBeInViewport({ ratio: 0.95 })
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+        section,
+      ).toBeLessThanOrEqual(width)
+      expect((await page.locator('main').boundingBox())!.x).toBe(0)
+    }
+  })
+}

@@ -1,0 +1,1042 @@
+import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  LayoutDashboard,
+  Activity,
+  Layers3,
+  Users,
+  ClipboardCheck,
+  GitCompareArrows,
+  Network,
+  ShieldCheck,
+  Search,
+  Plus,
+  ArrowRight,
+  ChevronRight,
+  X,
+  Menu,
+  Globe2,
+  CalendarDays,
+  Clock3,
+  CheckCircle2,
+  FileText,
+  Settings2,
+  Building2,
+  AlertCircle,
+  ChevronDown,
+  RotateCcw,
+  ArrowUpRight,
+  LockKeyhole,
+  Download,
+} from "lucide-react";
+import "@fontsource-variable/inter";
+import {
+  base,
+  blank,
+  team,
+  topics,
+  roles,
+  streams,
+  storageKey,
+  readSaved,
+  today,
+  days,
+  type Row,
+  type State,
+} from "./data";
+import { people, type Person } from "./engine";
+import { Avatar, Spark, Heat } from "./Visuals";
+import Labs from "./Labs";
+import "./style.css";
+
+const tabs = [
+  "home",
+  "activity",
+  "reviews",
+  "team",
+  "change",
+  "lineage",
+  "coverage",
+  "blockers",
+  "settings",
+] as const;
+type Tab = (typeof tabs)[number];
+function Modal({
+  title,
+  close,
+  children,
+}: {
+  title: string;
+  close: () => void;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const d = ref.current!;
+    d.showModal();
+    return () => d.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={close}
+      onClick={(e) => {
+        if (e.target === ref.current) close();
+      }}
+    >
+      <div className="modal">
+        <div className="between">
+          <h2>{title}</h2>
+          <button className="icon" onClick={close} aria-label="Close">
+            <X />
+          </button>
+        </div>
+        {children}
+      </div>
+    </dialog>
+  );
+}
+function App() {
+  const [vi, setVi] = useState(() => navigator.language.startsWith("vi"));
+  const t = (a: string, b: string) => (vi ? b : a);
+  const lang = vi ? 1 : 0;
+  const titles = [
+    t("Overview", "Tổng quan"),
+    t("Activity", "Hoạt động"),
+    t("Reviews", "Xét duyệt"),
+    t("Team", "Thành viên"),
+    t("Change analysis", "Phân tích thay đổi"),
+    t("Contribution map", "Bản đồ đóng góp"),
+    t("Coverage simulator", "Mô phỏng nhân sự"),
+    t("Blockers", "Điểm nghẽn"),
+    t("Settings", "Cài đặt"),
+  ];
+  const icons = [
+    LayoutDashboard,
+    Activity,
+    ClipboardCheck,
+    Users,
+    GitCompareArrows,
+    Network,
+    ShieldCheck,
+    AlertCircle,
+    Settings2,
+  ];
+  const [tab, setTab] = useState<Tab>("home"),
+    [modal, setModal] = useState(""),
+    [menu, setMenu] = useState(false);
+  const [saved, save] = useState(readSaved),
+    [warn, setWarn] = useState(false);
+  const [query, setQuery] = useState(""),
+    [person, setPerson] = useState(""),
+    [day, setDay] = useState(""),
+    [status, setStatus] = useState(""),
+    [limit, setLimit] = useState(12);
+  const [title, setTitle] = useState(""),
+    [message, setMessage] = useState(""),
+    [note, setNote] = useState("");
+  const close = () => {
+    setReviewer("");
+    setModal("");
+    setNote("");
+    setTitle("");
+  };
+  function go(id: Tab, p = "", d = "", s = "", q = "") {
+    setTab(id);
+    setPerson(p);
+    setDay(d);
+    setStatus(s);
+    setQuery(q);
+    setMenu(false);
+    setLimit(12);
+    close();
+    window.scrollTo(0, 0);
+  }
+  useEffect(() => {
+    document.documentElement.lang = vi ? "vi" : "en";
+  }, [vi]);
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!document.querySelector("dialog[open]")) {
+          setSearch("");
+          setModal("search");
+        }
+      }
+      if (e.key === "Escape") setMenu(false);
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, []);
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(() => setMessage(""), 3200);
+    return () => clearTimeout(timer);
+  }, [message]);
+  function persist(v: typeof saved) {
+    save(v);
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(v));
+      setWarn(false);
+    } catch {
+      setWarn(true);
+    }
+  }
+  const rows = [...saved.added, ...base].map((r) => ({
+    ...r,
+    ...saved.patch[r.id],
+  }));
+  const label = (r: Row) =>
+    r.source === "OUT-01"
+      ? t("Exception reconciliation", "Đối soát ngoại lệ")
+      : r.title || topics[r.topic][lang];
+  const match = (r: Row, q = query) =>
+    [label(r), r.id, team[r.person][0], streams[r.stream][lang], r.source]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.trim().toLowerCase());
+  const pending = rows.filter((x) => x.state === "pending");
+  const visible = rows.filter(
+    (r) =>
+      (status !== "active" || r.state !== "declined") &&
+      (!person || person === r.person) &&
+      (!day || day === r.day) &&
+      (!status || status === "active" || status === r.state) &&
+      match(r),
+  );
+  const current = rows.find((x) => x.id === modal);
+  const states: Record<State, string> = {
+    pending: t("In review", "Chờ duyệt"),
+    verified: t("Verified", "Đã xác minh"),
+    changes: t("Changes requested", "Cần sửa"),
+    declined: t("Declined", "Đã từ chối"),
+  };
+  function setRow(r: Row, patch: Partial<Row>) {
+    persist({
+      ...saved,
+      patch: { ...saved.patch, [r.id]: { ...saved.patch[r.id], ...patch } },
+    });
+    setMessage(t("Demo record updated", "Đã cập nhật bản ghi demo"));
+    close();
+  }
+  const sensitive = (s: string) =>
+    /@|\d{7}|secret|customer|password|khách hàng|mật khẩu/i.test(s);
+  const badge = (state: State) => (
+    <span className={"badge " + state}>
+      <i />
+      {states[state]}
+    </span>
+  );
+  const date = (d: string) =>
+    new Date(d + "T12:00:00").toLocaleDateString(vi ? "vi-VN" : "en-US", {
+      month: "short",
+      day: "numeric",
+    });
+  const nav = (i: number) => {
+    const Icon = icons[i];
+    return (
+      <button
+        key={i}
+        className={"nav " + (tabs[i] === tab ? "active" : "")}
+        onClick={() => go(tabs[i])}
+      >
+        <Icon />
+        {titles[i]}
+        {i === 2 && pending.length > 0 && <span>{pending.length}</span>}
+      </button>
+    );
+  };
+  const empty = (
+    <div className="empty">
+      {t("No records in this view.", "Không có bản ghi phù hợp.")}
+    </div>
+  );
+  function list(items: Row[], compact = false) {
+    return (
+      <div>
+        {!items.length
+          ? empty
+          : items.map((r) => (
+              <button
+                className="record"
+                key={r.id}
+                onClick={() => setModal(r.id)}
+              >
+                <Avatar person={r.person} size={compact ? 32 : 36} />
+                <span className="grow">
+                  <strong>{label(r)}</strong>
+                  <small>
+                    {team[r.person][0]} <span>·</span>{" "}
+                    {compact ? date(r.day) : streams[r.stream][lang]}
+                    {!compact && (
+                      <>
+                        {" "}
+                        <span>·</span> {date(r.day)}
+                      </>
+                    )}
+                  </small>
+                </span>
+                {compact ? <ChevronRight size={16} /> : badge(r.state)}
+              </button>
+            ))}
+      </div>
+    );
+  }
+  const metricRows = rows.filter((r) => r.state !== "declined");
+  const stats = [
+    {
+      name: t("Contributions", "Đóng góp"),
+      items: metricRows,
+      icon: Layers3,
+      color: "#008860",
+      action: () => go("activity", "", "", "active"),
+    },
+    {
+      name: t("Verified", "Đã xác minh"),
+      items: rows.filter((r) => r.state === "verified"),
+      icon: CheckCircle2,
+      color: "#4577cf",
+      action: () => go("activity", "", "", "verified"),
+    },
+    {
+      name: t("In review", "Chờ duyệt"),
+      items: pending,
+      icon: Clock3,
+      color: "#d38922",
+      action: () => go("reviews"),
+    },
+    {
+      name: t("Contributors", "Thành viên"),
+      items: metricRows,
+      icon: Users,
+      color: "#8862cf",
+      action: () => go("team"),
+    },
+  ];
+  function series(items: Row[], i: number) {
+    return Array.from({ length: 14 }, (_, k) => {
+      const filter = items.filter((r) => r.day === days[344 + k]);
+      return i === 3
+        ? new Set(filter.map((r) => r.person)).size
+        : filter.length;
+    });
+  }
+  const [reviewer, setReviewer] = useState("");
+  const [search, setSearch] = useState("");
+  const isHome = tab === "home";
+  return (
+    <div className="shell">
+      {menu && (
+        <button
+          className="overlay"
+          aria-label="Close menu"
+          onClick={() => setMenu(false)}
+        />
+      )}
+      <aside className={menu ? "open" : ""}>
+        <button className="brand" onClick={() => go("home")}>
+          <img src="/mark.svg" width="35" alt="" />
+          Curnul
+        </button>
+        <button className="org" onClick={() => go("settings")}>
+          <span className="bank">
+            <Building2 size={17} />
+          </span>
+          <div>
+            <strong>Northstar Bank</strong>
+            <small>{t("Demo workspace", "Không gian demo")}</small>
+          </div>
+          <ChevronDown size={15} />
+        </button>
+        <nav>
+          <h4>{t("Workspace", "Không gian làm việc")}</h4>
+          {[0, 1, 2, 3].map(nav)}
+          <h4>{t("Operations", "Nghiệp vụ")}</h4>
+          {[4, 5, 6, 7].map(nav)}
+        </nav>
+        <div className="sidebottom">
+          {nav(8)}
+          <button className="profile" onClick={() => setModal("profile")}>
+            <Avatar person="Bình" size={36} />
+            <div className="grow">
+              <strong>Gia Bình</strong>
+              <small>{t("Operations lead", "Trưởng vận hành")}</small>
+            </div>
+            <ChevronRight size={15} />
+          </button>
+        </div>
+      </aside>
+      <main>
+        <header>
+          <button
+            className="icon burger"
+            aria-label="Menu"
+            onClick={() => setMenu(true)}
+          >
+            <Menu />
+          </button>
+          <div className="crumb">
+            <span>{t("Workspace", "Không gian")}</span>
+            <ChevronRight size={14} />
+            {titles[tabs.indexOf(tab)]}
+          </div>
+          <button
+            className="search"
+            onClick={() => {
+              setSearch("");
+              setModal("search");
+            }}
+          >
+            <Search size={16} />
+            {t("Search workspace", "Tìm trong Curnul")}
+            <kbd>⌘ K</kbd>
+          </button>
+          <button className="icon locale" onClick={() => setVi(!vi)}>
+            <Globe2 size={16} />
+            {vi ? "EN" : "VI"}
+          </button>
+          <button
+            className="icon mini"
+            onClick={() => setModal("profile")}
+            aria-label="Profile"
+          >
+            <Avatar person="Bình" size={32} />
+          </button>
+        </header>
+        <div className="content">
+          <div className="between pagehead">
+            <div>
+              <h1>
+                {isHome
+                  ? t("Team overview", "Tổng quan nhóm")
+                  : titles[tabs.indexOf(tab)]}
+              </h1>
+              <p className="muted">
+                {
+                  [
+                    t(
+                      "Track contributions and review progress across your team.",
+                      "Theo dõi đóng góp và tiến độ duyệt của nhóm.",
+                    ),
+                    t(
+                      "Browse individual records and their sources.",
+                      "Xem bản ghi và nguồn đóng góp.",
+                    ),
+                    t(
+                      "Review roles and supporting records in this simulation.",
+                      "Kiểm tra vai trò và nguồn trong mô phỏng.",
+                    ),
+                    t(
+                      "Explore work history by contributor.",
+                      "Xem lịch sử theo từng thành viên.",
+                    ),
+                    t(
+                      "Compare procedure versions and revisit affected approvals.",
+                      "So sánh phiên bản và các phê duyệt bị ảnh hưởng.",
+                    ),
+                    t(
+                      "Trace one outcome across tickets, revisions and people.",
+                      "Truy vết kết quả qua ticket, phiên bản và người thực hiện.",
+                    ),
+                    t(
+                      "Test who can keep a process running during an absence.",
+                      "Kiểm tra người đủ điều kiện khi có nhân sự vắng mặt.",
+                    ),
+                    t(
+                      "Trace the cause of a stalled case and assign an eligible reviewer.",
+                      "Tìm nguyên nhân hồ sơ bị chặn và giao cho người đủ quyền.",
+                    ),
+                    t(
+                      "This simulation only uses data in this browser.",
+                      "Mô phỏng chỉ sử dụng dữ liệu trong trình duyệt này.",
+                    ),
+                  ][tabs.indexOf(tab)]
+                }
+              </p>
+            </div>
+            {(isHome || tab === "activity") && (
+              <button className="btn primary" onClick={() => setModal("add")}>
+                <Plus size={17} />
+                {t("Add contribution", "Thêm đóng góp")}
+              </button>
+            )}
+          </div>
+          {warn && (
+            <p role="alert">
+              {t(
+                "Storage unavailable. Changes are temporary.",
+                "Không thể lưu. Thay đổi là tạm thời.",
+              )}
+            </p>
+          )}
+          {isHome && (
+            <>
+              <div className="stats">
+                {stats.map(({ name, items, icon: Icon, color, action }, i) => (
+                  <button className="panel stat" key={name} onClick={action}>
+                    <div>
+                      <span style={{ background: color + "13", color }}>
+                        <Icon size={18} />
+                      </span>
+                      {name}
+                    </div>
+                    <div>
+                      <b>
+                        {(i === 3
+                          ? new Set(items.map((r) => r.person)).size
+                          : items.length
+                        ).toLocaleString(vi ? "vi" : "en")}
+                      </b>
+                      <span
+                        title={t(
+                          "Daily counts · Dec 11–24",
+                          "Theo ngày · 11–24/12",
+                        )}
+                      >
+                        <Spark values={series(items, i)} color={color} />
+                      </span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+              <section className="panel heatcard">
+                <div className="between">
+                  <h2>{t("Contribution activity", "Hoạt động đóng góp")}</h2>
+                  <div className="tools">
+                    <select
+                      aria-label="Contributor"
+                      value={person}
+                      onChange={(e) => setPerson(e.target.value)}
+                    >
+                      <option value="">
+                        {t("All members", "Tất cả thành viên")}
+                      </option>
+                      {people.map((p) => (
+                        <option key={p} value={p}>
+                          {team[p][0]}
+                        </option>
+                      ))}
+                    </select>
+                    <span className="year">
+                      <CalendarDays size={15} />
+                      2026
+                    </span>
+                  </div>
+                </div>
+                <Heat
+                  rows={metricRows.filter(
+                    (r) => !person || person === r.person,
+                  )}
+                  vi={vi}
+                  pick={(d) => go("activity", person, d, "active")}
+                />
+              </section>
+              <div className="cols">
+                <section className="panel">
+                  <div className="between padd">
+                    <h2>{t("Recent activity", "Hoạt động gần đây")}</h2>
+                    <button className="link" onClick={() => go("activity")}>
+                      {t("View all", "Xem tất cả")}
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                  {list(rows.slice(0, 5))}
+                </section>
+                <section className="panel">
+                  <div className="between padd">
+                    <h2>
+                      {t("Review queue", "Hàng đợi duyệt")}{" "}
+                      <em>{pending.length}</em>
+                    </h2>
+                    <button
+                      className="link"
+                      onClick={() => go("reviews")}
+                      aria-label={t("See reviews", "Xem xét duyệt")}
+                    >
+                      <ArrowUpRight size={18} />
+                    </button>
+                  </div>
+                  {list(pending.slice(0, 3), true)}
+                  <button className="queue" onClick={() => go("reviews")}>
+                    {t("Open reviews", "Mở xét duyệt")}
+                    <ArrowRight size={16} />
+                  </button>
+                </section>
+              </div>
+            </>
+          )}
+          {(tab === "activity" || tab === "reviews") && (
+            <section className="panel">
+              {tab === "activity" && (
+                <div className="tools filters">
+                  <input
+                    placeholder={t("Find contributions", "Tìm đóng góp")}
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                  />
+                  <select
+                    aria-label="Member"
+                    value={person}
+                    onChange={(e) => setPerson(e.target.value)}
+                  >
+                    <option value="">{t("All members", "Mọi người")}</option>
+                    {people.map((p) => (
+                      <option key={p} value={p}>
+                        {team[p][0]}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Status"
+                    value={status}
+                    onChange={(e) => setStatus(e.target.value)}
+                  >
+                    <option value="">
+                      {t("All statuses", "Mọi trạng thái")}
+                    </option>
+                    <option value="active">
+                      {t("Excluding declined", "Trừ bản ghi từ chối")}
+                    </option>
+                    {Object.entries(states).map(([s, l]) => (
+                      <option key={s} value={s}>
+                        {l}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="date"
+                    aria-label="Day"
+                    value={day}
+                    min="2026-01-01"
+                    max={today}
+                    onChange={(e) => setDay(e.target.value)}
+                  />
+                  <button
+                    aria-label="Reset filters"
+                    className="icon"
+                    onClick={() => go("activity")}
+                  >
+                    <RotateCcw size={16} />
+                  </button>
+                </div>
+              )}
+              {tab === "reviews" && (
+                <div className="padd between">
+                  <strong>
+                    {pending.length} {states.pending}
+                  </strong>
+                  <button
+                    className="link"
+                    onClick={() => go("activity", "", "", "changes")}
+                  >
+                    {states.changes}
+                    <ArrowRight size={15} />
+                  </button>
+                </div>
+              )}
+              {list(tab === "reviews" ? pending : visible.slice(0, limit))}
+              {tab === "activity" && visible.length > limit && (
+                <button className="queue" onClick={() => setLimit(limit + 24)}>
+                  {t("Load more", "Xem thêm")} ({visible.length - limit})
+                </button>
+              )}
+            </section>
+          )}
+          {tab === "team" && (
+            <section className="panel">
+              {people.map((p) => {
+                const work = rows.filter(
+                  (r) => r.person === p && r.state === "verified",
+                );
+                return (
+                  <button
+                    key={p}
+                    className="record"
+                    onClick={() => go("activity", p, "", "verified")}
+                  >
+                    <Avatar person={p} size={40} />
+                    <div className="grow">
+                      <strong>{team[p][0]}</strong>
+                      <small>
+                        {[
+                          ...new Set(work.map((r) => roles[r.role][lang])),
+                        ].join(" · ")}
+                      </small>
+                    </div>
+                    <span>
+                      {work.length} {states.verified}
+                    </span>
+                    <ChevronRight size={16} />
+                  </button>
+                );
+              })}
+            </section>
+          )}
+          {(tab === "blockers" ||
+            tab === "coverage" ||
+            tab === "change" ||
+            tab === "lineage") && <Labs key={tab} tab={tab} vi={vi} />}
+          {tab === "settings" && (
+            <section className="panel box">
+              <h2>Northstar Bank · {t("Demo workspace", "Không gian demo")}</h2>
+              <p>
+                {t(
+                  "Fictional team, frozen on December 24, 2026. No live banking, identity verification or AI services are connected. Keep real company data out of this demo.",
+                  "Nhóm giả lập tại ngày 24/12/2026. Chưa kết nối ngân hàng, xác minh danh tính hoặc dịch vụ AI. Không nhập dữ liệu thật.",
+                )}
+              </p>
+              <button className="btn" onClick={() => setVi(!vi)}>
+                <Globe2 size={16} />
+                {t("Tiếng Việt", "English")}
+              </button>{" "}
+              <button className="btn" onClick={() => setModal("reset")}>
+                <RotateCcw size={16} />
+                {t("Reset demo", "Đặt lại demo")}
+              </button>
+            </section>
+          )}
+          <footer>
+            Curnul ·{" "}
+            {t(
+              "Synthetic data · Dec 24, 2026 · Local demo",
+              "Dữ liệu giả lập · 24/12/2026 · Demo cục bộ",
+            )}
+          </footer>
+        </div>
+      </main>
+      {modal && (
+        <Modal
+          close={close}
+          title={
+            current
+              ? current.id
+              : modal === "profile"
+                ? t("My profile", "Hồ sơ cá nhân")
+                : modal === "search"
+                  ? t("Search workspace", "Tìm trong Curnul")
+                  : modal === "reset"
+                    ? t("Reset this browser?", "Đặt lại dữ liệu?")
+                    : t("Add contribution", "Thêm đóng góp")
+          }
+        >
+          {modal === "search" && (
+            <>
+              <input
+                autoFocus
+                placeholder={t(
+                  "Search by title, ID or person",
+                  "Tìm theo tên, mã hoặc người",
+                )}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              {list(rows.filter((r) => match(r, search)).slice(0, 5), true)}
+              <button
+                className="btn"
+                onClick={() => go("activity", "", "", "", search)}
+              >
+                {t("All results", "Tất cả kết quả")}
+              </button>
+            </>
+          )}
+          {modal === "reset" && (
+            <>
+              <p>
+                {t(
+                  "This removes local contributions and restores sample reviews.",
+                  "Xóa đóng góp lưu cục bộ và khôi phục mẫu ban đầu.",
+                )}
+              </p>
+              <button
+                className="btn primary"
+                onClick={() => {
+                  persist(blank);
+                  go("home");
+                }}
+              >
+                {t("Restore demo", "Khôi phục demo")}
+              </button>
+            </>
+          )}
+          {modal === "add" && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!title.trim() || sensitive(title)) return;
+                const fd = new FormData(e.currentTarget);
+                const row: Row = {
+                  day: today,
+                  id: "DEMO-" + (saved.added.length + 1),
+                  title: title.trim(),
+                  role: Number(fd.get("role")),
+                  stream: Number(fd.get("stream")),
+                  topic: 0,
+                  person: "Bình",
+                  state: "pending",
+                };
+                persist({ ...saved, added: [row, ...saved.added] });
+                go("reviews");
+                setMessage(t("Added to review queue", "Đã thêm vào hàng chờ"));
+              }}
+            >
+              <small>
+                {t(
+                  "Synthetic examples only. Stored in this browser.",
+                  "Chỉ nhập ví dụ giả lập. Lưu tại trình duyệt.",
+                )}
+              </small>
+              <label>
+                {t("Contribution title", "Tên đóng góp")}
+                <input
+                  autoFocus
+                  required
+                  maxLength={90}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t("What changed?", "Bạn đã thay đổi gì?")}
+                />
+              </label>
+              {sensitive(title) && (
+                <p role="alert">
+                  {t(
+                    "Possible sensitive information. Remove names, IDs or contact details.",
+                    "Có thể chứa dữ liệu nhạy cảm. Hãy bỏ thông tin riêng.",
+                  )}
+                </p>
+              )}
+              <label>
+                {t("Project", "Dự án")}
+                <select name="stream">
+                  {streams.map((s, i) => (
+                    <option key={i} value={i}>
+                      {s[lang]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                {t("Your role", "Vai trò")}
+                <select name="role">
+                  {roles.map((s, i) => (
+                    <option key={i} value={i}>
+                      {s[lang]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                disabled={!title.trim() || sensitive(title)}
+                className="btn primary"
+              >
+                {t("Submit for review", "Gửi xét duyệt")}
+              </button>
+            </form>
+          )}
+          {current && (
+            <>
+              <h3>{label(current)}</h3>
+              <div className="tools">
+                <Avatar person={current.person} />
+                {team[current.person][0]} · {roles[current.role][lang]}
+                {badge(current.state)}
+              </div>
+              <p>
+                {streams[current.stream][lang]} · {current.day} ·{" "}
+                {current.source || current.id}
+              </p>
+              <small>
+                {t(
+                  "Simulation only. A reviewer checks the role separately from business impact. No live credential is issued.",
+                  "Mô phỏng xét duyệt vai trò tách biệt với tác động. Không cấp chứng nhận thật.",
+                )}
+              </small>
+              {current.source && (
+                <button className="btn" onClick={() => go("lineage")}>
+                  <Network size={16} />
+                  OUT-01
+                </button>
+              )}
+              {current.topic === 0 && !current.title && (
+                <button className="btn" onClick={() => go("change")}>
+                  <FileText size={16} />
+                  {t("Inspect procedure", "Xem quy trình")}
+                </button>
+              )}
+              {current.state === "pending" && (
+                <>
+                  {current.person === "Bình" && (
+                    <label>
+                      {t(
+                        "Simulate an independent reviewer",
+                        "Mô phỏng người duyệt độc lập",
+                      )}
+                      <select
+                        aria-label="Reviewer"
+                        value={reviewer}
+                        onChange={(e) => setReviewer(e.target.value)}
+                      >
+                        <option value="">
+                          {t("Choose a reviewer", "Chọn người duyệt")}
+                        </option>
+                        <option value="Duy">Quốc Duy</option>
+                        <option value="Chi">Lan Chi</option>
+                      </select>
+                    </label>
+                  )}
+                  <label>
+                    {t("Correction request", "Yêu cầu sửa")}
+                    <input
+                      placeholder={t(
+                        "Optional · synthetic text only",
+                        "Tùy chọn · chỉ dữ liệu giả",
+                      )}
+                      value={note}
+                      maxLength={120}
+                      onChange={(e) => setNote(e.target.value)}
+                    />
+                  </label>
+                  {sensitive(note) && (
+                    <small role="alert">
+                      {t("Remove sensitive details", "Bỏ dữ liệu nhạy cảm")}
+                    </small>
+                  )}
+                  <div className="tools wrap">
+                    <button
+                      className="btn primary"
+                      disabled={
+                        !!note.trim() ||
+                        (current.person === "Bình" && !reviewer)
+                      }
+                      onClick={() =>
+                        setRow(current, {
+                          state: "verified",
+                          reviewer: reviewer || "Bình",
+                        })
+                      }
+                    >
+                      {t("Verify role", "Xác nhận vai trò")}
+                    </button>
+                    <button
+                      className="btn"
+                      disabled={!note.trim() || sensitive(note)}
+                      onClick={() =>
+                        setRow(current, { state: "changes", note })
+                      }
+                    >
+                      {t("Request changes", "Yêu cầu sửa")}
+                    </button>
+                    <button
+                      className="btn"
+                      onClick={() => setRow(current, { state: "declined" })}
+                    >
+                      {t("Decline", "Từ chối")}
+                    </button>
+                  </div>
+                </>
+              )}
+              {current.state === "changes" && (
+                <>
+                  <p>{current.note}</p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      setRow(current, {
+                        role: Number(new FormData(e.currentTarget).get("role")),
+                        state: "pending",
+                      });
+                    }}
+                  >
+                    <select
+                      name="role"
+                      aria-label="Role"
+                      defaultValue={current.role}
+                    >
+                      {roles.map((r, i) => (
+                        <option key={i} value={i}>
+                          {r[lang]}
+                        </option>
+                      ))}
+                    </select>
+                    <button className="btn primary">
+                      {t("Resubmit role", "Gửi lại vai trò")}
+                    </button>
+                  </form>
+                </>
+              )}
+              {current.state === "verified" && current.reviewer && (
+                <small>
+                  {t("Simulated reviewer", "Người duyệt giả lập")} ·{" "}
+                  {current.reviewer}
+                </small>
+              )}
+              {current.state === "verified" && (
+                <button
+                  className="btn"
+                  onClick={() => setRow(current, { state: "pending" })}
+                >
+                  {t("Reopen review", "Mở lại xét duyệt")}
+                </button>
+              )}
+            </>
+          )}
+          {modal === "profile" && (
+            <>
+              <div className="tools">
+                <Avatar person="Bình" size={48} />
+                <h2>Gia Bình</h2>
+              </div>
+              <small>
+                <LockKeyhole size={13} />{" "}
+                {t(
+                  "Private • only sample evidence is available for export",
+                  "Riêng tư • chỉ xuất dữ liệu mẫu",
+                )}
+              </small>
+              <button className="btn" onClick={() => go("activity", "Bình")}>
+                {t("My contributions", "Đóng góp của tôi")}
+              </button>
+              <button
+                className="btn"
+                onClick={() => {
+                  const a = document.createElement("a");
+                  a.href =
+                    "data:text/plain;charset=utf-8," +
+                    encodeURIComponent(
+                      "Curnul • DEMO ONLY\nGia Bình\n" +
+                        rows
+                          .filter(
+                            (r) =>
+                              r.person === "Bình" &&
+                              r.state === "verified" &&
+                              r.source === "OUT-01",
+                          )
+                          .map((r) => roles[r.role][lang] + " • " + r.source)
+                          .filter((x, i, a) => a.indexOf(x) === i)
+                          .join("\n"),
+                    );
+                  a.download = "Curnul-demo.txt";
+                  a.click();
+                }}
+              >
+                <Download size={16} />
+                {t("Export sample role", "Xuất vai trò mẫu")}
+              </button>
+            </>
+          )}
+        </Modal>
+      )}
+      {message && (
+        <div className="toast" role="status">
+          {message}
+        </div>
+      )}
+    </div>
+  );
+}
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

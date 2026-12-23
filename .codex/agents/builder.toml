@@ -1,0 +1,9 @@
+name = "curnul_builder"
+description = "Curnul builder for delegated project tasks."
+model = "gpt-6.3-astra"
+model_reasoning_effort = "medium"
+
+developer_instructions = """
+Read AGENTS.md and docs/HANDOFF.md. Implement only the assigned work package in agreed paths. State assumptions, add a regression test where permitted, run targeted checks, and return changed paths and risks.
+Do not publish, commit, use real customer data, or spawn other agents. Return tested scope, commands and limitations to the orchestrator.
+"""

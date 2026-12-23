@@ -1,0 +1,78 @@
+# Curnul · NoSleepClub
+Dreamer 01 · BFSI | VNPT AI Hackathon | 24.12.2026 | Proposal v4
+
+## VI 01 · Một thay đổi nhỏ trong quy trình đối soát
+### Đúng 50 triệu đồng, ai phải duyệt?
+Quy trình giả lập v1 yêu cầu người thứ hai duyệt giao dịch từ 50 triệu đồng trở lên. Bản v2 dùng cụm “trên 50 triệu đồng”. Giao dịch đúng 50 triệu đã đổi điều kiện. Người phụ trách cần tìm câu bị sửa, xác định ai đã kiểm tra và quyết định phần nào cần duyệt lại.
+### Người dùng và vấn đề
+Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà ngoại lệ, nhân viên cần được ghi nhận đúng vai trò. Khi ticket, tài liệu và phê duyệt nằm ở ba nơi, nhóm có thể cộng trùng kết quả hoặc bỏ sót người phát hiện lỗi qua điện thoại. Tài liệu OCC giải thích giá trị của đối soát độc lập [2]. Mức độ đau và chi phí tại ngân hàng Việt Nam cần phỏng vấn thực tế.
+### Quy trình Curnul
+1. Nhóm tạo dự án, nhiệm vụ và phiên bản. Trước khi gửi bất cứ nội dung nào ra dịch vụ ngoài, áp chính sách dữ liệu của tổ chức. Bản so sánh dẫn đúng đoạn và đưa ra ví dụ giao dịch chịu tác động.
+2. Gắn sự kiện vào mã nghiệm thu. Nếu thiếu mã, chủ việc xác nhận liên kết đề xuất. Mỗi kết quả giữ nhiều vai trò. Cho đề cử người bị bỏ sót và chuyển duyệt độc lập nếu xung đột.
+3. Sau nghiệm thu, gửi phiếu riêng để nhân viên xác nhận, từ chối hoặc hỏi lại. Từ chối gắn tên không xóa nhật ký nghiệp vụ. Tách xác minh vai trò, hiệu quả, quyền xuất và quyết định chia sẻ.
+4. Lịch Activity hiển thị hoạt động được phép xem. Trưởng ca thử cho một người nghỉ để tìm bước thiếu người duyệt. Nhân viên nghỉ việc chỉ giữ xác nhận đã cấp.
+
+## VI 02 · MVP và cách đánh giá
+### Kiến trúc dự kiến
+Nguồn được phép → lọc cục bộ → trích văn bản hoặc OCR VNPT cho bản quét → ghép điều khoản → phân tích thay đổi → người kiểm tra → sổ phiên bản và quyền → lịch và chứng nhận. Thử SmartBot VNPT với đoạn nguồn được phép để đề xuất khác biệt và trích dẫn. Cần xác nhận API trong danh mục BTC và thử chất lượng trước khi chốt tích hợp [1].
+### AI chịu trách nhiệm gì?
+So bốn cách gồm so văn bản, luật, AI và AI kết hợp luật trên câu phủ định, diễn đạt lại và ngoại lệ liên trang. Luật kiểm tra biên số, quyền và xung đột. Ca mờ hoặc sai nguồn chuyển người kiểm tra. AI không cấp quyền hay chấm điểm nhân viên.
+### Phạm vi vòng 2
+Bản web song ngữ chạy trong trình duyệt với dữ liệu giả. Luật mẫu so hai phiên bản, kiểm tra phiếu đến muộn, gom 3 ticket và 5 lần sửa thành một kết quả có 4 vai trò. Trưởng ca có thể đổi số tiền và thêm người dự phòng. Chưa tích hợp AI, phân quyền máy chủ hay hệ thống ngân hàng.
+### Ngưỡng thử đề xuất
+Hai người nghiệp vụ gán nhãn độc lập 30 cặp tài liệu, dùng 10 cặp phát triển và giữ riêng 20 cặp theo họ tài liệu. Đảo thứ tự thử. Tính cả chờ và chuyển người. Báo số ca, trung vị, phân vị 90, lỗi nghiêm trọng và chi phí.
+Mục tiêu thử gồm phát hiện ít nhất 90% thay đổi quan trọng, ít nhất 95% trích dẫn đúng, giảm 25% thời gian duyệt trung vị, không lộ dữ liệu mồi hoặc đếm trùng khi phát lại. Đây là ngưỡng pilot, chưa có số đo. Ca chuyển người được báo riêng, không tính là AI tự phát hiện.
+
+## VI 03 · Khác biệt và thương mại
+### Đối chiếu VERYFY
+VERYFY đã có hồ sơ xác nhận, tranh chấp, bản đồ kỹ năng và API theo báo giá [3–5]. Curnul cần thử sáu quyết định độc lập.
+A. Tìm giao dịch đổi cách xử lý và dẫn đúng điều khoản. D. Chọn người đủ thẩm quyền cho một phiếu theo lịch, hạn mức và xung đột.
+B. Đếm một kết quả qua nhiều nguồn, giữ đúng từng vai trò. E. Truy ngược hồ sơ bị chặn đến chứng từ còn thiếu.
+C. Mở lại đúng phê duyệt phụ thuộc, giữ công cũ. F. Dự báo bước mất người khi nghỉ phép, kể cả khi hai bước cần cùng một người.
+Mục tiêu 5/11 = 45,5%. Chưa xác minh được nhiệm vụ nào qua đối chứng. Nếu gộp hai cặp đã được điểm, 5/11 còn 3/9 = 33,3%. Cần so với Dynamics 365, Oracle Banking và Timefold [6–8], kể cả phương án ghép, trước khi kết luận về tiêu chí 3.2 [1].
+### Pilot và mô hình doanh thu
+Thử tại một phòng đối soát, tắt chia sẻ công khai. Theo dõi thời gian duyệt, khiếu nại, thời gian sửa và tỷ lệ tự nguyện nhận chứng nhận theo vai trò. Kịch bản 5 đơn vị × 2 nhóm × 20 người = 200 người dùng tiềm năng. Chưa có cam kết mua.
+Cá nhân và nhóm cơ bản miễn phí. Thu phí đồng bộ lớn, tích hợp và AI nâng cao. Giá thử 6 triệu đồng/tháng cần tiết kiệm 40 giờ ở mức 150.000 đồng/giờ trước chi phí triển khai. So tổng chi phí 90 ngày gồm cấu hình, sửa sai và bảo trì. Nếu ghép công cụ hiệu quả hơn, thử bán riêng phần tích hợp.
+
+## EN 01 · A change in reconciliation rules
+### Who reviews exactly VND 50 million?
+A fictional bank requires a second reviewer for transactions of at least VND 50 million. A revision says “above VND 50 million.” A transaction at exactly VND 50 million now follows a different path. Operations staff need to locate the change, identify contributors and decide which approvals to reopen.
+### Users and problem
+Operations leads manage revisions, controllers check exceptions and employees need accurate credit. When tickets, documents and approvals sit in separate tools, a team can count a result twice or overlook a colleague who spotted the problem by phone. The OCC discusses independent reconciliation [2]. Local demand and costs still need validation with Vietnamese banks.
+### Workflow
+1. A team creates a project, tasks and versions. Apply the organization’s data policy before any external processing. Show the relevant clauses and an affected example.
+2. Link events to an accepted outcome. If an ID is missing, ask the owner to confirm the proposed link. Record each role, invite missing contributors and route conflicts to an independent reviewer.
+3. Send employees a private request to confirm, decline or ask for clarification. Declining attribution retains the operational record. Separate role verification, impact verification, export authorization and personal publication.
+4. Daily Activity shows permitted events. Shift leads can simulate an absence to find uncovered steps. Departing staff retain authorized credentials while access to internal documents ends.
+
+## EN 02 · MVP and evaluation
+### Proposed architecture
+Permitted sources → local filtering → text extraction or VNPT OCR for scans → clause alignment → change analysis → human review → version and permission records → calendar and credentials. Evaluate VNPT SmartBot on approved passages for suggested changes and citations. Confirm availability in the competition API catalog and test accuracy before committing [1].
+### AI boundaries
+Compare text differences, rules, AI and AI with rules on negation, paraphrases and cross-page exceptions. Rules check numerical boundaries, permissions and conflicts. Escalate unclear scans and unsupported citations. AI cannot grant access or score employees.
+### Round two scope
+The bilingual browser demo uses synthetic data and sample rules. It compares two versions, checks late approvals and reconciles three tickets and five edits into one outcome with four roles. Shift leads can change the amount and add backup staff. AI, server-side access controls and live banking systems are not connected.
+### Proposed evaluation
+Two practitioners independently label 30 document pairs. Use ten for development and hold back twenty by document family. Counterbalance trial order. Include waiting and handoffs. Report counts, median and 90th percentile times, serious errors and cost.
+Pilot targets include at least 90% recall on material changes, 95% citation accuracy, 25% lower median review time, zero seeded disclosures and zero duplicate results on replay. These are targets. Report human escalations separately from automated detections.
+
+## EN 03 · Competition and adoption
+### VERYFY comparison
+VERYFY offers verified records, disputes, live skill maps and enterprise APIs by quotation [3–5]. Six decisions need independent tests.
+A. Cite the clause and identify a transaction whose treatment changes. D. Check availability, authority limits and conflicts for a single request.
+B. Count one outcome across sources and retain each role. E. Trace a stalled case to the missing document.
+C. Reopen dependent approvals while preserving past credit. F. Predict gaps during leave, including two steps competing for one person.
+Our target is 5/11 (45.5%). No difference has been verified head to head. Merging two successful pairs would reduce 5/11 to 3/9 (33.3%). Compare Dynamics 365, Oracle Banking and Timefold [6–8], including a combined setup, before claiming criterion 3.2 [1].
+### Pilot and revenue
+Pilot in one reconciliation department with public sharing disabled. Measure review time, disputes, correction time and voluntary credential acceptance by role. Five organizations × two teams × twenty staff would reach 200 potential users. No buyer has committed.
+Basic individual and team use is free. Charge for large-scale synchronization, integrations and advanced AI. A proposed VND 6 million monthly fee requires 40 hours saved at VND 150,000 per hour before deployment costs. Compare 90-day costs including setup, corrections and maintenance. If a combined setup wins, test selling the integration separately.
+
+## Sources · Nguồn tham chiếu
+[1] VNPT AI Hackathon · Dreamer 01, Round 1 and criteria 3.2, 4.1–4.3 | https://vnptai.io/sovereign-intelligence-now#section-criterias
+[2] OCC · Regulatory Reporting, p. 13. US context, illustrative only | https://www.occ.treas.gov/publications-and-resources/publications/comptrollers-handbook/files/regulatory-reporting/pub-ch-regulatory-reporting.pdf#page=13
+[3] VERYFY · Trust Center | https://www.veryfy.io/trust
+[4] VERYFY · Skills mapping | https://www.veryfy.io/mapping
+[5] VERYFY · Plans and enterprise integrations | https://www.veryfy.io/pricing
+[6] Microsoft · Schedule Assistant | https://learn.microsoft.com/en-us/dynamics365/common-scheduler/schedule-assistant
+[7] Oracle Banking · Approval rules | https://docs.oracle.com/en/industries/financial-services/banking-digital-experience/25.1.0.0.0/fxcca/approval-rule-create.html
+[8] Timefold · Real-time planning | https://docs.timefold.ai/employee-shift-scheduling/latest/real-time-planning

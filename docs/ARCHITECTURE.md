@@ -1,0 +1,83 @@
+# Kiến trúc web Curnul
+
+Tài liệu bàn giao cho nhóm sản phẩm, kỹ thuật và kiểm thử. Mục 1 mô tả mã hiện có. Từ mục 2 trở đi là thiết kế đề xuất, chưa triển khai. Xem [phạm vi sản phẩm](PROPOSAL.md), [ca nghiệm thu](QA.md) và [lộ trình](ROADMAP.md).
+
+## 1. Bản trình diễn
+
+Curnul chạy một ứng dụng React và TypeScript trong trình duyệt. Vite đóng gói tài nguyên tĩnh vào `dist/`. Người xem có thể đọc và sửa toàn bộ trạng thái mẫu của trình duyệt. Chỉ nhập dữ liệu giả.
+
+| Điểm vào | Trách nhiệm và giới hạn |
+|---|---|
+| [main.tsx](../src/main.tsx) | Điều hướng, đổi ngôn ngữ, tìm kiếm, lọc, thêm đóng góp và đổi trạng thái xét duyệt. Hồ sơ chỉ xuất vai trò mẫu. Chưa có xác thực danh tính hay liên kết xác minh bên ngoài. |
+| [data.ts](../src/data.ts) | Sinh dữ liệu mẫu theo ngày đến 24/12/2026. Hợp nhất bản ghi mới và phần sửa với dữ liệu gốc. Khóa lưu cục bộ là `curnul.demo.v1`. |
+| [Visuals.tsx](../src/Visuals.tsx) | Hiển thị thành viên, xu hướng và lịch. Kiểm tra từng ngày bằng cách mở các bản ghi nguồn. |
+| [Labs.tsx](../src/Labs.tsx) và [engine.ts](../src/engine.ts) | Các tình huống độc lập dùng luật cục bộ. Đổi thẻ sẽ khởi tạo lại tình huống. Thao tác trong thẻ không thay đổi sổ hoạt động chung. |
+| [engine.test.ts](../tests/engine.test.ts) | Kiểm tra luật mà không cần dựng giao diện. Phải kiểm tra thêm tích hợp, bàn phím và màn hình hẹp theo [QA](QA.md). |
+
+**Ba đơn vị đếm cần phân biệt.** Một lượt sửa là một sự kiện. Trong cùng ngày, lịch gộp theo mã nguồn nếu có, nếu thiếu thì dùng mã bản ghi. Một kết quả nghiệm thu có thể trải qua nhiều ngày, nên cộng các ô lịch sẽ không cho số kết quả trong tháng. Với OUT-01, giữ cả tám sự kiện, bốn vai trò và một kết quả. Tách đơn vị trước khi gộp mã nghiệm thu.
+
+**Khôi phục demo.** Vào Cài đặt, chọn Đặt lại demo và xác nhận. Trình duyệt xóa phần sửa cùng đóng góp tự thêm tại máy này. Khi trình duyệt chặn lưu, thử tải lại để nhận biết trạng thái tạm thời. Dữ liệu không đồng bộ sang máy khác.
+
+**Giới hạn của luật mẫu.** Phân tích thay đổi chỉ đọc các trích đoạn dựng sẵn. Bản quét mờ và ngoại lệ tham chiếu chéo cần người kiểm tra. Công cụ truy vết xét phụ thuộc của phiếu hiện tại. Phân công kiểm tra người nhận theo quyền, lịch và xung đột. Mô phỏng nhân sự dùng một kịch bản riêng. Đối chiếu các ca nâng cao D–F trong [bài thử cạnh tranh](COMPETITION.md) trước khi ghi nhận kết quả. Chưa có OCR, AI, kết nối ngân hàng, máy chủ phân quyền hay sổ kiểm toán dùng chung. Bộ lọc chuỗi trên biểu mẫu chỉ nhắc người nhập.
+
+### Ba ca vận hành có thể thử ngay
+
+| Ca | Cách tái hiện | Ranh giới của mô phỏng |
+|---|---|---|
+| D · Phân công | OPS-44 có bốn ứng viên. Đúng 50 triệu đồng chỉ Hà đủ quyền. Tăng một đồng thì không ai đủ quyền. Đổi số tiền sẽ xóa lựa chọn cũ. | Hạn mức gắn với nhóm duyệt mẫu của OPS-44. Chưa đọc lịch hoặc quyền từ hệ thống ngoài. |
+| E · Điểm nghẽn | OPS-43 cần OPS-47 đã xong và OPS-42 chờ chứng từ duyệt OPS-41. Duyệt đúng v3, quyền phiên bản 2, sau đó hoàn thành OPS-42 mới gỡ chặn OPS-43. Giao OPS-44 không xử lý được chuỗi này. | Chỉ trả đường chặn đầu tiên theo thứ tự phụ thuộc. Chứng từ là phiếu giả lập. Độ trễ OPS-44 là giả định tình huống, chưa tính từ nhật ký thời gian. |
+| F · Mô phỏng nhân sự | Để Bình nghỉ, bỏ dự phòng và nhập 49999999. Chọn kiểm tra và duyệt cùng giờ. Chỉ Duy đủ điều kiện cho cả hai bước nên thiếu một người. Thêm Hà để đủ ca. | Tính sức chứa cho đúng hai bước đồng thời. Chưa tối ưu nhiều ca hay đồng bộ lịch thực. |
+
+## 2. Kiến trúc đích cho một phòng đối soát
+
+Khởi đầu với một API chia theo mô-đun và một tiến trình xử lý nền. Dùng chung hợp đồng dữ liệu và luật nghiệp vụ. Chỉ tách dịch vụ khi đo được nhu cầu cô lập dữ liệu, mở rộng tải hoặc triển khai độc lập.
+
+```text
+Trình duyệt ── phiên đăng nhập ── API ── PostgreSQL
+                                 │         └─ nhật ký và hàng đợi giao dịch
+Nguồn được phép ─ bộ lọc tại nguồn ─ kho tài liệu riêng
+                                 │
+                                 └─ tiến trình nền ─ luật nội bộ
+                                                  └─ OCR / AI được phép
+                                                          │
+                                      đề xuất và trích dẫn ─ người duyệt
+```
+
+Máy chủ xác định tổ chức, đơn vị, phạm vi và phiên bản quyền từ phiên đăng nhập. Áp cùng chính sách cho danh sách, tổng số, lịch, tìm kiếm, tệp tải và đường dẫn trực tiếp. Chỉ gửi trường cần thiết xuống trình duyệt. Tách kho tài liệu nội bộ khỏi bản xác nhận được phép xuất. Đơn vị vận hành chốt vùng xử lý, thời hạn lưu và cách xử lý yêu cầu xóa trước khi nhận tài liệu.
+
+### Hợp đồng dữ liệu đề xuất
+
+| Nhóm | Khóa và quy tắc |
+|---|---|
+| Tổ chức, thành viên, ủy quyền | Mọi bản ghi thuộc một tổ chức. Ghi đơn vị, kỹ năng đã xác minh, hạn mức kèm phép so sánh, lịch hiệu lực, múi giờ, vai trò xung đột và phiên bản quyền. |
+| Tài liệu, phiên bản, điều khoản | Giữ mã nguồn, phiên bản, trang và khoảng văn bản. Khôi phục tạo phiên bản mới. Ghi quan hệ phụ thuộc giữa điều khoản và từng phiếu. |
+| Sự kiện, kết quả, vai trò | Khóa chống trùng gồm tổ chức, đơn vị, hệ nguồn và mã sự kiện. Cùng khóa khác nội dung chuyển đối soát. Khóa kết quả gồm tổ chức, đơn vị và mã nghiệm thu chuẩn. Lưu sửa sai như bản ghi nối tiếp. |
+| Phiếu, phụ thuộc, phản hồi | Gắn người duyệt, phiên bản nguồn và phiên bản quyền vào phiếu. Lưu riêng trạng thái đã hoàn tất, đang chờ và đủ điều kiện bắt đầu. Phát hiện chu trình trước khi giao việc. |
+| Xác nhận, quyền xuất và chia sẻ | Xác minh vai trò và KPI riêng. Mỗi lần chia sẻ có phạm vi, người nhận, hạn dùng và trạng thái thu hồi. Phân biệt hết nguồn, mất quyền xem, tranh chấp và bị bác. |
+
+### Giao dịch cần bảo toàn
+
+1. **Nhận nguồn.** Kiểm tra quyền và khóa chống trùng trước khi ghi. Cùng một giao dịch ghi sự kiện và yêu cầu xử lý nền. Nếu hệ nguồn gửi lại sau khi mất kết nối, trả kết quả cũ. Thiếu mã nghiệm thu thì lưu đề xuất kèm lý do cho chủ việc xác nhận.
+2. **Ghi quyết định.** Đọc lại quyền, lịch, xung đột và phiên bản ngay khi ghi. Nếu hai người cùng thao tác, chỉ cập nhật theo phiên bản phiếu đã đọc. Trả trạng thái xung đột để người đến sau tải lại. Phiếu v2 đến sau v3 chỉ bổ sung lịch sử v2. Không thay đổi xác nhận lịch sử khi xét hiệu lực hiện tại.
+3. **Tìm việc bị chặn.** Duyệt các nhánh chưa hoàn tất, trả đường đi, lý do và người có thể xử lý. Khi gỡ một điều kiện, tính lại các phiếu phụ thuộc. Chờ chủ việc hoàn tất bước trung gian. Khi dự báo ca trực, tính sức chứa theo khung giờ để tránh xếp một người vào hai bước đồng thời.
+4. **Rút quyền.** Khi nhân viên rời đơn vị, đóng phiên và quyền mở nguồn. Xét lại từng giấy xác nhận đã cấp. Đường dẫn chỉ trả trường còn hiệu lực. Thử cả URL cũ, tổng đếm, dữ liệu lưu tạm và tệp xuất. Tệp đã tải xuống không thể được thu hồi bằng cách khóa một đường dẫn.
+
+## 3. Tác nhân hỗ trợ trong sản phẩm
+
+Luồng này phục vụ người nghiệp vụ. Hoạt động điều phối lập trình viên và tác nhân viết mã được mô tả riêng trong [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md).
+
+| Bước | Tác nhân được làm | Người có quyền quyết định |
+|---|---|---|
+| Tiếp nhận | Kiểm tra nguồn được phép, phân loại, che dữ liệu và ghi phạm vi xử lý. Nếu chưa rõ quyền thì dừng yêu cầu gửi ra ngoài. | Chủ dữ liệu duyệt nguồn và nơi xử lý. |
+| Đọc thay đổi | Trích đoạn đã cho phép, dẫn trang và điều khoản, đưa ví dụ sát ngưỡng. Luật tính lại kết quả số. | Kiểm soát viên đối chiếu hai nguồn và sửa hoặc bác đề xuất. |
+| Đối soát | Gợi ý liên kết, nêu bằng chứng và người có thể làm chứng. | Chủ việc xác nhận gộp hoặc tách. Người được ghi công có thể yêu cầu sửa hoặc từ chối. |
+| Điều phối | Liệt kê điều kiện còn thiếu, người đủ điều kiện và tác động nếu vắng người. | Trưởng ca chọn người. Máy chủ kiểm tra lại trước khi giao. |
+| Công bố | Chuẩn bị bản xem trước theo danh sách trường được phép. | Đơn vị cấp quyền xuất, cá nhân chọn chia sẻ. Mặc định tắt khi thử nghiệm. |
+
+Tác nhân chỉ ghi bản nháp. Tách nội dung tài liệu khỏi chỉ dẫn vận hành. Không cho mô hình tự gọi chức năng duyệt, cấp quyền, gửi thư hoặc chấm điểm nhân viên. Mỗi đề xuất lưu nguồn, phiên bản mô hình và luật, thời gian, chi phí và người quyết định. Nếu nguồn thay đổi, hủy hiệu lực bản nháp. Nếu quá hạn, vượt ngân sách, sai trích dẫn hoặc thiếu quyền, chuyển sang hàng chờ thủ công và ghi lý do. Thử lại theo mã yêu cầu để tránh gửi trùng.
+
+## 4. Vận hành và khôi phục
+
+- Tách môi trường phát triển, thử nghiệm và vận hành. Chỉ dùng dữ liệu giả trong bản web tĩnh và CI. Giữ bí mật kết nối ở phía máy chủ. Kiểm tra chéo hai tổ chức và thử tình huống người tạo phiếu tự duyệt trước mỗi đợt phát hành.
+- Theo dõi độ trễ API, tuổi phiếu lâu nhất, lỗi đồng bộ, chi phí mỗi hồ sơ và số ca chuyển người theo nguyên nhân. Dùng mã tương quan để điều tra. Loại nội dung nguồn, danh tính và khóa truy cập khỏi log kỹ thuật.
+- Chuẩn bị công tắc tắt từng kết nối và AI. Khi có sự cố, dừng phát sinh yêu cầu mới, giữ hàng chờ, quay lại quy trình thủ công và đối chiếu mã sự kiện trước khi phát lại. Kiểm thử phục hồi bản sao lưu trên môi trường tách biệt. Chỉ mở lại sau khi chủ dữ liệu và vận hành xác nhận số liệu.
