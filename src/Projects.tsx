@@ -16,6 +16,7 @@ export function memberRole(project: Project | undefined, uid: string) {
     : undefined;
 }
 type ScopeProps = {
+  pilotLocked: boolean;
   vi: boolean;
   projects: Project[];
   label: string;
@@ -33,7 +34,13 @@ export function projectValue(
   )?.id;
 }
 
-export function ProjectSelect({ vi, projects, label, onSelect }: ScopeProps) {
+export function ProjectSelect({
+  vi,
+  projects,
+  label,
+  onSelect,
+  pilotLocked,
+}: ScopeProps) {
   if (!projects.length)
     return <input type="hidden" name="projectId" value="workspace" />;
   const writable = projects.filter((project) => canContribute(project.role));
@@ -78,9 +85,13 @@ export function ProjectSelect({ vi, projects, label, onSelect }: ScopeProps) {
         </small>
       )}
       <small>
-        {vi
-          ? "Không thể đổi phạm vi sau khi gửi. Nếu chọn toàn không gian, mọi người có vai trò xem đều có thể thấy chứng nhận khi bạn chia sẻ."
-          : "Scope is fixed after submission. Workspace credentials can be seen by all workspace viewers once shared."}
+        {pilotLocked
+          ? vi
+            ? "Không thể đổi phạm vi sau khi gửi."
+            : "Scope is fixed after submission."
+          : vi
+            ? "Không thể đổi phạm vi sau khi gửi. Nếu chọn toàn không gian, mọi người có vai trò xem đều có thể thấy chứng nhận khi bạn chia sẻ."
+            : "Scope is fixed after submission. Workspace credentials can be seen by all workspace viewers once shared."}
       </small>
     </div>
   );
@@ -219,10 +230,15 @@ export default function Projects({ vi, data, busy, send }: Props) {
       <section className="panel ws-box ws-stack">
         <h2>{t("Private projects", "Dự án riêng")}</h2>
         <p>
-          {t(
-            "Choose a role before adding someone. You always have access as owner. Members see their own contributions, reviewers also see assigned work, and viewers see only shared credentials.",
-            "Chọn vai trò trước khi thêm người. Chủ sở hữu luôn có quyền truy cập. Thành viên xem đóng góp của mình, người duyệt xem thêm phiếu được giao, người xem chỉ thấy chứng nhận được chia sẻ.",
-          )}
+          {data.pilot?.locked
+            ? t(
+                "Choose a role before adding someone. Owners retain access. Members see their contributions and reviewers also see assigned work. Viewers cannot see credentials while the pilot lock is active.",
+                "Chọn vai trò trước khi thêm người. Chủ sở hữu luôn có quyền truy cập. Thành viên thấy đóng góp của mình, người duyệt thấy thêm phiếu được giao. Người xem không thấy chứng nhận khi đang khóa thử nghiệm.",
+              )
+            : t(
+                "Choose a role before adding someone. You always have access as owner. Members see their own contributions, reviewers also see assigned work, and viewers see only shared credentials.",
+                "Chọn vai trò trước khi thêm người. Chủ sở hữu luôn có quyền truy cập. Thành viên xem đóng góp của mình, người duyệt xem thêm phiếu được giao, người xem chỉ thấy chứng nhận được chia sẻ.",
+              )}
         </p>
         <small>
           {t(

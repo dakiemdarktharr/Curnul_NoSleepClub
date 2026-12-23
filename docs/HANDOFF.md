@@ -83,3 +83,7 @@ Chỉ nhập số tiền giả. Việc duyệt xác nhận phần đóng góp tr
 ## Cảnh báo nội dung nhạy cảm
 
 Tạo phiếu bằng dữ liệu giả. Thử nhập demo@example.invalid vào bằng chứng. Trình duyệt báo loại dữ liệu cần bỏ và giữ bản nháp cho người viết tự sửa. Với tệp mẫu, cảnh báo nêu số dòng cần kiểm tra. Sau khi đổi tệp, phải xác nhận lại. Nếu tên trên chứng nhận cũ bị chặn, vẫn có thể ngừng chia sẻ hoặc rút quyền. Chưa có quy trình sửa tên đã được xác minh. Không sử dụng dữ liệu thật để thử bộ lọc.
+
+## Trước khi mời người thử
+
+Bật khóa trong Thành viên, kiểm tra lại trạng thái bằng phiên khác và giữ một bản ghi kiểm tra. Xem [hợp đồng API và giới hạn](BACKEND.md#khóa-chia-sẻ-khi-chạy-thử). Khi cấp quyền hoặc tải tệp phải gửi phiên bản chính sách từ phản hồi đang hiển thị. Nếu phiên bản cũ, đọc lại và yêu cầu quyết định mới. Không tự gửi lại với phiên bản mới. Chạy kiểm thử pilot, phục hồi và kịch bản workspace trước khi phát hành.

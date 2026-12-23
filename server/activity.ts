@@ -60,7 +60,7 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
         (coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?)) AND ${assignedAuthority(db)} AND json_extract(w.data,'$.assignedReviewer')=?))))
       AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
-      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','setAmount','restore','projectAccess')
+      AND json_extract(h.event, '$.action') NOT IN ('export','pilotLock','assignReviewer','setAmount','restore','projectAccess')
     ORDER BY at DESC,h.seq DESC
   `,
     )

@@ -143,6 +143,56 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await expect(member.getByRole('article')).toContainText('Đã chia sẻ')
     await fit(member)
 
+    // A stale mobile tab still offers the download until the server rejects it.
+    await button(page, 'Members').click()
+    const lock = button(page, 'Lock sharing and downloads')
+    const unlock = button(page, 'Unlock sharing and downloads')
+    page.once('dialog', (dialog) => dialog.dismiss())
+    await lock.click()
+    await expect(lock).toBeVisible()
+    page.once('dialog', (dialog) => dialog.accept())
+    await lock.click()
+    await expect(unlock).toBeVisible()
+    const downloads: string[] = []
+    member.on('download', (file) => downloads.push(file.suggestedFilename()))
+    const refused = member.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/workspace') &&
+        r.request().postDataJSON()?.action === 'export',
+    )
+    await button(member, 'Tải chứng nhận').click()
+    const denied = await refused
+    expect(denied.status()).toBe(403)
+    expect(await denied.json()).toEqual({ ok: false, error: 'PILOT_LOCKED' })
+    await expect(member.locator('[data-pilot]')).toBeVisible()
+    await expect(button(member, 'Tải chứng nhận')).toHaveCount(0)
+    expect(downloads).toEqual([])
+    await fit(member)
+    await button(member, 'EN').click()
+    await button(member, 'My profile').click()
+    await expect(
+      member.getByRole('heading', { name: 'Contribution activity' }),
+    ).toBeVisible()
+    await expect(button(member, 'Download selected')).toHaveCount(0)
+    await button(page, 'Contributions').click()
+    await expect(button(page, 'Allow export')).toHaveCount(0)
+    await button(page, 'Members').click()
+    page.once('dialog', (dialog) => dialog.accept())
+    await unlock.click()
+    await expect(lock).toBeVisible()
+    await member.reload()
+    await expect(member.getByRole('article')).toContainText(title)
+    await expect(button(member, 'Download credential')).toHaveCount(0)
+    await expect(button(member, 'Confirm credit')).toHaveCount(0)
+    await button(page, 'Contributions').click()
+    await button(page, 'Allow export').click()
+    await expect(button(page, 'Revoke export')).toBeVisible()
+    await member.reload()
+    await expect(button(member, 'Share credential')).toBeVisible()
+    await button(member, 'Share credential').click()
+    await expect(button(member, 'Stop sharing')).toBeVisible()
+    await button(member, 'VI').click()
+
     const otherTab = await member.context().newPage()
     await otherTab.goto(url.href)
     await expect(otherTab.getByRole('article')).toContainText(title)

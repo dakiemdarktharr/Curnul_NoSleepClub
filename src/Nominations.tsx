@@ -84,10 +84,15 @@ export default function Nominations({ vi, data, send, busy }: Props) {
           : t("Your nominations", "Đề cử của bạn")}
       </h2>
       <small>
-        {t(
-          "Accepting submits the summary and role for review. The owner and assigned reviewer can see it. Sharing requires verification, separate contributor consent and an export grant.",
-          "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
-        )}
+        {data.pilot?.locked
+          ? t(
+              "Accepting submits the summary and role for internal review. The owner and assigned reviewer can see it.",
+              "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò để xét duyệt nội bộ.",
+            )
+          : t(
+              "Accepting submits the summary and role for review. The owner and assigned reviewer can see it. Sharing requires verification, separate contributor consent and an export grant.",
+              "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
+            )}
       </small>
       {owner &&
         (!links.length || !members.length ? (
@@ -123,6 +128,7 @@ export default function Nominations({ vi, data, send, busy }: Props) {
           >
             <fieldset className="ws-stack" disabled={busy}>
               <ProjectSelect
+                pilotLocked={data.pilot?.locked !== false}
                 vi={vi}
                 projects={projects}
                 label={t("Nomination project", "Dự án đề cử")}

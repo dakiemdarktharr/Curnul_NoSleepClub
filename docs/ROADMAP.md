@@ -89,3 +89,7 @@ Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ độ
 ## Cảnh báo nội dung nhạy cảm
 
 K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cùng kiểm tra tên trên đường chia sẻ và xuất chứng nhận. Chưa có bộ kín do người khác gắn nhãn, đánh giá tên riêng theo ngữ cảnh, kiểm kê dữ liệu cũ hoặc thử AI trên nguồn được cấp phép. Cần đo cả báo nhầm lẫn bỏ sót trước khi nghiệm thu.
+
+## Mốc 5 · Điều kiện trước khi chạy song song
+
+Đã có khóa chia sẻ và tải chứng nhận theo nhóm. Chủ nhóm phải bật trước khi bắt đầu và kiểm tra bằng tài khoản người xem. Bản demo mặc định mở, chỉ cho phép dữ liệu giả lập. Cần đơn vị thí điểm, quy trình phê duyệt việc mở khóa, đối chứng thủ công và kết quả đo độc lập trước khi nghiệm thu mốc này.

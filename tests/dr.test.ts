@@ -552,3 +552,21 @@ it('strips federated bindings before sealing and independently clears them when 
   }
   expect(readFileSync(file()).equals(original)).toBe(true)
 }, 45000)
+
+it('keeps the workspace pilot lock through encrypted backup and recovery', async () => {
+  const { owner, auth, backup, restore, replacement } = await setup()
+  await owner.call('setPilot', { locked: true, revision: 0 })
+  backup()
+  const fresh = restore()
+  const copy = await auth({
+    action: 'login',
+    code: fresh,
+    name: 'Demo owner',
+    password: replacement,
+  })
+  expect(copy.w.pilot).toEqual({ locked: true, revision: 1 })
+  await copy.call('setPilot', { locked: false, revision: 1 })
+  expect(copy.w.pilot).toEqual({ locked: false, revision: 2 })
+  await owner.call('state')
+  expect(owner.w.pilot).toEqual({ locked: true, revision: 1 })
+}, 45000)

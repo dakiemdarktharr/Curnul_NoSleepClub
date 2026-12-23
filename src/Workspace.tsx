@@ -31,6 +31,7 @@ import { RecoverForm } from "./Recovery";
 import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
+import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
 import ReviewPlanner from "./ReviewPlanner";
@@ -88,6 +89,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [feedback, setFeedback] = useState("");
   const lock = useRef(false);
   const refreshPending = useRef(false);
+  const pilotEpoch = useRef(0);
   const workspaceRoot = useRef<HTMLDivElement>(null);
   const notice = useRef<HTMLDivElement>(null);
   const identity = useRef<{ actorId: string; sessionTag: string } | null>(null);
@@ -97,6 +99,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    PILOT_LOCKED: t(
+      "The pilot lock blocked this action. Check the current workspace settings.",
+      "Khóa thử nghiệm đã chặn thao tác này. Hãy kiểm tra cài đặt hiện tại của không gian.",
+    ),
+    PILOT_CAPACITY: t(
+      "Storage limit reached. The change was not saved. Check the current lock and ask the operator to free space before trying again.",
+      "Đã hết dung lượng. Thay đổi chưa được lưu. Kiểm tra trạng thái khóa và liên hệ người vận hành để giải phóng dung lượng trước khi thử lại.",
+    ),
+    PILOT_CHANGED: t(
+      "The workspace changed. Check the refreshed pilot settings before trying again.",
+      "Không gian đã thay đổi. Kiểm tra cài đặt thử nghiệm vừa tải lại trước khi thử lại.",
+    ),
+    PILOT_UNCONFIRMED: t(
+      "The pilot change could not be confirmed. Check the current lock before trying again.",
+      "Chưa xác nhận được thay đổi. Hãy kiểm tra trạng thái khóa trước khi thử lại.",
+    ),
     FEED_UNAVAILABLE: t(
       "GitHub samples unavailable. Neither source was imported. Try again.",
       "Không lấy được mẫu từ GitHub. Chưa nhập nguồn nào. Hãy thử lại.",
@@ -229,6 +247,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       if (lock.current) return false;
       hideRecovery();
       const issuedAt = recoveryEpoch.current;
+      const requestedPolicy = pilotEpoch.current;
       const refreshing = action === "state";
       const backupLogin = action === "login" && !!input.recoveryCode;
       const totpAction = ["beginTotp", "confirmTotp", "disableTotp"].includes(
@@ -321,7 +340,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             action === "analyze" || action === "pullFeeds" ? 60000 : 30000,
           ),
         });
-        if (accountMutation && res.status >= 500) throw Error("UNAVAILABLE");
+        if ((accountMutation || action === "setPilot") && res.status >= 500)
+          throw Error("UNAVAILABLE");
         const result: ResponseData = await res.json();
         if (!mounted.current || location.hash !== "#workspace") return false;
         if (stale.current) {
@@ -347,6 +367,29 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             setError(result.error || "UNAVAILABLE");
             return false;
           }
+          if (current && action === "setPilot" && result.error === "CAPACITY") {
+            missingRecord = "PILOT_CAPACITY";
+            return false;
+          }
+          if (
+            current &&
+            (result.error === "PILOT_LOCKED" ||
+              ((action === "setPilot" || "pilotRevision" in input) &&
+                (result.error === "STALE_VERSION" ||
+                  result.error === "CONFLICT")))
+          ) {
+            // A stale selection can also signal lost project access. Drop
+            // old private rows before waiting for the replacement snapshot.
+            if (action === "wallet" && result.error === "STALE_VERSION")
+              clear();
+            missingRecord =
+              result.error === "PILOT_LOCKED"
+                ? result.error
+                : action === "setPilot"
+                  ? "PILOT_CHANGED"
+                  : result.error;
+            return false;
+          }
           if (
             action === "pullFeeds" &&
             current &&
@@ -363,8 +406,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               result.error === "FORBIDDEN" ||
               action === "planReviews" ||
               action === "setAuthority" ||
-              (action === "setAmount" && result.error === "STALE_VERSION") ||
-              (action === "wallet" && result.error === "STALE_VERSION")) &&
+              (action === "setAmount" && result.error === "STALE_VERSION")) &&
             current &&
             action !== "state" &&
             action !== "logout"
@@ -404,6 +446,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         const next = result.workspace;
+        // A sibling tab can lock publishing while a previous download is in flight.
+        if (
+          (result.wallet || result.credential) &&
+          (requestedPolicy !== pilotEpoch.current ||
+            next?.pilot?.locked !== false ||
+            next.pilot.revision !== input.pilotRevision)
+        ) {
+          missingRecord = "PILOT_CHANGED";
+          return false;
+        }
         if (refreshing && firstState.current) {
           firstState.current = false;
           // A provider redirect returns to a new page rather than our login handler.
@@ -466,6 +518,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (action === "profile" && next) setPanel("profile");
         if (action === "assessment" && next) setPanel("assessment");
+        if (action === "setPilot") channel.current?.postMessage("pilot");
         if (result.wallet) {
           const a = document.createElement("a");
           a.download = "Curnul-private.json";
@@ -493,6 +546,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "setPilot" && current) {
+          channel.current?.postMessage("pilot");
+          missingRecord = "PILOT_UNCONFIRMED";
+          return false;
+        }
         if (action === "pullFeeds" && current) {
           missingRecord = "FEED_UNCONFIRMED";
           return false;
@@ -579,6 +637,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return;
         if (event.data === "invites") {
           setInvite("");
+          return;
+        }
+        if (event.data === "pilot") {
+          pilotEpoch.current++;
+          if (identity.current) refresh();
           return;
         }
         hideRecovery();
@@ -697,6 +760,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    pilotLock: t("Pilot lock applied", "Đã khóa theo chế độ thử nghiệm"),
     setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
     projectAccess: t("Project access updated", "Cập nhật quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
@@ -731,6 +795,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     vnpt: t("VNPT test", "Thử VNPT"),
   };
   const owner = data?.actor.role === "owner";
+  const pilotLocked = data?.pilot?.locked !== false;
+  const credentials = pilotLocked ? [] : (data?.credentials ?? []);
+  function sendCredential(action: string, fields: Record<string, unknown>) {
+    if (!data || pilotLocked) return;
+    void request(action, { ...fields, pilotRevision: data.pilot.revision });
+  }
   // A reviewer can outlive a grant in an open, offline tab. Filter the same
   // item set in the list, profile timeline and wallet before rendering.
   const visibleItems =
@@ -776,6 +846,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         <ProjectSelect
           vi={vi}
           projects={projects}
+          pilotLocked={pilotLocked}
           label={t("Contribution project", "Dự án đóng góp")}
         />
       )}
@@ -871,7 +942,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       revision: item.history.length,
     };
     const action = (a: WorkAction) => (
-      <button className="btn" onClick={() => request(a, base)}>
+      <button
+        className="btn"
+        onClick={() =>
+          a === "share" || a === "grant" || a === "export"
+            ? sendCredential(a, base)
+            : request(a, base)
+        }
+      >
         {labels[a]}
       </button>
     );
@@ -1191,39 +1269,48 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               {item.confirmed
                 ? t("Credit accepted", "Đã nhận ghi công")
                 : t("Credit unconfirmed", "Chưa nhận ghi công")}{" "}
-              ·{" "}
-              {item.granted
-                ? t("Export allowed", "Được xuất")
-                : t("Export restricted", "Chưa được xuất")}{" "}
-              ·{" "}
-              {item.shared
-                ? t("Shared", "Đã chia sẻ")
-                : t("Private", "Riêng tư")}
+              {!pilotLocked && (
+                <>
+                  ·{" "}
+                  {item.granted
+                    ? t("Export allowed", "Được xuất")
+                    : t("Export restricted", "Chưa được xuất")}{" "}
+                  ·{" "}
+                  {item.shared
+                    ? t("Shared", "Đã chia sẻ")
+                    : t("Private", "Riêng tư")}
+                </>
+              )}
             </small>
             <div className="ws-row">
-              {item.granted
-                ? canRevoke && action("revoke")
-                : reviewer && action("grant")}
+              {!pilotLocked &&
+                (item.granted
+                  ? canRevoke && action("revoke")
+                  : reviewer && action("grant"))}
               {mine && action(item.confirmed ? "withdraw" : "confirm")}
-              {unsafeAuthor && <BlockedCredential vi={vi} />}
-              {mine && !unsafeAuthor && item.confirmed && item.granted && (
-                <small>
-                  {item.projectId
-                    ? t(
-                        "Only viewers in this project will see your name, role and version when you share. You can download without sharing.",
-                        "Khi chia sẻ, chỉ người có vai trò xem trong dự án này thấy tên, vai trò và phiên bản. Bạn có thể tải riêng.",
-                      )
-                    : t(
-                        "Sharing lets all workspace viewers see your name, role and version. You can download without sharing.",
-                        "Chia sẻ cho mọi người có vai trò xem biết tên, vai trò và phiên bản. Bạn có thể tải riêng.",
-                      )}
-                </small>
-              )}
-              {mine && item.shared && action("unshare")}
-              {mine && !unsafeAuthor && item.confirmed && item.granted && (
+              {!pilotLocked && (
                 <>
-                  {!item.shared && action("share")}
-                  {action("export")}
+                  {unsafeAuthor && <BlockedCredential vi={vi} />}
+                  {mine && !unsafeAuthor && item.confirmed && item.granted && (
+                    <small>
+                      {item.projectId
+                        ? t(
+                            "Only viewers in this project will see your name, role and version when you share. You can download without sharing.",
+                            "Khi chia sẻ, chỉ người có vai trò xem trong dự án này thấy tên, vai trò và phiên bản. Bạn có thể tải riêng.",
+                          )
+                        : t(
+                            "Sharing lets all workspace viewers see your name, role and version. You can download without sharing.",
+                            "Chia sẻ cho mọi người có vai trò xem biết tên, vai trò và phiên bản. Bạn có thể tải riêng.",
+                          )}
+                    </small>
+                  )}
+                  {mine && item.shared && action("unshare")}
+                  {mine && !unsafeAuthor && item.confirmed && item.granted && (
+                    <>
+                      {!item.shared && action("share")}
+                      {action("export")}
+                    </>
+                  )}
                 </>
               )}
             </div>
@@ -1472,6 +1559,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   {data.actor.name} · {roles[data.actor.role]} ·{" "}
                   {t("Synthetic data only", "Chỉ dùng dữ liệu giả")}
                 </p>
+                {pilotLocked && (
+                  <p className="ws-hint" role="status" data-pilot="">
+                    {t(
+                      "Pilot lock active · Credential sharing and downloads are off.",
+                      "Đang khóa thử nghiệm · Đã tắt chia sẻ và tải chứng nhận.",
+                    )}
+                  </p>
+                )}
                 <div className="ws-hint">
                   {t(
                     "Save this code for your next sign-in",
@@ -1528,6 +1623,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   data.actor.role !== "viewer" && (
                     <>
                       <Activity
+                        key={data.pilot?.revision}
+                        pilotLocked={pilotLocked}
                         vi={vi}
                         events={data.activity.filter((event) =>
                           visibleIds.has(event.itemId),
@@ -1535,17 +1632,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         items={visibleItems}
                         projects={projects}
                       />
-                      <WalletExport
-                        projects={projects}
-                        signing={data.signing}
-                        vi={vi}
-                        items={visibleItems}
-                        uid={data.actor.id}
-                        send={request}
-                        key={visibleItems
-                          .map((i) => i.id + "." + i.history.length)
-                          .join(",")}
-                      />
+                      {!pilotLocked && (
+                        <WalletExport
+                          projects={projects}
+                          signing={data.signing}
+                          vi={vi}
+                          items={visibleItems}
+                          uid={data.actor.id}
+                          send={sendCredential}
+                          key={visibleItems
+                            .map((i) => i.id + "." + i.history.length)
+                            .join(",")}
+                        />
+                      )}
                     </>
                   )}
                 {panel === "assessment" && data.assessment && (
@@ -1606,18 +1705,18 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </details>
                     )}
                     {visibleItems.map(record)}
-                    {data.credentials.length > 0 && (
+                    {credentials.length > 0 && (
                       <h2>
                         {t("Shared credentials", "Chứng nhận được chia sẻ")}
                       </h2>
                     )}
-                    {data.credentials.map((c, i) => (
+                    {credentials.map((c, i) => (
                       <div className="panel ws-box ws-row" key={i}>
                         <ShieldCheck color="var(--green)" />
                         {c.name} · {work[c.role]} · v{c.version}
                       </div>
                     ))}
-                    {!visibleItems.length && !data.credentials.length && (
+                    {!visibleItems.length && !credentials.length && (
                       <p className="ws-box panel">
                         {t(
                           "No visible records yet.",
@@ -1651,6 +1750,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "members" && (
                   <>
+                    {data.pilot && (
+                      <PilotControls
+                        vi={vi}
+                        pilot={data.pilot}
+                        send={request}
+                      />
+                    )}
                     <section className="panel ws-box ws-stack">
                       <h2>
                         <Users size={17} />{" "}

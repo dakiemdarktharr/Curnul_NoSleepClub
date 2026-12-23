@@ -27,11 +27,13 @@ function calendar(year: number) {
 }
 
 export default function Activity({
+  pilotLocked,
   items,
   projects,
   vi,
   events,
 }: {
+  pilotLocked: boolean;
   vi: boolean;
   events: ActivityEvent[];
   projects: WorkspaceData["projects"];
@@ -106,6 +108,7 @@ export default function Activity({
     changes: t("Changes requested", "Yêu cầu sửa"),
     decline: t("Declined", "Từ chối"),
     grant: t("Export allowed", "Cho phép xuất"),
+    pilotLock: t("Pilot lock applied", "Đã khóa theo chế độ thử nghiệm"),
     revoke: t("Export revoked", "Thu hồi quyền xuất"),
     confirm: t("Credit accepted", "Nhận ghi công"),
     withdraw: t("Consent withdrawn", "Rút đồng ý"),
@@ -162,18 +165,20 @@ export default function Activity({
           <b className="pa-total">
             {outcomes(total)} {t("in", "năm")} {year}
           </b>
-          <label className="pa-check">
-            <input
-              type="checkbox"
-              checked={verifiedOnly}
-              onChange={(e) => {
-                setVerifiedOnly(e.target.checked);
-                setPicked("");
-                setHover("");
-              }}
-            />
-            {t("Verified only", "Chỉ đã xác minh")}
-          </label>
+          {!pilotLocked && (
+            <label className="pa-check">
+              <input
+                type="checkbox"
+                checked={verifiedOnly}
+                onChange={(e) => {
+                  setVerifiedOnly(e.target.checked);
+                  setPicked("");
+                  setHover("");
+                }}
+              />
+              {t("Verified only", "Chỉ đã xác minh")}
+            </label>
+          )}
           <div className="pa-years">
             <button
               type="button"

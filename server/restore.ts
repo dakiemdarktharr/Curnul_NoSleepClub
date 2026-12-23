@@ -15,6 +15,7 @@ const required = {
 }
 const known: Record<string, string> = {
   ...required,
+  workspace_pilot: 'id locked revision',
   account_recovery: 'uid digest expiry',
   federated_accounts: 'uid binding',
   account_totp: 'uid sealed active expires last_step session',

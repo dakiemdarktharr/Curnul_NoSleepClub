@@ -6,6 +6,7 @@ import {
   sessionAllowed,
   staffIdentity,
 } from "./federation.js";
+import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { checkPull, importFeeds, latestFeedSync } from "./feedSync.js";
@@ -206,6 +207,7 @@ function view(
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
+    pilot: pilot(db),
     ...(admin
       ? { federatedIds: federatedIds(db) }
       : isFederated(db, actor.id)
@@ -441,6 +443,12 @@ export async function execute(
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       checkBinding(user, cookie, input);
+      if (a === "setPilot") {
+        const change = setPilot(db, user, input);
+        if (change) log(db, user.name, a, JSON.stringify(change));
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
+      checkPublication(db, a, input.pilotRevision);
       if (["assessment", "labelCase", "resolveCase", "lockCases"].includes(a)) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
@@ -454,7 +462,9 @@ export async function execute(
         if (user.role === "viewer") return fail("FORBIDDEN");
         const bundle =
           a === "wallet"
-            ? issueReceipt(wallet(db, user, input.selection))
+            ? issueReceipt(
+                wallet(db, user, input.selection, input.pilotRevision),
+              )
             : undefined;
         const workspace = view(db, user, code, cookie);
         workspace.activity = activity(db, user);
@@ -843,6 +853,7 @@ export async function execute(
       "unshare",
       "revoke",
     ].includes(a) ||
+      (a === "setPilot" && input.locked === true) ||
       (a === "setAuthority" && input.limit === 0) ||
       (a === "assignReviewer" && input.reviewer === "") ||
       (a === "setProjectMember" && input.enabled === false) ||

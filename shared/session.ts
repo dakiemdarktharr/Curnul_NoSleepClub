@@ -12,6 +12,7 @@ export type ActivityEvent = {
   verified: boolean;
 };
 export interface WorkspaceData extends WorkSnapshot {
+  pilot: { locked: boolean; revision: number };
   feedSync?: {
     release: 1 | 2;
     at: string;

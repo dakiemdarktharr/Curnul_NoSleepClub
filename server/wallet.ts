@@ -1,3 +1,4 @@
+import { checkPublication } from './pilot.js'
 import { scopes } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
@@ -10,7 +11,9 @@ export function wallet(
   db: DatabaseSync,
   actor: Actor,
   selection: unknown,
+  pilotRevision?: unknown,
 ): Wallet {
+  checkPublication(db, 'wallet', pilotRevision)
   if (actor.role === 'viewer') throw Error('FORBIDDEN')
   if (
     !Array.isArray(selection) ||
@@ -39,6 +42,7 @@ export function wallet(
     const result = work(db, actor, 'export', {
       id: ref.id,
       version: ref.version,
+      pilotRevision,
     })
     if (!result.credential) throw Error('INVALID_STATE')
     return result.credential

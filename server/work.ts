@@ -1,3 +1,4 @@
+import { checkPublication, pilot } from './pilot.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import {
@@ -127,7 +128,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   const result: WorkSnapshot = { items: [], credentials: [] }
   if (!active(db, actor)) return result
   const allowed = effectiveScopes(db, actor)
-  if (allowed.view !== '[]') {
+  if (allowed.view !== '[]' && !pilot(db).locked) {
     // Project only the approved credential fields. Never return source IDs or audit counts.
     const rows = db
       .prepare(
@@ -309,6 +310,7 @@ export function work(
     effectiveScopes(db, actor).review === '[]'
   )
     fail('FORBIDDEN')
+  const pilotRevision = checkPublication(db, action, input.pilotRevision)
   const requestId =
     input.requestId === undefined ? null : text(input.requestId, 100)
   if (requestId && !/^[A-Za-z0-9._:-]+$/.test(requestId)) fail('INVALID_INPUT')
@@ -318,6 +320,7 @@ export function work(
         .update(
           JSON.stringify([
             action,
+            ...(pilotRevision ? [pilotRevision] : []),
             Object.keys(input)
               .sort()
               .map((k) => [k, input[k]]),

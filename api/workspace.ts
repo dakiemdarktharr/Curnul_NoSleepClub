@@ -9,6 +9,7 @@ const status: Record<string, number> = {
   INVALID_INVITE: 403,
   NAME_TAKEN: 409,
   FORBIDDEN: 403,
+  PILOT_LOCKED: 403,
   UNAUTHORIZED: 401,
   CONFLICT: 409,
   NOT_FOUND: 404,
