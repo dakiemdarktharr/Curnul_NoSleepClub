@@ -1,7 +1,17 @@
 import { useState } from "react";
 import type { WorkspaceData } from "../shared/session";
+import type { Actor } from "../shared/work";
 
 type Project = WorkspaceData["projects"][number];
+export function canContribute(role?: Actor["role"]) {
+  return role === "member" || role === "reviewer" || role === "owner";
+}
+
+export function memberRole(project: Project | undefined, uid: string) {
+  return project?.memberIds?.includes(uid)
+    ? project.memberRoles?.[uid]
+    : undefined;
+}
 type ScopeProps = {
   vi: boolean;
   projects: Project[];
@@ -15,12 +25,15 @@ export function projectValue(
   projects: Project[],
 ) {
   if (value === "workspace") return "";
-  return projects.find((project) => project.id === value)?.id;
+  return projects.find(
+    (project) => project.id === value && canContribute(project.role),
+  )?.id;
 }
 
 export function ProjectSelect({ vi, projects, label, onSelect }: ScopeProps) {
   if (!projects.length)
     return <input type="hidden" name="projectId" value="workspace" />;
+  const writable = projects.filter((project) => canContribute(project.role));
   return (
     <div className="ws-project-choice">
       <label>
@@ -36,22 +49,31 @@ export function ProjectSelect({ vi, projects, label, onSelect }: ScopeProps) {
           <option value="workspace">
             {vi ? "Toàn không gian" : "Workspace"}
           </option>
-          <optgroup label={vi ? "Dự án riêng" : "Private projects"}>
-            {projects.map((project) => (
-              <option key={project.id} value={project.id}>
-                {[
-                  "workspace",
-                  "toàn không gian",
-                  "choose scope",
-                  "chọn phạm vi",
-                ].includes(project.name.toLowerCase())
-                  ? (vi ? "Dự án · " : "Project · ") + project.name
-                  : project.name}
-              </option>
-            ))}
-          </optgroup>
+          {writable.length > 0 && (
+            <optgroup label={vi ? "Dự án riêng" : "Private projects"}>
+              {writable.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {[
+                    "workspace",
+                    "toàn không gian",
+                    "choose scope",
+                    "chọn phạm vi",
+                  ].includes(project.name.toLowerCase())
+                    ? (vi ? "Dự án · " : "Project · ") + project.name
+                    : project.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
         </select>
       </label>
+      {!writable.length && (
+        <small>
+          {vi
+            ? "Bạn chỉ có quyền xem trong các dự án hiện tại. Chọn toàn không gian nếu muốn gửi ngoài dự án."
+            : "Your projects are view-only. Select Workspace to submit outside a project."}
+        </small>
+      )}
       <small>
         {vi
           ? "Không thể đổi phạm vi sau khi gửi. Nếu chọn toàn không gian, mọi người có vai trò xem đều có thể thấy chứng nhận khi bạn chia sẻ."
@@ -86,6 +108,87 @@ type Props = {
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 };
 
+function ProjectRole({
+  vi,
+  project,
+  person,
+  current,
+  busy,
+  send,
+  roles,
+}: Omit<Props, "data"> & {
+  project: Project;
+  person: Actor;
+  current?: Actor["role"];
+  roles: Record<Actor["role"], string>;
+}) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [draft, setDraft] = useState(current ?? person.role);
+  const changed = current !== draft;
+  return (
+    <form
+      className="ws-project-role"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (!busy && changed)
+          void send(current ? "setProjectRole" : "setProjectMember", {
+            ...(!current ? { enabled: true } : {}),
+            uid: person.id,
+            revision: project.revision,
+            projectId: project.id,
+            role: draft,
+          });
+      }}
+    >
+      <label>
+        {t("Project role", "Vai trò dự án")}
+        <select
+          aria-label={
+            t("Project role for ", "Vai trò dự án của ") + person.name
+          }
+          value={draft}
+          onChange={(event) => setDraft(event.target.value as Actor["role"])}
+        >
+          {(["member", "reviewer", "viewer"] as const).map((role) => (
+            <option key={role} value={role}>
+              {roles[role]}
+            </option>
+          ))}
+        </select>
+      </label>
+      <button
+        className="btn"
+        disabled={busy || !changed}
+        aria-label={
+          (current
+            ? t("Save role for ", "Lưu vai trò của ")
+            : t("Add ", "Thêm ")) + person.name
+        }
+      >
+        {current ? t("Save role", "Lưu vai trò") : t("Add", "Thêm")}
+      </button>
+      {current && changed && (
+        <small role="status">
+          {current === "reviewer" &&
+            t(
+              "This clears review assignments and bookings in this project. ",
+              "Các phiếu được giao duyệt và lịch đã giữ trong dự án này sẽ bị gỡ. ",
+            )}
+          {draft === "viewer" &&
+            t(
+              "Viewer access hides authored work, cancels pending nominations and revokes consent, sharing and export grants. ",
+              "Khi chỉ được xem, người này không còn thấy đóng góp của mình. Đề cử đang chờ bị hủy, xác nhận ghi công, chia sẻ và quyền xuất bị thu hồi. ",
+            )}
+          {t(
+            "The workspace role stays the same.",
+            "Vai trò trong toàn không gian giữ nguyên.",
+          )}
+        </small>
+      )}
+    </form>
+  );
+}
+
 export default function Projects({ vi, data, busy, send }: Props) {
   const [draft, setDraft] = useState("");
   if (data.actor.role !== "owner") return null;
@@ -111,10 +214,16 @@ export default function Projects({ vi, data, busy, send }: Props) {
         <h2>{t("Private projects", "Dự án riêng")}</h2>
         <p>
           {t(
-            "You always have access as owner. Members see their own contributions, reviewers also see assigned work, and viewers see only shared credentials.",
-            "Chủ sở hữu luôn có quyền truy cập. Thành viên xem đóng góp của mình, người duyệt xem thêm phiếu được giao, người xem chỉ thấy chứng nhận được chia sẻ.",
+            "Choose a role before adding someone. You always have access as owner. Members see their own contributions, reviewers also see assigned work, and viewers see only shared credentials.",
+            "Chọn vai trò trước khi thêm người. Chủ sở hữu luôn có quyền truy cập. Thành viên xem đóng góp của mình, người duyệt xem thêm phiếu được giao, người xem chỉ thấy chứng nhận được chia sẻ.",
           )}
         </p>
+        <small>
+          {t(
+            "New members start with their workspace role. You can change their role here for this project only. Workspace viewers always remain viewers.",
+            "Khi được thêm vào dự án, mỗi người giữ vai trò đang có trong không gian. Bạn có thể đổi riêng vai trò trong dự án này. Người chỉ có quyền xem ở cấp không gian luôn giữ quyền xem.",
+          )}
+        </small>
         <form
           className="ws-row ws-project-create"
           onSubmit={async (event) => {
@@ -179,6 +288,7 @@ export default function Projects({ vi, data, busy, send }: Props) {
           )}
           {members.map((person) => {
             const included = project.memberIds?.includes(person.id);
+            const current = memberRole(project, person.id);
             const label =
               (included ? t("Remove ", "Gỡ ") : t("Add ", "Thêm ")) +
               person.name;
@@ -187,40 +297,56 @@ export default function Projects({ vi, data, busy, send }: Props) {
                 <div>
                   <b>{person.name}</b>
                   <small>
-                    {roles[person.role]} ·{" "}
-                    {included
-                      ? t("In project", "Đã tham gia")
+                    {t("Workspace", "Toàn không gian")} · {roles[person.role]}
+                  </small>
+                  <small>
+                    {included && current
+                      ? t("In project", "Trong dự án") + " · " + roles[current]
                       : t("Outside project", "Chưa tham gia")}
                   </small>
                 </div>
-                <button
-                  type="button"
-                  className={included ? "btn ws-danger" : "btn"}
-                  disabled={busy || !project.memberIds}
-                  aria-label={label}
-                  onClick={() => {
-                    if (
-                      included &&
-                      !window.confirm(
-                        t(
-                          `Remove ${person.name} from ${project.name}?`,
-                          `Gỡ ${person.name} khỏi ${project.name}?`,
-                        ) +
-                          "\n\n" +
-                          warning,
+                {canContribute(person.role) && (
+                  <ProjectRole
+                    key={project.revision}
+                    vi={vi}
+                    project={project}
+                    person={person}
+                    current={current}
+                    busy={busy}
+                    send={send}
+                    roles={roles}
+                  />
+                )}
+                {(included || !canContribute(person.role)) && (
+                  <button
+                    type="button"
+                    className={included ? "btn ws-danger" : "btn"}
+                    disabled={busy || !project.memberIds}
+                    aria-label={label}
+                    onClick={() => {
+                      if (
+                        included &&
+                        !window.confirm(
+                          t(
+                            `Remove ${person.name} from ${project.name}?`,
+                            `Gỡ ${person.name} khỏi ${project.name}?`,
+                          ) +
+                            "\n\n" +
+                            warning,
+                        )
                       )
-                    )
-                      return;
-                    void send("setProjectMember", {
-                      projectId: project.id,
-                      revision: project.revision,
-                      uid: person.id,
-                      enabled: !included,
-                    });
-                  }}
-                >
-                  {included ? t("Remove", "Gỡ") : t("Add", "Thêm")}
-                </button>
+                        return;
+                      void send("setProjectMember", {
+                        projectId: project.id,
+                        revision: project.revision,
+                        uid: person.id,
+                        enabled: !included,
+                      });
+                    }}
+                  >
+                    {included ? t("Remove", "Gỡ") : t("Add", "Thêm")}
+                  </button>
+                )}
               </div>
             );
           })}

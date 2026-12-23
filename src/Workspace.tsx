@@ -27,7 +27,13 @@ import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
-import Projects, { ProjectSelect, projectValue, ScopeName } from "./Projects";
+import Projects, {
+  canContribute,
+  memberRole,
+  ProjectSelect,
+  projectValue,
+  ScopeName,
+} from "./Projects";
 type Panel =
   | "assessment"
   | "profile"
@@ -206,7 +212,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (workAction) retry.current = null;
         if (!result.ok) {
           if (
-            (result.error === "NOT_FOUND" || result.error === "FORBIDDEN") &&
+            (result.error === "NOT_FOUND" ||
+              result.error === "FORBIDDEN" ||
+              (action === "wallet" && result.error === "STALE_VERSION")) &&
             current &&
             action !== "state" &&
             action !== "logout"
@@ -329,7 +337,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   }, [feedback]);
   const projects = data?.projects ?? [];
   // Drop drafts if their scope disappears instead of falling back to the workspace.
-  const scopeKey = JSON.stringify(projects.map((p) => p.id).sort());
+  const scopeKey = JSON.stringify(projects.map((p) => [p.id, p.role]).sort());
   const submit =
     (action: string, extra: Record<string, unknown> = {}) =>
     async (e: FormEvent<HTMLFormElement>) => {
@@ -485,9 +493,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const reviewers =
       data?.members.filter(
         (m) =>
-          m.role === "reviewer" &&
+          canContribute(m.role) &&
           m.id !== item.authorId &&
-          (!item.projectId || project?.memberIds?.includes(m.id)),
+          (item.projectId ? memberRole(project, m.id) : m.role) === "reviewer",
       ) ?? [];
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
     const candidates = reviewers.filter((m) => m.id !== item.assignedReviewer);
@@ -497,14 +505,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       owner &&
       item.projectId &&
       !mine &&
-      !project?.memberIds?.includes(item.authorId)
+      !canContribute(memberRole(project, item.authorId))
     );
+    const effectiveRole = item.projectId ? project?.role : data?.actor.role;
+    if (!canContribute(effectiveRole)) return null;
     const reviewer =
       !mine &&
       !authorLeft &&
       (owner ||
-        (data?.actor.role === "reviewer" &&
-          item.assignedReviewer === data.actor.id));
+        (effectiveRole === "reviewer" &&
+          item.assignedReviewer === data?.actor.id));
     const verified = item.state === "verified";
     const pending = item.state === "pending";
     const base = {
@@ -546,10 +556,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         )}
         {authorLeft && item.state !== "expired" && (
           <p className="ws-hint">
-            {t(
-              "Author outside project. Restore their project access before assigning or verifying this contribution.",
-              "Tác giả đã rời dự án. Hãy cấp lại quyền dự án cho tác giả trước khi phân công hoặc xác minh đóng góp.",
-            )}
+            {memberRole(project, item.authorId) === "viewer"
+              ? t(
+                  "The author has viewer access. Give them a member or reviewer role in this project before assigning or verifying this contribution.",
+                  "Tác giả chỉ có quyền xem. Hãy đổi vai trò của họ trong dự án thành thành viên hoặc người duyệt trước khi phân công hoặc xác minh đóng góp.",
+                )
+              : t(
+                  "Author outside project. Restore their project access before assigning or verifying this contribution.",
+                  "Tác giả đã rời dự án. Hãy cấp lại quyền dự án cho tác giả trước khi phân công hoặc xác minh đóng góp.",
+                )}
           </p>
         )}
         {owner && !authorLeft && item.state !== "expired" && (
@@ -1063,6 +1078,23 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {panel === "items" && (
                   <>
+                    {!owner && projects.length > 0 && (
+                      <section className="panel ws-box ws-stack">
+                        <h2>
+                          {t(
+                            "Your project roles",
+                            "Vai trò của bạn trong dự án",
+                          )}
+                        </h2>
+                        <div className="ws-row">
+                          {projects.map((project) => (
+                            <span key={project.id} className="ws-project-name">
+                              {project.name} · {roles[project.role]}
+                            </span>
+                          ))}
+                        </div>
+                      </section>
+                    )}
                     {data.actor.role !== "viewer" && (
                       <Nominations
                         key={
@@ -1084,6 +1116,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </details>
                     )}
                     {data.items.map(record)}
+                    {data.credentials.length > 0 && (
+                      <h2>
+                        {t("Shared credentials", "Chứng nhận được chia sẻ")}
+                      </h2>
+                    )}
                     {data.credentials.map((c, i) => (
                       <div className="panel ws-box ws-row" key={i}>
                         <ShieldCheck color="var(--green)" />

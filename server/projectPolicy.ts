@@ -1,17 +1,40 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
-import { projects, projectVisible } from './projects.js'
+import { projects, projectRole } from './projects.js'
 import { initWork } from './work.js'
 
 // Bind as a SQL parameter, including the original workspace scope.
-export function scopes(db: DatabaseSync, actor: Actor) {
-  return JSON.stringify(['', ...projects(db, actor).map((p) => p.id)])
+export function effectiveScopes(db: DatabaseSync, actor: Actor) {
+  const all = [{ id: '', role: actor.role }, ...projects(db, actor)]
+  const ids = (when: (role: Actor['role']) => boolean) =>
+    JSON.stringify(all.filter((p) => when(p.role)).map((p) => p.id))
+  return {
+    contribute: ids((r) => r === 'member' || r === 'reviewer' || r === 'owner'),
+    review: ids((r) => r === 'reviewer'),
+    view: ids((r) => r === 'viewer'),
+  }
 }
-
+export function scopes(db: DatabaseSync, actor: Actor) {
+  return effectiveScopes(db, actor).contribute
+}
+function contributor(role: Actor['role'] | undefined) {
+  return role === 'owner' || role === 'member' || role === 'reviewer'
+}
+export function requireReviewer(
+  db: DatabaseSync,
+  id: string,
+  projectId?: string,
+) {
+  const user = db
+    .prepare('SELECT id,role FROM accounts WHERE id=? AND enabled=1')
+    .get(id) as Actor | undefined
+  if (!user || projectRole(db, user, projectId) !== 'reviewer')
+    throw Error('FORBIDDEN')
+}
 export function projectChoice(db: DatabaseSync, actor: Actor, value: unknown) {
   if (value === undefined && !projects(db, actor).length) return ''
   if (typeof value !== 'string') throw Error('INVALID_INPUT')
-  if (!projectVisible(db, actor, value)) throw Error('FORBIDDEN')
+  if (!contributor(projectRole(db, actor, value))) throw Error('FORBIDDEN')
   return value
 }
 export function requireMember(
@@ -21,9 +44,10 @@ export function requireMember(
 ) {
   if (!projectId) return
   const user = db
-    .prepare('SELECT id,name,role FROM accounts WHERE id=? AND enabled=1')
+    .prepare('SELECT id,role FROM accounts WHERE id=? AND enabled=1')
     .get(id) as Actor | undefined
-  if (!user || !projectVisible(db, user, projectId)) throw Error('FORBIDDEN')
+  if (!user || !contributor(projectRole(db, user, projectId)))
+    throw Error('FORBIDDEN')
 }
 
 // Called once when a legacy workspace creates its first project. The outer

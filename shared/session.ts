@@ -16,6 +16,8 @@ export interface WorkspaceData extends WorkSnapshot {
     id: string;
     name: string;
     revision: number;
+    role: Actor["role"];
+    memberRoles?: Record<string, Actor["role"]>;
     memberIds?: string[];
   }[];
   assessment?: import("./assessment").Assessment;

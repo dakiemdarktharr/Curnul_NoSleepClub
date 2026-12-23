@@ -1,4 +1,4 @@
-import { requireMember } from './projectPolicy.js'
+import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
 import { persistEvent } from './work.js'
@@ -69,18 +69,8 @@ export function assignReviewer(
       throw Error('STALE_VERSION')
     if (item.state === 'expired') throw Error('INVALID_STATE')
     if (reviewer === item.authorId) throw Error('SELF_REVIEW')
-    if (
-      reviewer &&
-      !db
-        .prepare(
-          "SELECT 1 FROM accounts WHERE id=? AND enabled=1 AND role='reviewer'",
-        )
-        .get(reviewer)
-    ) {
-      throw Error('FORBIDDEN')
-    }
     if (reviewer) {
-      requireMember(db, reviewer, item.projectId)
+      requireReviewer(db, reviewer, item.projectId)
       requireMember(db, item.authorId, item.projectId)
     }
     update(db, actor, item, reviewer)

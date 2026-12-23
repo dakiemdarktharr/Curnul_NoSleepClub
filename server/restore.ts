@@ -16,7 +16,7 @@ const required = {
 const known: Record<string, string> = {
   ...required,
   projects: 'id name revision',
-  project_members: 'project_id uid',
+  project_members: 'project_id uid role?',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
   intake_links:

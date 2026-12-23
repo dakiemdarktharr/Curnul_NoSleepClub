@@ -245,7 +245,14 @@ it('restores an isolated operational workspace, preserving history and retiring 
   })
   expect(live.w.members).toHaveLength(1)
   expect(live.w.projects).toEqual([
-    { id: projectId, name: 'Private mock', revision: 3, memberIds: [] },
+    {
+      id: projectId,
+      name: 'Private mock',
+      revision: 3,
+      memberIds: [],
+      memberRoles: {},
+      role: 'owner',
+    },
   ])
   expect(live.w.items.every((i) => i.projectId === projectId)).toBe(true)
   expect(live.w.inbox!.links[0].linkId).toBe(linkId)

@@ -305,7 +305,11 @@ export async function execute(
             ? String(command.source)
             : String(input.ticket) + " / " + String(input.sop),
         );
-      } else if (a === "createProject" || a === "setProjectMember") {
+      } else if (
+        a === "createProject" ||
+        a === "setProjectMember" ||
+        a === "setProjectRole"
+      ) {
         if (user.role !== "owner") fail("FORBIDDEN");
         if (a === "createProject") upgradeProjectScope(db);
         const id = mutateProject(db, user, input);
@@ -314,9 +318,16 @@ export async function execute(
           user.name,
           a === "createProject"
             ? a
-            : input.enabled
-              ? "projectAdd"
-              : "projectRemove",
+            : a === "setProjectRole"
+              ? "projectRole_" + String(input.role)
+              : input.enabled
+                ? "projectAdd_" +
+                  String(
+                    projects(db, user).find((p) => p.id === id)?.memberRoles?.[
+                      String(input.uid)
+                    ],
+                  )
+                : "projectRemove",
           a === "createProject" ? id : id + " / " + String(input.uid),
         );
       } else if (a === "assignReviewer") {
@@ -480,7 +491,9 @@ export async function execute(
       "revoke",
     ].includes(a) ||
       (a === "assignReviewer" && input.reviewer === "") ||
-      (a === "setProjectMember" && input.enabled === false),
+      (a === "setProjectMember" && input.enabled === false) ||
+      (a === "setProjectRole" &&
+        (input.role === "viewer" || input.role === "member")),
     (a === "create" &&
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||

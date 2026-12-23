@@ -7,7 +7,9 @@ type Project = {
   id: string
   name: string
   revision: number
+  role: Actor['role']
   memberIds?: string[]
+  memberRoles?: Record<string, Actor['role']>
 }
 
 function exists(db: DatabaseSync, table: string) {
@@ -22,48 +24,89 @@ function active(db: DatabaseSync, actor: Actor) {
     .get(actor.id, actor.role)
 }
 
-export function projectVisible(
+function hasRoles(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('project_members') WHERE name='role'",
+    )
+    .get()
+}
+
+function migrateRoles(db: DatabaseSync) {
+  if (!hasRoles(db)) {
+    db.exec(
+      `ALTER TABLE project_members ADD COLUMN role TEXT CHECK(role IN ('member','reviewer','viewer'));`,
+    )
+  }
+}
+
+// Existing read-only snapshots may predate the role column. An account-level
+// viewer is always read-only, even in a snapshot with an inconsistent override.
+function effective(workspace: Actor['role'], override: unknown): Actor['role'] {
+  if (workspace === 'owner' || workspace === 'viewer') return workspace
+  if (override == null) return workspace
+  return override === 'member' || override === 'reviewer' ? override : 'viewer'
+}
+
+export function projectRole(
   db: DatabaseSync,
   actor: Actor,
   projectId: unknown,
-): boolean {
-  // The caller still enforces the item's own access rules, including for legacy rows.
+): Actor['role'] | undefined {
   if (projectId === undefined || projectId === null || projectId === '')
-    return true
+    return actor.role
   if (
     typeof projectId !== 'string' ||
     !exists(db, 'projects') ||
     !active(db, actor)
   )
-    return false
-  return !!db
+    return
+  if (actor.role === 'owner')
+    return db.prepare('SELECT 1 FROM projects WHERE id=?').get(projectId)
+      ? 'owner'
+      : undefined
+  const row = db
     .prepare(
-      `SELECT 1 FROM projects p WHERE id=? AND
-    (?=1 OR EXISTS (SELECT 1 FROM project_members WHERE project_id=p.id AND uid=?))`,
+      `SELECT ${hasRoles(db) ? 'm.role' : 'NULL'} AS override
+    FROM project_members m JOIN projects p ON p.id=m.project_id WHERE m.project_id=? AND uid=?`,
     )
-    .get(projectId, Number(actor.role === 'owner'), actor.id)
+    .get(projectId, actor.id)
+  if (row) return effective(actor.role, row.override)
+}
+
+export function projectVisible(
+  db: DatabaseSync,
+  actor: Actor,
+  projectId: unknown,
+): boolean {
+  return projectRole(db, actor, projectId) !== undefined
 }
 
 export function projects(db: DatabaseSync, actor: Actor): Project[] {
   if (!exists(db, 'projects') || !active(db, actor)) return []
   const owner = actor.role === 'owner'
+  const override = hasRoles(db) ? 'm.role' : 'NULL'
   const rows = db
     .prepare(
-      `SELECT id,name,revision FROM projects p WHERE
-    ?=1 OR EXISTS (SELECT 1 FROM project_members WHERE project_id=p.id AND uid=?)
-    ORDER BY name,id`,
+      `SELECT p.id,p.name,p.revision,${override} AS override
+    FROM projects p LEFT JOIN project_members m ON m.project_id=p.id AND m.uid=?
+    WHERE ?=1 OR m.uid IS NOT NULL ORDER BY p.name,p.id`,
     )
-    .all(Number(owner), actor.id)
-  const roster = new Map<string, string[]>()
+    .all(actor.id, Number(owner))
+  const roster = new Map<string, Map<string, Actor['role']>>()
   if (owner)
     for (const row of db
       .prepare(
-        'SELECT project_id,uid FROM project_members ORDER BY project_id,uid',
+        `SELECT m.project_id,m.uid,a.role,${override} AS override FROM project_members m
+          JOIN accounts a ON a.id=m.uid ORDER BY m.project_id,m.uid`,
       )
       .iterate()) {
       const key = String(row.project_id)
-      const list = roster.get(key) ?? []
-      list.push(String(row.uid))
+      const list = roster.get(key) ?? new Map<string, Actor['role']>()
+      list.set(
+        String(row.uid),
+        effective(row.role as Actor['role'], row.override),
+      )
       roster.set(key, list)
     }
   return rows.map((row) => {
@@ -71,8 +114,13 @@ export function projects(db: DatabaseSync, actor: Actor): Project[] {
       id: String(row.id),
       name: String(row.name),
       revision: Number(row.revision),
+      role: effective(actor.role, row.override),
     }
-    if (owner) project.memberIds = roster.get(project.id) ?? []
+    if (owner) {
+      const members = roster.get(project.id)
+      project.memberIds = [...(members?.keys() ?? [])]
+      project.memberRoles = Object.fromEntries(members ?? [])
+    }
     return project
   })
 }
@@ -105,7 +153,18 @@ function detach(
   db.prepare('UPDATE projects SET revision=revision+1 WHERE id=?').run(
     projectId,
   )
+  revokeAccess(db, owner, projectId, uid, true)
+}
+
+function revokeAccess(
+  db: DatabaseSync,
+  owner: Actor,
+  projectId: string,
+  uid: string,
+  clearAuthor: boolean,
+) {
   if (
+    clearAuthor &&
     db
       .prepare(
         "SELECT 1 FROM pragma_table_info('nominations') WHERE name='project_id'",
@@ -120,13 +179,13 @@ function detach(
   const rows = db
     .prepare(
       `SELECT data FROM work_items WHERE json_extract(data,'$.projectId')=?
-    AND (author=? OR json_extract(data,'$.assignedReviewer')=?)`,
+    AND ((?=1 AND author=?) OR json_extract(data,'$.assignedReviewer')=?)`,
     )
-    .all(projectId, uid, uid)
+    .all(projectId, Number(clearAuthor), uid, uid)
   const at = new Date().toISOString()
   for (const row of rows) {
     const item: Omit<Item, 'history'> = JSON.parse(String(row.data))
-    if (item.authorId === uid) {
+    if (clearAuthor && item.authorId === uid) {
       item.granted = false
       item.shared = false
       item.confirmed = false
@@ -144,6 +203,7 @@ export function removeFromProjects(
 ): void {
   asOwner(db, owner, () => {
     if (!exists(db, 'project_members')) return
+    migrateRoles(db)
     for (const row of db
       .prepare('SELECT project_id FROM project_members WHERE uid=?')
       .all(uid)) {
@@ -165,6 +225,7 @@ export function mutateProject(
       project_id TEXT NOT NULL REFERENCES projects(id), uid TEXT NOT NULL REFERENCES accounts(id),
       PRIMARY KEY(project_id,uid)
     ) STRICT;`)
+    migrateRoles(db)
     if (input.action === 'createProject') {
       if (typeof input.name !== 'string') throw Error('INVALID_INPUT')
       const name = input.name.trim().normalize('NFC')
@@ -194,15 +255,15 @@ export function mutateProject(
       )
       return id
     }
-    const { projectId, revision, uid, enabled } = input
+    const { action, projectId, revision, uid, enabled, role } = input
     if (
-      input.action !== 'setProjectMember' ||
+      (action !== 'setProjectMember' && action !== 'setProjectRole') ||
       typeof projectId !== 'string' ||
       !projectId ||
       !Number.isSafeInteger(revision) ||
       typeof uid !== 'string' ||
       !uid ||
-      typeof enabled !== 'boolean'
+      (action === 'setProjectMember' && typeof enabled !== 'boolean')
     )
       throw Error('INVALID_INPUT')
     const current = db
@@ -210,26 +271,63 @@ export function mutateProject(
       .get(projectId)
     if (!current) throw Error('NOT_FOUND')
     if (current.revision !== revision) throw Error('STALE_VERSION')
-    if (
+
+    const account = db
+      .prepare(
+        "SELECT role FROM accounts WHERE id=? AND enabled=1 AND role IN ('viewer','reviewer','member')",
+      )
+      .get(uid)
+    if (!account) throw Error('FORBIDDEN')
+    const initialRole = role === undefined ? account.role : role
+    if (action === 'setProjectMember' && enabled) {
+      if (!['viewer', 'reviewer', 'member'].some((r) => r === initialRole))
+        throw Error('INVALID_INPUT')
+      if (account.role === 'viewer' && initialRole !== 'viewer')
+        throw Error('FORBIDDEN')
+      const existing = db
+        .prepare(
+          'SELECT role FROM project_members WHERE project_id=? AND uid=?',
+        )
+        .get(projectId, uid)
+      if (
+        existing &&
+        role !== undefined &&
+        effective(account.role as Actor['role'], existing.role) !== role
+      )
+        throw Error('CONFLICT')
+    }
+    if (action === 'setProjectRole') {
+      if (role !== 'viewer' && role !== 'reviewer' && role !== 'member')
+        throw Error('INVALID_INPUT')
+      if (account.role === 'viewer' && role !== 'viewer')
+        throw Error('FORBIDDEN')
+      const membership = db
+        .prepare(
+          'SELECT role FROM project_members WHERE project_id=? AND uid=?',
+        )
+        .get(projectId, uid)
+      if (!membership) throw Error('NOT_FOUND')
+      const previous = effective(account.role as Actor['role'], membership.role)
+      if (previous === role) return projectId
+      db.prepare(
+        'UPDATE project_members SET role=? WHERE project_id=? AND uid=?',
+      ).run(role, projectId, uid)
+      if (role === 'viewer' || previous === 'reviewer')
+        revokeAccess(db, actor, projectId, uid, role === 'viewer')
+    } else if (!enabled) {
+      detach(db, actor, projectId, uid)
+      return projectId
+    } else if (
       !db
         .prepare(
-          "SELECT 1 FROM accounts WHERE id=? AND enabled=1 AND role IN ('viewer','reviewer','member')",
+          'INSERT INTO project_members(project_id,uid,role) VALUES(?,?,?) ON CONFLICT DO NOTHING',
         )
-        .get(uid)
+        .run(projectId, uid, initialRole as string).changes
     )
-      throw Error('FORBIDDEN')
-    if (!enabled) detach(db, actor, projectId, uid)
-    else if (
-      db
-        .prepare(
-          'INSERT INTO project_members(project_id,uid) VALUES(?,?) ON CONFLICT DO NOTHING',
-        )
-        .run(projectId, uid).changes
-    ) {
-      db.prepare('UPDATE projects SET revision=revision+1 WHERE id=?').run(
-        projectId,
-      )
-    }
+      return projectId
+    db.prepare('UPDATE projects SET revision=revision+1 WHERE id=?').run(
+      projectId,
+    )
     return projectId
   })
 }

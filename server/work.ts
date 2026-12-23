@@ -1,5 +1,9 @@
-import { scopes, projectChoice, requireMember } from './projectPolicy.js'
-import { projectVisible } from './projects.js'
+import {
+  effectiveScopes,
+  projectChoice,
+  requireMember,
+} from './projectPolicy.js'
+import { projectRole } from './projects.js'
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
@@ -87,13 +91,17 @@ function active(db: DatabaseSync, actor: Actor) {
   )
 }
 // Legacy rows have no assignedReviewer. NULL never grants access.
-const visible =
-  "(?=1 OR w.author=? OR json_extract(w.data,'$.assignedReviewer')=?)"
-function visibility(actor: Actor) {
+const scopeField = "coalesce(json_extract(w.data,'$.projectId'),'')"
+const visible = `(?=1 OR w.author=? OR
+  (json_extract(w.data,'$.assignedReviewer')=? AND ${scopeField} IN (SELECT value FROM json_each(?))))
+  AND ${scopeField} IN (SELECT value FROM json_each(?))`
+function visibility(actor: Actor, allowed: ReturnType<typeof effectiveScopes>) {
   return [
     Number(actor.role === 'owner'),
     actor.id,
-    actor.role === 'reviewer' ? actor.id : null,
+    actor.id,
+    allowed.review,
+    allowed.contribute,
   ]
 }
 // G07: the author's private copy does not grant workspace viewers access.
@@ -106,8 +114,8 @@ function privateCredential(item: RecordData): Credential | undefined {
 export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   const result: WorkSnapshot = { items: [], credentials: [] }
   if (!active(db, actor)) return result
-  const allowed = scopes(db, actor)
-  if (actor.role === 'viewer') {
+  const allowed = effectiveScopes(db, actor)
+  if (allowed.view !== '[]') {
     // Project only the approved credential fields. Never return source IDs or audit counts.
     const rows = db
       .prepare(
@@ -120,24 +128,21 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
         AND json_extract(data,'$.shared')=1 ORDER BY name, role, version
     `,
       )
-      .all(allowed)
+      .all(allowed.view)
     result.credentials = rows.map((row) => ({
       name: String(row.name),
       role: row.role as WorkRole,
       version: Number(row.version),
     }))
-    return result
   }
+  if (actor.role === 'viewer') return result
   if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
   const items = new Map<string, Item>()
-  const scope = [...visibility(actor), allowed]
-  const filtered =
-    visible +
-    " AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))"
+  const scope = visibility(actor, allowed)
   const rows = db
     .prepare(
       `
-    SELECT w.id,w.data FROM work_items w WHERE ${filtered}
+    SELECT w.id,w.data FROM work_items w WHERE ${visible}
     ORDER BY json_extract(data,'$.updated') DESC,id
   `,
     )
@@ -149,7 +154,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     .prepare(
       `
     SELECT h.item,h.event FROM work_history h JOIN work_items w ON h.item=w.id
-    WHERE ${filtered} ORDER BY h.seq
+    WHERE ${visible} ORDER BY h.seq
   `,
     )
     .iterate(...scope)
@@ -168,10 +173,9 @@ function load(db: DatabaseSync, id: string): RecordData {
 function accessible(db: DatabaseSync, actor: Actor, id: string): RecordData {
   const row = db
     .prepare(`SELECT w.data FROM work_items w WHERE w.id=? AND ${visible}`)
-    .get(id, ...visibility(actor))
+    .get(id, ...visibility(actor, effectiveScopes(db, actor)))
   if (!row) fail('NOT_FOUND')
   const item = JSON.parse(String(row.data))
-  if (!projectVisible(db, actor, item.projectId)) fail('NOT_FOUND')
   return item
 }
 const independent = ['verify', 'changes', 'decline', 'grant', 'revoke']
@@ -278,7 +282,12 @@ export function work(
     fail('INVALID_INPUT')
   if (![...independent, ...own, 'create'].includes(action))
     fail('INVALID_INPUT')
-  if (independent.includes(action) && !canReview(actor)) fail('FORBIDDEN')
+  if (
+    independent.includes(action) &&
+    !canReview(actor) &&
+    effectiveScopes(db, actor).review === '[]'
+  )
+    fail('FORBIDDEN')
   const requestId =
     input.requestId === undefined ? null : text(input.requestId, 100)
   if (requestId && !/^[A-Za-z0-9._:-]+$/.test(requestId)) fail('INVALID_INPUT')
@@ -357,7 +366,9 @@ export function work(
       fail('INVALID_INPUT')
     if (action === 'grant' || action === 'verify')
       requireMember(db, item.authorId, item.projectId)
-    note = apply(item, actor, action as WorkAction, input)
+    const role = projectRole(db, actor, item.projectId)
+    if (!role || role === 'viewer') fail('NOT_FOUND')
+    note = apply(item, { ...actor, role }, action as WorkAction, input)
     item.updated = at
   }
   if (action === 'create' || action === 'revise') {
@@ -380,7 +391,9 @@ export function work(
       fail('CONFLICT')
     }
   }
-  persistEvent(db, item, actor, action as WorkAction, note)
+  const role = projectRole(db, actor, item.projectId)
+  if (!role) fail('NOT_FOUND')
+  persistEvent(db, item, { ...actor, role }, action as WorkAction, note)
   const result: WorkResult = { id: item.id, version: item.version }
   if (action === 'export') result.credential = privateCredential(item)
   return remember(result)
@@ -462,7 +475,8 @@ export function createFromEvidence(
   },
 ): string {
   if (actor.role !== 'member' && actor.role !== 'reviewer') fail('FORBIDDEN')
-  if (!projectVisible(db, actor, proposal.projectId)) fail('FORBIDDEN')
+  const role = projectRole(db, actor, proposal.projectId)
+  if (role !== 'member' && role !== 'reviewer') fail('FORBIDDEN')
   const item: RecordData = {
     ...(proposal.projectId ? { projectId: proposal.projectId } : {}),
     id: randomUUID(),
@@ -484,7 +498,7 @@ export function createFromEvidence(
     confirmed: false,
     updated: new Date().toISOString(),
   }
-  persistEvent(db, item, actor, 'create', '')
+  persistEvent(db, item, { ...actor, role }, 'create', '')
   return item.id
 }
 

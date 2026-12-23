@@ -1,7 +1,13 @@
 import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { WorkRole } from "../shared/work";
-import { ProjectSelect, projectValue, ScopeName } from "./Projects";
+import {
+  canContribute,
+  memberRole,
+  ProjectSelect,
+  projectValue,
+  ScopeName,
+} from "./Projects";
 
 type Props = {
   vi: boolean;
@@ -19,7 +25,11 @@ export default function Nominations({ vi, data, send, busy }: Props) {
   if (data.actor.role === "viewer") return null;
   const owner = data.actor.role === "owner";
   const nominations = data.nominations.filter(
-    (n) => owner || n.uid === data.actor.id,
+    (n) =>
+      owner ||
+      (n.uid === data.actor.id &&
+        (!n.projectId ||
+          canContribute(projects.find((p) => p.id === n.projectId)?.role))),
   );
   if (!owner && !nominations.length) return null;
 
@@ -30,7 +40,7 @@ export default function Nominations({ vi, data, send, busy }: Props) {
   const projectId = projectValue(scope, projects);
   const project = projects.find((p) => p.id === projectId);
   const eligible = members.filter(
-    (m) => projectId === "" || project?.memberIds?.includes(m.id),
+    (m) => projectId === "" || canContribute(memberRole(project, m.id)),
   );
   const roles: Record<WorkRole, string> = {
     detect: t("Detected", "Phát hiện"),
@@ -137,7 +147,7 @@ export default function Nominations({ vi, data, send, busy }: Props) {
                 <label>
                   {t("Nominee", "Người được đề cử")}
                   <select
-                    key={scope}
+                    key={JSON.stringify([scope, project?.revision])}
                     disabled={!eligible.length}
                     required
                     name="uid"

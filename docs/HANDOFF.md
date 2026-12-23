@@ -35,3 +35,7 @@ Chạy `npm run load:local` riêng sau các kiểm thử chức năng trên Node
 ## Khi nâng cấp nhóm có dữ liệu cũ
 
 Đọc [phân quyền dự án](BACKEND.md#dự-án-riêng-trong-một-nhóm). Kiểm tra bản sao trước khi đổi lược đồ. Khi tạo dự án đầu tiên, server/projectPolicy.ts đổi khóa duy nhất để cùng tác giả dùng một mã nguồn và vai trò ở các dự án khác nhau. Phải giữ khóa ngoại, lịch sử, mã yêu cầu và lịch đã đặt trong giao dịch. Nếu thêm bảng trỏ đến work_items, cập nhật bước chuyển đổi cùng server/restore.ts. Chạy tests/projectFlow.test.ts, tests/projects.test.ts, tests/dr.test.ts và e2e/projects.spec.ts trước khi bàn giao.
+
+## Vai trò toàn nhóm và dự án
+
+Đọc [quy tắc chuyển vai trò](BACKEND.md#vai-trò-riêng-cho-từng-dự-án). Giữ vai trò tài khoản khi xác thực phiên. Dùng server/projectPolicy.ts và server/projects.ts để kiểm tra riêng quyền tác giả, quyền duyệt và quyền xem chứng nhận. Không sử dụng vai trò dự án để mở quản trị nhóm hay SOP. Tệp nhóm cũ có thể chưa có cột role trong project_members. Kiểm thử cả lược đồ cũ và mới, bao gồm bộ chọn bản xuất và lịch duyệt.

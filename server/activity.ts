@@ -1,4 +1,4 @@
-import { scopes } from './projectPolicy.js'
+import { effectiveScopes } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, WorkAction, WorkRole } from '../shared/work.js'
 
@@ -41,6 +41,7 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
 
   // Snapshot access is checked before projecting an event. A former reviewer
   // loses access to actions on other authors' items, including past decisions.
+  const allowed = effectiveScopes(db, actor)
   const rows = db
     .prepare(
       `
@@ -56,7 +57,7 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     FROM work_history h JOIN work_items w ON w.id=h.item
     ${join}
     WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
-        (?='reviewer' AND json_extract(w.data,'$.assignedReviewer')=?))))
+        (coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?)) AND json_extract(w.data,'$.assignedReviewer')=?))))
       AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
       AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','restore','projectAccess')
     ORDER BY at DESC,h.seq DESC
@@ -66,9 +67,9 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
       actor.id,
       actor.id,
       actor.role,
-      actor.role,
+      allowed.review,
       actor.id,
-      scopes(db, actor),
+      allowed.contribute,
     )
 
   const tokens = new Map<string, string>()

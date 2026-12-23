@@ -1,4 +1,4 @@
-import { requireMember } from './projectPolicy.js'
+import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work'
 
@@ -34,17 +34,28 @@ function initialized(db: DatabaseSync) {
 
 // Use the same predicate for availability and cleanup. A decision can change
 // history without changing the document version, so both counters matter.
-const active = `
+function active(db: DatabaseSync) {
+  const columns = db
+    .prepare("SELECT name FROM pragma_table_info('project_members')")
+    .all()
+  const override = columns.some((c) => c.name === 'role')
+    ? 'coalesce(pm.role,a.role)'
+    : 'a.role'
+  const inProject = columns.length
+    ? `EXISTS (SELECT 1 FROM project_members pm WHERE pm.uid=a.id AND pm.project_id=json_extract(w.data,'$.projectId') AND ${override}='reviewer')`
+    : '0'
+  return `
   SELECT s.rowid FROM review_slots s
   JOIN work_items w ON w.id=s.item
   JOIN accounts a ON a.id=s.reviewer
-  WHERE s.start > ? AND a.enabled=1 AND a.role='reviewer'
+  WHERE s.start > ? AND a.enabled=1 AND a.role IN ('member','reviewer')
+    AND CASE WHEN coalesce(json_extract(w.data,'$.projectId'),'')='' THEN a.role='reviewer' ELSE ${inProject} END
     AND a.id=json_extract(w.data,'$.assignedReviewer')
     AND a.id<>w.author AND json_extract(w.data,'$.state')='pending'
     AND json_extract(w.data,'$.version')=s.version
     AND s.revision=(SELECT COUNT(*) FROM work_history h WHERE h.item=s.item)
 `
-
+}
 function hasBooking(db: DatabaseSync) {
   return !!db
     .prepare(
@@ -58,7 +69,7 @@ export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
     .prepare(
       `
     SELECT item,reviewer,start,${hasBooking(db) ? 'booking' : "'legacy'"} AS booking FROM review_slots
-    WHERE rowid IN (${active}) ORDER BY start,item
+    WHERE rowid IN (${active(db)}) ORDER BY start,item
   `,
     )
     .all(Date.now() - halfHour)
@@ -120,18 +131,9 @@ export function reserve(
     throw Error('STALE_VERSION')
   if (item.state !== 'pending') throw Error('INVALID_STATE')
   if (reviewer !== item.assigned) throw Error('FORBIDDEN')
-  if (item.project) {
-    requireMember(db, reviewer, String(item.project))
-    requireMember(db, String(item.author), String(item.project))
-  }
-  if (
-    !db
-      .prepare(
-        "SELECT 1 FROM accounts WHERE id=? AND role='reviewer' AND enabled=1",
-      )
-      .get(reviewer)
-  )
-    throw Error('FORBIDDEN')
+  const project = item.project ? String(item.project) : undefined
+  requireReviewer(db, reviewer, project)
+  requireMember(db, String(item.author), project)
 
   if (initialized(db) && !hasBooking(db))
     db.exec(
@@ -168,7 +170,7 @@ export function reserve(
       UNIQUE(reviewer,start)
     ) STRICT
   `)
-  db.prepare(`DELETE FROM review_slots WHERE rowid NOT IN (${active})`).run(
+  db.prepare(`DELETE FROM review_slots WHERE rowid NOT IN (${active(db)})`).run(
     now - halfHour,
   )
   const inserted = db

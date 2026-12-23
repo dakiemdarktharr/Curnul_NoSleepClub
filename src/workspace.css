@@ -136,6 +136,24 @@
 .ws-project-member small {
   display: block;
 }
+.ws-project-role {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+  flex: 0 1 370px;
+}
+.ws-project-role select {
+  min-width: 0;
+  width: 100%;
+}
+.ws-project-role small {
+  grid-column: 1 / -1;
+  color: #77451d;
+  background: #fff6e6;
+  border-radius: 8px;
+  padding: 10px;
+}
 .ws-choice {
   padding: 9px 12px;
   font-size: 13px;
@@ -220,6 +238,10 @@
   color: #50605a;
 }
 @media (max-width: 620px) {
+  .ws-project-role {
+    order: 1;
+    flex-basis: 100%;
+  }
   .ws-project-create .btn {
     width: 100%;
   }
