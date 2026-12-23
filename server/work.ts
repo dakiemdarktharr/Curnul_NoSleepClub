@@ -1,3 +1,4 @@
+import { assignedAuthority, requireAuthority } from './authority.js'
 import {
   effectiveScopes,
   projectChoice,
@@ -92,9 +93,11 @@ function active(db: DatabaseSync, actor: Actor) {
 }
 // Legacy rows have no assignedReviewer. NULL never grants access.
 const scopeField = "coalesce(json_extract(w.data,'$.projectId'),'')"
-const visible = `(?=1 OR w.author=? OR
-  (json_extract(w.data,'$.assignedReviewer')=? AND ${scopeField} IN (SELECT value FROM json_each(?))))
+function visible(db: DatabaseSync) {
+  return `(?=1 OR w.author=? OR
+  (json_extract(w.data,'$.assignedReviewer')=? AND ${assignedAuthority(db)} AND ${scopeField} IN (SELECT value FROM json_each(?))))
   AND ${scopeField} IN (SELECT value FROM json_each(?))`
+}
 function visibility(actor: Actor, allowed: ReturnType<typeof effectiveScopes>) {
   return [
     Number(actor.role === 'owner'),
@@ -142,7 +145,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   const rows = db
     .prepare(
       `
-    SELECT w.id,w.data FROM work_items w WHERE ${visible}
+    SELECT w.id,w.data FROM work_items w WHERE ${visible(db)}
     ORDER BY json_extract(data,'$.updated') DESC,id
   `,
     )
@@ -154,7 +157,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     .prepare(
       `
     SELECT h.item,h.event FROM work_history h JOIN work_items w ON h.item=w.id
-    WHERE ${visible} ORDER BY h.seq
+    WHERE ${visible(db)} ORDER BY h.seq
   `,
     )
     .iterate(...scope)
@@ -172,7 +175,7 @@ function load(db: DatabaseSync, id: string): RecordData {
 }
 function accessible(db: DatabaseSync, actor: Actor, id: string): RecordData {
   const row = db
-    .prepare(`SELECT w.data FROM work_items w WHERE w.id=? AND ${visible}`)
+    .prepare(`SELECT w.data FROM work_items w WHERE w.id=? AND ${visible(db)}`)
     .get(id, ...visibility(actor, effectiveScopes(db, actor)))
   if (!row) fail('NOT_FOUND')
   const item = JSON.parse(String(row.data))
@@ -204,6 +207,7 @@ function apply(
       fail('INVALID_INPUT')
     Object.assign(item, fields(input))
     delete item.assignedReviewer
+    delete item.amount
     item.version++
     item.state = 'pending'
     item.reviewer = ''
@@ -364,6 +368,8 @@ export function work(
       input.projectId !== (item.projectId ?? '')
     )
       fail('INVALID_INPUT')
+    if (independent.includes(action) && action !== 'revoke')
+      requireAuthority(db, actor.id, item)
     if (action === 'grant' || action === 'verify')
       requireMember(db, item.authorId, item.projectId)
     const role = projectRole(db, actor, item.projectId)

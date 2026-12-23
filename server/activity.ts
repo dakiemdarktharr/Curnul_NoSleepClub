@@ -1,3 +1,4 @@
+import { assignedAuthority } from './authority.js'
 import { effectiveScopes } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, WorkAction, WorkRole } from '../shared/work.js'
@@ -57,9 +58,9 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     FROM work_history h JOIN work_items w ON w.id=h.item
     ${join}
     WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
-        (coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?)) AND json_extract(w.data,'$.assignedReviewer')=?))))
+        (coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?)) AND ${assignedAuthority(db)} AND json_extract(w.data,'$.assignedReviewer')=?))))
       AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
-      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','restore','projectAccess')
+      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','setAmount','restore','projectAccess')
     ORDER BY at DESC,h.seq DESC
   `,
     )

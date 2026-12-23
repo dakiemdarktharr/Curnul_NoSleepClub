@@ -1,5 +1,5 @@
 import type { ImportStats } from "./import";
-import type { Actor, WorkSnapshot, Credential } from "./work";
+import type { Actor, WorkSnapshot, Credential, WorkRole } from "./work";
 export type ActivityEvent = {
   day: string;
   at: string;
@@ -17,6 +17,13 @@ export interface WorkspaceData extends WorkSnapshot {
     name: string;
     revision: number;
     role: Actor["role"];
+    controlled?: boolean;
+    authorities?: {
+      uid: string;
+      role: WorkRole;
+      limit: number;
+      expires: number;
+    }[];
     memberRoles?: Record<string, Actor["role"]>;
     memberIds?: string[];
   }[];

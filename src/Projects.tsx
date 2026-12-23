@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { Actor } from "../shared/work";
+import { ReviewLimits } from "./ReviewLimits";
 
 type Project = WorkspaceData["projects"][number];
 export function canContribute(role?: Actor["role"]) {
@@ -191,6 +192,7 @@ function ProjectRole({
 
 export default function Projects({ vi, data, busy, send }: Props) {
   const [draft, setDraft] = useState("");
+  const [controlled, setControlled] = useState(false);
   if (data.actor.role !== "owner") return null;
   const t = (en: string, vn: string) => (vi ? vn : en);
   const members = data.members.filter((m) => m.role !== "owner");
@@ -232,9 +234,11 @@ export default function Projects({ vi, data, busy, send }: Props) {
               !busy &&
               name &&
               !duplicate &&
-              (await send("createProject", { name }))
-            )
+              (await send("createProject", { name, controlled }))
+            ) {
               setDraft("");
+              setControlled(false);
+            }
           }}
         >
           <label>
@@ -248,10 +252,24 @@ export default function Projects({ vi, data, busy, send }: Props) {
               aria-invalid={duplicate}
             />
           </label>
+          <label className="ws-limit-toggle">
+            <input
+              type="checkbox"
+              checked={controlled}
+              onChange={(event) => setControlled(event.target.checked)}
+            />
+            {t("Require review limits", "Bắt buộc hạn mức duyệt")}
+          </label>
           <button className="btn primary" disabled={busy || !name || duplicate}>
             {t("Create project", "Tạo dự án")}
           </button>
         </form>
+        <small>
+          {t(
+            "This choice is permanent. With limits on, the owner sets a synthetic amount for each contribution. Only independent reviewers with a matching limit can decide.",
+            "Không thể đổi lựa chọn này sau khi tạo dự án. Khi bật hạn mức, chủ sở hữu đặt số tiền giả lập cho từng phiếu. Chỉ người duyệt độc lập có hạn mức phù hợp được quyết định.",
+          )}
+        </small>
         {duplicate && (
           <small className="ws-danger" role="alert">
             {t(
@@ -278,6 +296,17 @@ export default function Projects({ vi, data, busy, send }: Props) {
               {t("Private project", "Dự án riêng")}
             </span>
           </div>
+          {project.controlled && (
+            <ReviewLimits
+              vi={vi}
+              key={project.revision}
+              project={project}
+              people={members.filter(
+                (m) => memberRole(project, m.id) === "reviewer",
+              )}
+              send={send}
+            />
+          )}
           {!members.length && (
             <p>
               {t(

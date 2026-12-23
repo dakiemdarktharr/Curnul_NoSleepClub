@@ -16,7 +16,7 @@ import { sessions, revokeSession } from "./sessions.js";
 import { planReviews } from "./planReviews.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
-import { assignReviewer, clearAssignments } from "./scope.js";
+import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
 import { issueReceipt, signingRequired } from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
 import { review } from "./review.js";
@@ -529,6 +529,24 @@ export async function execute(
                 : "projectRemove",
           a === "createProject" ? id : id + " / " + String(input.uid),
         );
+      } else if (a === "setAuthority") {
+        const projectId = mutateProject(db, user, input);
+        const { revision, uid, role, limit, expires } = input;
+        log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ projectId, revision, uid, role, limit, expires }),
+        );
+      } else if (a === "setAmount") {
+        setAmount(db, user, input);
+        const { id, version, revision, amount } = input;
+        log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ id, version, revision, amount }),
+        );
       } else if (a === "assignReviewer") {
         assignReviewer(db, user, input);
         log(
@@ -714,6 +732,7 @@ export async function execute(
       "unshare",
       "revoke",
     ].includes(a) ||
+      (a === "setAuthority" && input.limit === 0) ||
       (a === "assignReviewer" && input.reviewer === "") ||
       (a === "setProjectMember" && input.enabled === false) ||
       (a === "setProjectRole" &&

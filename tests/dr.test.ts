@@ -401,3 +401,54 @@ it('rejects unsupported schema or insufficient post-restore capacity before repo
     db.close()
   }
 }, 45000)
+
+it('preserves the controlled project requirement without transferring review limits to the restored group', async () => {
+  const { owner, auth, backup, restore, replacement } = await setup()
+  const { invite } = await owner.call('invite', { role: 'reviewer' })
+  const reviewer = await auth({
+    action: 'join',
+    invite,
+    name: 'Demo delegated reviewer',
+  })
+  const uid = reviewer.w.actor.id
+  await owner.call('createProject', { name: 'Controlled', controlled: true })
+  const projectId = owner.w.projects[0].id
+  await owner.call('setProjectMember', {
+    projectId,
+    uid,
+    enabled: true,
+    revision: 1,
+  })
+  await owner.call('setAuthority', {
+    projectId,
+    uid,
+    revision: 2,
+    role: 'test',
+    limit: 1000,
+    expires: Date.now() + 86400000,
+  })
+  expect(owner.w.projects[0].authorities).toHaveLength(1)
+  await owner.call('create', { ...sample, projectId })
+  await owner.call('setAmount', { ...ref(owner.w), amount: 1000 })
+  await owner.call('assignReviewer', { ...ref(owner.w), reviewer: uid })
+  backup()
+  const code = restore()
+  const live = await auth({
+    action: 'login',
+    code,
+    name: 'Demo owner',
+    password: replacement,
+  })
+  expect(live.w.projects[0]).toMatchObject({
+    id: projectId,
+    controlled: true,
+    authorities: [],
+    memberIds: [],
+  })
+  expect(live.w.items[0].assignedReviewer).toBeUndefined()
+  expect(live.w.items[0].history.some((e) => e.action === 'setAmount')).toBe(
+    true,
+  )
+  await owner.call('state')
+  expect(owner.w.projects[0].authorities).toHaveLength(1)
+}, 45000)

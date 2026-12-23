@@ -61,3 +61,9 @@ Trong Tài khoản, tạo mã dự phòng trước. Nhập mật khẩu để l�
 - Mất ứng dụng nhưng còn mật khẩu và mã dự phòng còn hạn, chọn dùng mã khôi phục khi đăng nhập. Cách này tiêu thụ mã, tắt xác thực hai bước và hủy các phiên khác. Sau đó tạo mã dự phòng mới và thiết lập lại ứng dụng.
 - Quên mật khẩu nhưng còn ứng dụng và mã dự phòng, chọn khôi phục tài khoản rồi đăng nhập bằng mật khẩu mới và mã từ ứng dụng. Đổi mật khẩu hoặc thay đổi vai trò toàn nhóm cũng làm mất hiệu lực mã dự phòng. Hãy tạo lại khi đăng nhập.
 - Mất cả hai yếu tố hoặc mất ứng dụng khi mã dự phòng đã hết hạn có thể khiến tài khoản không truy cập được. Chưa hỗ trợ xác minh thủ công. Chỉ dùng tài khoản giả. Không chia sẻ khóa thiết lập, mã dự phòng hoặc mã xác thực trong chat, tài liệu hay kho mã.
+
+## Hạn mức duyệt theo dự án
+
+Dùng hai phiên độc lập. Chủ nhóm tạo dự án, chọn bắt buộc hạn mức trước khi lưu, thêm người duyệt và cấp hạn mức 500.000 VND cho vai trò kiểm thử đến ngày mai. Tạo một phiếu kiểm thử trong dự án. Chủ nhóm đặt 500.001 VND và kiểm tra chưa thể giao. Đổi còn 500.000 VND, giao phiếu rồi mở ở phiên người duyệt. Thu hồi hạn mức trước khi người duyệt gửi quyết định. Máy chủ phải giữ phiếu ở trạng thái chờ và gỡ phân công.
+
+Chỉ nhập số tiền giả. Việc duyệt xác nhận phần đóng góp trong bản thử. Không dùng Curnul làm nguồn thẩm quyền hoặc phê duyệt giao dịch ngân hàng.

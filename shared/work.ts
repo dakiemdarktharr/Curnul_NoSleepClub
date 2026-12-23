@@ -20,6 +20,7 @@ export type WorkAction =
   | 'export'
   | 'projectAccess'
   | 'restore'
+  | 'setAmount'
   | 'assignReviewer'
   | 'expireEvidence'
 
@@ -40,6 +41,7 @@ export interface Item {
   source: string
   evidence: string
   version: number
+  amount?: number
   assignedReviewer?: string
   projectId?: string
   linked?: boolean

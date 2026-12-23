@@ -3,6 +3,7 @@ import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
 import { canContribute, memberRole, ScopeName } from "./Projects";
 import { suggestReviews } from "./suggestReviews";
+import { covers, hasAmount, money } from "./ReviewLimits";
 import "./reviewPlanner.css";
 
 const step = 30 * 60 * 1000;
@@ -107,6 +108,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const eligible = (item: Item, id: string) =>
     id !== item.authorId &&
     availableRoles.has(id) &&
+    covers(project(item), item, id, start + step) &&
     (item.projectId
       ? memberRole(project(item), id)
       : availableRoles.get(id)?.role) === "reviewer";
@@ -215,28 +217,57 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                 {t("Unassigned", "Chưa phân công")} · {ids.length}/12
               </legend>
               <div className="ws-planner-list">
-                {pending.map((item) => (
-                  <label key={item.id}>
-                    <input
-                      type="checkbox"
-                      aria-label={t("Select ", "Chọn ") + item.title}
-                      checked={ids.includes(item.id)}
-                      disabled={ids.length >= 12 && !ids.includes(item.id)}
-                      onChange={() => update({ ids: toggle(ids, item.id) })}
-                    />
-                    <span>
-                      {item.title}
-                      <small>
-                        {item.author} · {roles[item.role]} · v{item.version}
-                      </small>
-                      <ScopeName
-                        vi={vi}
-                        projects={data.projects}
-                        projectId={item.projectId}
+                {pending.map((item) => {
+                  const controlled = project(item)?.controlled;
+                  const needsAmount = controlled && !hasAmount(item.amount);
+                  const noLimit =
+                    controlled &&
+                    start &&
+                    !people.some((m) => eligible(item, m.id));
+                  return (
+                    <label key={item.id}>
+                      <input
+                        type="checkbox"
+                        aria-label={t("Select ", "Chọn ") + item.title}
+                        checked={ids.includes(item.id)}
+                        disabled={
+                          needsAmount ||
+                          (ids.length >= 12 && !ids.includes(item.id))
+                        }
+                        onChange={() => update({ ids: toggle(ids, item.id) })}
                       />
-                    </span>
-                  </label>
-                ))}
+                      <span>
+                        {item.title}
+                        {controlled && hasAmount(item.amount) && (
+                          <small>{money(item.amount, vi)}</small>
+                        )}
+                        {needsAmount ? (
+                          <small className="ws-danger">
+                            {t(
+                              "Set the amount in Contributions first.",
+                              "Đặt số tiền trong mục Đóng góp trước.",
+                            )}
+                          </small>
+                        ) : noLimit ? (
+                          <small className="ws-danger">
+                            {t(
+                              "No independent reviewer has a matching limit through the end of this window.",
+                              "Không có người duyệt độc lập với hạn mức phù hợp đến hết ca.",
+                            )}
+                          </small>
+                        ) : null}
+                        <small>
+                          {item.author} · {roles[item.role]} · v{item.version}
+                        </small>
+                        <ScopeName
+                          vi={vi}
+                          projects={data.projects}
+                          projectId={item.projectId}
+                        />
+                      </span>
+                    </label>
+                  );
+                })}
               </div>
             </fieldset>
             <fieldset>
@@ -265,7 +296,13 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                           t("Available ", "Có thể duyệt ") + person.name
                         }
                         type="checkbox"
-                        disabled={!start || booked}
+                        disabled={
+                          !start ||
+                          booked ||
+                          (selected.length > 0 &&
+                            !count &&
+                            !candidates.includes(person.id))
+                        }
                         checked={candidates.includes(person.id)}
                         onChange={() =>
                           update({ candidates: toggle(candidates, person.id) })
@@ -326,6 +363,9 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                   <div className="ws-planner-match" key={item.id}>
                     <span>
                       <b>{item.title}</b>
+                      {project(item)?.controlled && hasAmount(item.amount) && (
+                        <small>{money(item.amount, vi)}</small>
+                      )}
                       <small>
                         {item.author} · {roles[item.role]} · v{item.version}
                       </small>

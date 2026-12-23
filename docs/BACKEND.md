@@ -198,3 +198,12 @@ Môi trường cần biến bí mật CURNUL_TOTP_V1_KEY gồm 32 byte ngẫu nh
 `beginTotp` yêu cầu phiên, mật khẩu và mã dự phòng đang còn hạn trong tài khoản. Khóa tạo ngẫu nhiên chỉ trả một lần, máy chủ lưu bản mã AES-256-GCM ràng buộc nhóm và tài khoản. `confirmTotp` nhận otp trong cùng phiên thiết lập, hạn 10 phút. `login` dùng mật khẩu và otp khi đã bật. Xác minh bằng [OTPAuth](https://github.com/hectorm/otpauth), cho lệch một bước thời gian và chỉ nhận bước mới hơn lần đã dùng. Cập nhật bước trong cùng giao dịch SQLite. `disableTotp` yêu cầu mật khẩu và mã hiện tại. Thay đổi mật khẩu hoặc tạo lại mã dự phòng cũng yêu cầu mã xác thực khi đã bật.
 
 Đặt lại mật khẩu không tắt xác thực hai bước. Đăng nhập bằng mật khẩu cùng mã dự phòng là thao tác riêng, dùng hết mã và tắt yếu tố đã mất. Cả bật và tắt đều thu hồi phiên khác. Bản sao lưu loại bỏ dữ liệu TOTP. Chủ nhóm phải đăng ký lại sau khi khôi phục sang nhóm mới. Đối chiếu [RFC 6238 mục 5.2](https://datatracker.ietf.org/doc/html/rfc6238#section-5.2) và [OWASP MFA](https://cheatsheetseries.owasp.org/cheatsheets/Multifactor_Authentication_Cheat_Sheet.html). Chưa có quản lý khóa tập trung, diễn tập thay khóa hoặc kênh thông báo ngoài phiên.
+
+## Hạn mức duyệt theo dự án
+
+Cờ controlled của createProject chỉ đặt lúc tạo. Dự án cũ và phiếu ngoài dự án giữ quy tắc cũ. Trong dự án có kiểm soát, chủ nhóm cấp hạn mức cho từng người duyệt theo vai trò đóng góp detect, write, test hoặc approve. Mỗi hạn mức áp dụng cho từng phiếu, không cộng dồn theo ngày.
+
+- `setAuthority` cần projectId, revision của dự án, uid, role, limit và expires. Số tiền là số nguyên VND dương biểu diễn chính xác trong JavaScript. Thời hạn tính bằng mili giây Unix, tối đa 365 ngày tới. Gửi limit và expires bằng 0 để thu hồi. Chủ nhóm xem toàn bộ hạn mức trong dự án. Người khác chỉ nhận hạn mức của mình.
+- `setAmount` cần id, version, revision theo độ dài lịch sử phiếu và amount. Chỉ chủ nhóm đặt số tiền khi phiếu đang chờ và chưa giao. Sửa nội dung phải xác định lại số tiền. Giá trị gửi theo thao tác tạo phiếu không cấp quyền.
+- Kiểm tra người nhận, vai trò, số tiền và hiệu lực khi giao, đặt lịch và quyết định. Thời hạn phải bao phủ cả ca 30 phút, có thể trùng chính xác giờ kết thúc. Người duyệt không thể tự duyệt. Chủ nhóm không được dùng quyền quản trị để duyệt thay. Thay đổi hạn mức gỡ phân công và lịch liên quan, giữ lịch sử quyết định đã ghi. Không tự cấp lại khi gia hạn.
+- Khôi phục sang nhóm mới giữ yêu cầu kiểm soát và xóa toàn bộ hạn mức trước khi xóa thành viên dự án. Không tự cấp quyền từ lịch sử.

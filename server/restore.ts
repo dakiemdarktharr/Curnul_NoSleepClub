@@ -17,7 +17,8 @@ const known: Record<string, string> = {
   ...required,
   account_recovery: 'uid digest expiry',
   account_totp: 'uid sealed active expires last_step session',
-  projects: 'id name revision',
+  projects: 'id name revision controlled?',
+  project_authorities: 'project_id uid role amount_limit expires',
   project_members: 'project_id uid role?',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
@@ -86,6 +87,8 @@ function schema(db: DatabaseSync) {
   if (Object.keys(required).some((name) => !tables.has(name))) invalid()
   if (
     tables.has('projects') !== tables.has('project_members') ||
+    tables.has('project_authorities') !==
+      columns.all('projects').some((col) => col.name === 'controlled') ||
     tables.has('assessment_votes') !== tables.has('assessment_locks') ||
     (tables.has('assessment_scores') && !tables.has('assessment_locks'))
   )
@@ -272,6 +275,8 @@ export async function resetForRestore(
         .run(newSalt, digest.toString('hex'), id).changes !== 1
     )
       invalid()
+    if (tables.has('project_authorities'))
+      db.exec('DELETE FROM project_authorities')
     if (tables.has('projects'))
       db.exec(
         'DELETE FROM project_members; UPDATE projects SET revision=revision+1',

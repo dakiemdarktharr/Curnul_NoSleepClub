@@ -1,3 +1,4 @@
+import { assignedAuthority, requireAuthority } from './authority.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work'
@@ -50,7 +51,7 @@ function active(db: DatabaseSync) {
   JOIN accounts a ON a.id=s.reviewer
   WHERE s.start > ? AND a.enabled=1 AND a.role IN ('member','reviewer')
     AND CASE WHEN coalesce(json_extract(w.data,'$.projectId'),'')='' THEN a.role='reviewer' ELSE ${inProject} END
-    AND a.id=json_extract(w.data,'$.assignedReviewer')
+    AND a.id=json_extract(w.data,'$.assignedReviewer') AND ${assignedAuthority(db, true)}
     AND a.id<>w.author AND json_extract(w.data,'$.state')='pending'
     AND json_extract(w.data,'$.version')=s.version
     AND s.revision=(SELECT COUNT(*) FROM work_history h WHERE h.item=s.item)
@@ -140,7 +141,7 @@ export function reserve(
   const item = db
     .prepare(
       `
-    SELECT author,json_extract(data,'$.projectId') AS project, json_extract(data,'$.assignedReviewer') AS assigned, json_extract(data,'$.state') AS state,
+    SELECT data,author,json_extract(data,'$.projectId') AS project, json_extract(data,'$.assignedReviewer') AS assigned, json_extract(data,'$.state') AS state,
       json_extract(data,'$.version') AS version,
       (SELECT COUNT(*) FROM work_history h WHERE h.item=w.id) AS revision
     FROM work_items w WHERE w.id=?
@@ -155,6 +156,13 @@ export function reserve(
   if (reviewer !== item.assigned) throw Error('FORBIDDEN')
   const project = item.project ? String(item.project) : undefined
   requireReviewer(db, reviewer, project)
+  if (action === 'reserve')
+    requireAuthority(
+      db,
+      reviewer,
+      JSON.parse(String(item.data)),
+      start + halfHour,
+    )
   requireMember(db, String(item.author), project)
 
   if (initialized(db) && !hasBooking(db))

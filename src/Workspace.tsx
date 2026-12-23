@@ -31,6 +31,13 @@ import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
 import ReviewPlanner from "./ReviewPlanner";
+import {
+  covers,
+  hasAmount,
+  ItemAmount,
+  LimitSummary,
+  useLimitExpiry,
+} from "./ReviewLimits";
 import Projects, {
   canContribute,
   memberRole,
@@ -303,6 +310,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
               action === "planReviews" ||
+              action === "setAuthority" ||
+              (action === "setAmount" && result.error === "STALE_VERSION") ||
               (action === "wallet" && result.error === "STALE_VERSION")) &&
             current &&
             action !== "state" &&
@@ -442,7 +451,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           channel.current?.postMessage("session");
           return false;
         }
-        if (action === "planReviews" && current) {
+        if (
+          ["planReviews", "setAuthority", "setAmount"].includes(action) &&
+          current
+        ) {
           clear();
           missingRecord = "UNAVAILABLE";
           return false;
@@ -557,6 +569,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     return () => window.clearTimeout(timer);
   }, [feedback]);
   const projects = data?.projects ?? [];
+  useLimitExpiry(projects);
   // Drop drafts if their scope disappears instead of falling back to the workspace.
   const scopeKey = JSON.stringify(projects.map((p) => [p.id, p.role]).sort());
   const submit =
@@ -615,6 +628,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
     projectAccess: t("Project access updated", "Cập nhật quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t(
@@ -648,6 +662,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     vnpt: t("VNPT test", "Thử VNPT"),
   };
   const owner = data?.actor.role === "owner";
+  // A reviewer can outlive a grant in an open, offline tab. Filter the same
+  // item set in the list, profile timeline and wallet before rendering.
+  const visibleItems =
+    data?.items.filter(
+      (item) =>
+        owner ||
+        item.authorId === data.actor.id ||
+        covers(
+          projects.find((p) => p.id === item.projectId),
+          item,
+          data.actor.id,
+        ),
+    ) ?? [];
+  const visibleIds = new Set(visibleItems.map((item) => item.id));
   const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
     <option key={r} value={r}>
       {roles[r]}
@@ -739,11 +767,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         (m) =>
           canContribute(m.role) &&
           m.id !== item.authorId &&
-          (item.projectId ? memberRole(project, m.id) : m.role) === "reviewer",
+          (item.projectId ? memberRole(project, m.id) : m.role) ===
+            "reviewer" &&
+          covers(project, item, m.id),
       ) ?? [];
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
     const candidates = reviewers.filter((m) => m.id !== item.assignedReviewer);
     const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
+    const starts =
+      owner && assigned && !slot && item.state === "pending"
+        ? Array.from({ length: 96 }, (_, i) => firstStart + i * 1800000).filter(
+            (start) => covers(project, item, assigned.id, start + 1800000),
+          )
+        : [];
     const mine = item.authorId === data?.actor.id;
     const authorLeft = !!(
       owner &&
@@ -753,12 +789,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     );
     const effectiveRole = item.projectId ? project?.role : data?.actor.role;
     if (!canContribute(effectiveRole)) return null;
-    const reviewer =
+    const canRevoke =
       !mine &&
       !authorLeft &&
       (owner ||
         (effectiveRole === "reviewer" &&
           item.assignedReviewer === data?.actor.id));
+    const reviewer =
+      canRevoke &&
+      (!project?.controlled ||
+        (!owner && !!data && covers(project, item, data.actor.id)));
     const verified = item.state === "verified";
     const pending = item.state === "pending";
     const base = {
@@ -820,6 +860,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
           </p>
         )}
+        {project?.controlled && (
+          <ItemAmount
+            key={base.revision}
+            vi={vi}
+            item={item}
+            editable={owner && pending && !authorLeft && !item.assignedReviewer}
+            send={request}
+          />
+        )}
         {owner && !authorLeft && item.state !== "expired" && (
           <div className="ws-assignment ws-stack">
             <strong>
@@ -828,7 +877,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     `Assigned reviewer · ${assigned.name}`,
                     `Người duyệt được chỉ định · ${assigned.name}`,
                   )
-                : t("No reviewer assigned", "Chưa phân công người duyệt")}
+                : item.assignedReviewer
+                  ? t(
+                      "Assignment inactive. Clear or replace it.",
+                      "Phân công không còn hiệu lực. Hãy gỡ hoặc thay người duyệt.",
+                    )
+                  : t("No reviewer assigned", "Chưa phân công người duyệt")}
             </strong>
             <small>
               {t(
@@ -873,15 +927,25 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               ) : (
                 !assigned && (
                   <small>
-                    {item.projectId
-                      ? t(
-                          "Add an independent reviewer to this project in Projects.",
-                          "Thêm người duyệt độc lập vào dự án ở mục Dự án.",
-                        )
-                      : t(
-                          "Invite an independent reviewer first.",
-                          "Hãy mời một người duyệt độc lập trước.",
-                        )}
+                    {project?.controlled
+                      ? !hasAmount(item.amount)
+                        ? t(
+                            "Save an amount before assigning a reviewer.",
+                            "Lưu số tiền trước khi phân công người duyệt.",
+                          )
+                        : t(
+                            "No independent reviewer has a current limit covering this role and amount. Check Projects.",
+                            "Không có người duyệt độc lập với hạn mức còn hiệu lực cho vai trò và số tiền này. Hãy kiểm tra mục Dự án.",
+                          )
+                      : item.projectId
+                        ? t(
+                            "Add an independent reviewer to this project in Projects.",
+                            "Thêm người duyệt độc lập vào dự án ở mục Dự án.",
+                          )
+                        : t(
+                            "Invite an independent reviewer first.",
+                            "Hãy mời một người duyệt độc lập trước.",
+                          )}
                   </small>
                 )
               )}
@@ -922,16 +986,31 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   {t("Release slot", "Hủy giữ lịch")}
                 </button>
               </div>
+            ) : !starts.length ? (
+              <p className="ws-hint">
+                {t(
+                  "The review limit expires before the end of the next available slot.",
+                  "Hạn mức duyệt hết hiệu lực trước khi kết thúc ca gần nhất.",
+                )}
+              </p>
             ) : (
               <form
                 className="ws-stack"
                 onSubmit={(e) => {
                   e.preventDefault();
                   const fd = new FormData(e.currentTarget);
+                  const start = Number(fd.get("start"));
+                  if (
+                    start <= Date.now() ||
+                    !covers(project, item, assigned.id, start + 1800000)
+                  ) {
+                    setError("STALE_VERSION");
+                    return;
+                  }
                   void request("reserve", {
                     ...base,
                     reviewer: assigned.id,
-                    start: Number(fd.get("start")),
+                    start,
                   });
                 }}
               >
@@ -954,10 +1033,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 <label>
                   {t("Start time", "Bắt đầu")}
                   <select name="start">
-                    {Array.from(
-                      { length: 96 },
-                      (_, i) => firstStart + i * 1800000,
-                    ).map((start) => (
+                    {starts.map((start) => (
                       <option key={start} value={start}>
                         {time(new Date(start).toISOString())}
                       </option>
@@ -1064,7 +1140,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 : t("Private", "Riêng tư")}
             </small>
             <div className="ws-row">
-              {reviewer && action(item.granted ? "revoke" : "grant")}
+              {item.granted
+                ? canRevoke && action("revoke")
+                : reviewer && action("grant")}
               {mine && action(item.confirmed ? "withdraw" : "confirm")}
               {mine && item.confirmed && item.granted && (
                 <small>
@@ -1336,18 +1414,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     <>
                       <Activity
                         vi={vi}
-                        events={data.activity}
-                        items={data.items}
+                        events={data.activity.filter((event) =>
+                          visibleIds.has(event.itemId),
+                        )}
+                        items={visibleItems}
                         projects={projects}
                       />
                       <WalletExport
                         projects={projects}
                         signing={data.signing}
                         vi={vi}
-                        items={data.items}
+                        items={visibleItems}
                         uid={data.actor.id}
                         send={request}
-                        key={data.items
+                        key={visibleItems
                           .map((i) => i.id + "." + i.history.length)
                           .join(",")}
                       />
@@ -1376,6 +1456,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           {projects.map((project) => (
                             <span key={project.id} className="ws-project-name">
                               {project.name} · {roles[project.role]}
+                              {project.controlled &&
+                                (project.authorities ?? [])
+                                  .filter((a) => a.uid === data.actor.id)
+                                  .map((a) => (
+                                    <span key={a.role}>
+                                      <br />
+                                      <LimitSummary vi={vi} authority={a} />
+                                    </span>
+                                  ))}
                             </span>
                           ))}
                         </div>
@@ -1401,7 +1490,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         {editor()}
                       </details>
                     )}
-                    {data.items.map(record)}
+                    {visibleItems.map(record)}
                     {data.credentials.length > 0 && (
                       <h2>
                         {t("Shared credentials", "Chứng nhận được chia sẻ")}
@@ -1413,7 +1502,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         {c.name} · {work[c.role]} · v{c.version}
                       </div>
                     ))}
-                    {!data.items.length && !data.credentials.length && (
+                    {!visibleItems.length && !data.credentials.length && (
                       <p className="ws-box panel">
                         {t(
                           "No visible records yet.",

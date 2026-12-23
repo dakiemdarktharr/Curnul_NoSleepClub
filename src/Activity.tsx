@@ -99,6 +99,7 @@ export default function Activity({
     ? "Th1 Th2 Th3 Th4 Th5 Th6 Th7 Th8 Th9 Th10 Th11 Th12"
     : "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec";
   const actions: Record<WorkAction, string> = {
+    setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
     create: t("Submitted", "Đã gửi"),
     revise: t("Revised", "Đã sửa"),
     verify: t("Role verified", "Đã xác minh vai trò"),

@@ -1,3 +1,11 @@
+import {
+  authorities,
+  hasControls,
+  enableControls,
+  saveAuthority,
+  dropAuthorities,
+  type Authority,
+} from './authority.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
@@ -8,6 +16,8 @@ type Project = {
   name: string
   revision: number
   role: Actor['role']
+  controlled?: boolean
+  authorities?: Authority[]
   memberIds?: string[]
   memberRoles?: Record<string, Actor['role']>
 }
@@ -85,10 +95,11 @@ export function projectVisible(
 export function projects(db: DatabaseSync, actor: Actor): Project[] {
   if (!exists(db, 'projects') || !active(db, actor)) return []
   const owner = actor.role === 'owner'
+  const grants = authorities(db, actor)
   const override = hasRoles(db) ? 'm.role' : 'NULL'
   const rows = db
     .prepare(
-      `SELECT p.id,p.name,p.revision,${override} AS override
+      `SELECT p.id,p.name,p.revision,${hasControls(db) ? 'p.controlled' : '0'} AS controlled,${override} AS override
     FROM projects p LEFT JOIN project_members m ON m.project_id=p.id AND m.uid=?
     WHERE ?=1 OR m.uid IS NOT NULL ORDER BY p.name,p.id`,
     )
@@ -115,6 +126,10 @@ export function projects(db: DatabaseSync, actor: Actor): Project[] {
       name: String(row.name),
       revision: Number(row.revision),
       role: effective(actor.role, row.override),
+    }
+    if (row.controlled === 1) {
+      project.controlled = true
+      project.authorities = grants.get(project.id) ?? []
     }
     if (owner) {
       const members = roster.get(project.id)
@@ -144,6 +159,7 @@ function detach(
   projectId: string,
   uid: string,
 ) {
+  dropAuthorities(db, projectId, uid)
   if (
     !db
       .prepare('DELETE FROM project_members WHERE project_id=? AND uid=?')
@@ -162,6 +178,7 @@ function revokeAccess(
   projectId: string,
   uid: string,
   clearAuthor: boolean,
+  workRole?: string,
 ) {
   if (
     clearAuthor &&
@@ -179,9 +196,17 @@ function revokeAccess(
   const rows = db
     .prepare(
       `SELECT data FROM work_items WHERE json_extract(data,'$.projectId')=?
+    AND (? IS NULL OR contribution_role=?)
     AND ((?=1 AND author=?) OR json_extract(data,'$.assignedReviewer')=?)`,
     )
-    .all(projectId, Number(clearAuthor), uid, uid)
+    .all(
+      projectId,
+      workRole ?? null,
+      workRole ?? null,
+      Number(clearAuthor),
+      uid,
+      uid,
+    )
   const at = new Date().toISOString()
   for (const row of rows) {
     const item: Omit<Item, 'history'> = JSON.parse(String(row.data))
@@ -190,6 +215,8 @@ function revokeAccess(
       item.shared = false
       item.confirmed = false
     }
+    if (exists(db, 'review_slots'))
+      db.prepare('DELETE FROM review_slots WHERE item=?').run(item.id)
     delete item.assignedReviewer
     item.updated = at
     persistEvent(db, item, owner, 'projectAccess', '')
@@ -227,6 +254,11 @@ export function mutateProject(
     ) STRICT;`)
     migrateRoles(db)
     if (input.action === 'createProject') {
+      if (
+        input.controlled !== undefined &&
+        typeof input.controlled !== 'boolean'
+      )
+        throw Error('INVALID_INPUT')
       if (typeof input.name !== 'string') throw Error('INVALID_INPUT')
       const name = input.name.trim().normalize('NFC')
       if (
@@ -253,11 +285,14 @@ export function mutateProject(
         id,
         name,
       )
+      if (input.controlled === true) enableControls(db, id)
       return id
     }
     const { action, projectId, revision, uid, enabled, role } = input
     if (
-      (action !== 'setProjectMember' && action !== 'setProjectRole') ||
+      (action !== 'setProjectMember' &&
+        action !== 'setProjectRole' &&
+        action !== 'setAuthority') ||
       typeof projectId !== 'string' ||
       !projectId ||
       !Number.isSafeInteger(revision) ||
@@ -278,6 +313,24 @@ export function mutateProject(
       )
       .get(uid)
     if (!account) throw Error('FORBIDDEN')
+    if (action === 'setAuthority') {
+      if (
+        projectRole(
+          db,
+          { id: uid, name: '', role: account.role as Actor['role'] },
+          projectId,
+        ) !== 'reviewer'
+      )
+        throw Error('FORBIDDEN')
+      const affected = saveAuthority(db, projectId, uid, input)
+      if (affected) {
+        revokeAccess(db, actor, projectId, uid, false, affected)
+        db.prepare('UPDATE projects SET revision=revision+1 WHERE id=?').run(
+          projectId,
+        )
+      }
+      return projectId
+    }
     const initialRole = role === undefined ? account.role : role
     if (action === 'setProjectMember' && enabled) {
       if (!['viewer', 'reviewer', 'member'].some((r) => r === initialRole))
@@ -312,8 +365,10 @@ export function mutateProject(
       db.prepare(
         'UPDATE project_members SET role=? WHERE project_id=? AND uid=?',
       ).run(role, projectId, uid)
-      if (role === 'viewer' || previous === 'reviewer')
+      if (role === 'viewer' || previous === 'reviewer') {
+        dropAuthorities(db, projectId, uid)
         revokeAccess(db, actor, projectId, uid, role === 'viewer')
+      }
     } else if (!enabled) {
       detach(db, actor, projectId, uid)
       return projectId

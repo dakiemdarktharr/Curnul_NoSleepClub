@@ -48,7 +48,7 @@ Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem
 
 ## Mốc 2 · Quyền từng phiếu
 
-Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Đã tách quyền theo dự án cho phiếu, đề cử, hoạt động và chứng nhận. Kho nguồn do chủ nhóm quản lý chung. Có thể chỉ định vai trò riêng trong từng dự án. Chưa có ủy quyền theo hạn mức nghiệp vụ, xác thực tổ chức hoặc kiểm toán độc lập tại đơn vị.
+Máy chủ giới hạn người duyệt theo từng phiếu được giao và kiểm tra lại lịch, lịch sử, quyền ghi cùng hoạt động cá nhân. Chủ nhóm còn quyền đọc toàn nhóm. Đã tách quyền theo dự án cho phiếu, đề cử, hoạt động và chứng nhận. Kho nguồn do chủ nhóm quản lý chung. Có thể chỉ định vai trò riêng trong từng dự án. Đã thử hạn mức theo vai trò trên dữ liệu giả. Chưa có xác thực tổ chức hoặc kiểm toán độc lập tại đơn vị.
 
 ## Mốc 2 và 6 · Khôi phục nhóm
 
@@ -73,3 +73,7 @@ Giai đoạn 2 đã có mã dự phòng do người dùng tạo trước khi m�
 ## Xác thực hai bước bằng ứng dụng
 
 Đã có TOTP tự nguyện cho tài khoản giả và đường dự phòng có mật khẩu. Cần thử bằng ứng dụng độc lập trên thiết bị thật, diễn tập xử lý mất yếu tố và thay khóa, xác minh nhà cung cấp danh tính doanh nghiệp và chính sách bắt buộc theo vai trò trước khi triển khai tại đơn vị.
+
+## Hạn mức duyệt theo dự án
+
+K05 đã có kiểm tra hạn mức từng phiếu giả lập trong dự án bật kiểm soát. Để nghiệm thu với đơn vị, phải đối chiếu số tiền và hiệu lực với hai nguồn độc lập, xử lý dữ liệu cũ, thử ca đổi quyền khi đang thao tác, và kiểm tra quy tắc cộng dồn nếu có. Chưa xác minh thẩm quyền ngoài Curnul.

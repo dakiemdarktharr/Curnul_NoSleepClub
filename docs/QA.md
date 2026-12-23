@@ -151,3 +151,7 @@ Playwright dùng bốn tiến trình preview trên 127.0.0.1. Bộ kiểm thử 
 ## Xác thực hai bước bằng ứng dụng
 
 Chạy hai trình duyệt tách biệt. Tạo mã dự phòng và đăng ký TOTP trên tài khoản giả. Sau khi xác nhận, phiên khác phải mất quyền. Từ chối đăng nhập thiếu mã và mã vừa sử dụng. Thử đăng nhập bằng mã ở bước thời gian kế tiếp, sau đó dùng mật khẩu cùng mã dự phòng ở trình duyệt đầu. Kiểm tra phiên thứ hai mất hiệu lực, mã dự phòng không thể dùng lại và xác thực hai bước đã tắt. Dùng OTPAuth mô phỏng ứng dụng, không ghi khóa hoặc mã vào ảnh, trace và log. Cần thử thêm với ứng dụng xác thực độc lập trên thiết bị thật.
+
+## Hạn mức duyệt theo dự án
+
+Kiểm tra chưa đặt số tiền, thiếu quyền, sai vai trò, vượt đúng 1 VND, bằng ngưỡng, quyền hết hạn trước khi ca kết thúc và đúng lúc ca kết thúc. Thử thu hồi ở tab khác trong lúc đang xem phiếu. Không để quyết định cũ được ghi sau thu hồi. Xem lại lịch sử và lịch duyệt. Thử cả đặt lịch theo lô. Khôi phục sang nhóm mới phải giữ cờ kiểm soát, bỏ hạn mức và phân công, đồng thời không đổi dữ liệu nhóm nguồn.

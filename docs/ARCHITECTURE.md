@@ -85,3 +85,7 @@ Tác nhân chỉ ghi bản nháp. Tách nội dung tài liệu khỏi chỉ dẫ
 ## Phân công một lô phiếu duyệt
 
 Trình duyệt chủ nhóm dùng quy hoạch động trên các tập con của tối đa 12 phiếu. Với từng người rảnh, xét các phiếu đúng quyền, loại người tự duyệt và ca đã giữ. Tối đa hóa số phiếu ghép được rồi tối đa hóa số cặp có ít nhất một đóng góp đã xác minh cùng vai trò và dự án. Khối lượng đóng góp không tăng trọng số. Hai phiếu ngoài dự án cùng thuộc phạm vi chung. Chỉ xét lịch sử hiện có trong nhóm. Đây là tín hiệu tham khảo, không xác nhận trình độ hoặc hạn mức nghiệp vụ. Máy chủ kiểm tra quyền và lịch cho lô chủ nhóm xác nhận. Máy chủ không áp đặt lựa chọn theo kinh nghiệm.
+
+## Hạn mức duyệt theo dự án
+
+Chính sách tùy chọn nằm trên dự án. Bảng project_authorities gắn hạn mức với thành viên và vai trò đóng góp. Số tiền giả lập đi cùng lịch sử phiếu, tách khỏi nội dung do tác giả gửi. Trình duyệt lọc ứng viên, máy chủ kiểm tra lại khi ghi. Hạn mức được chủ nhóm khai báo thủ công. Thử nghiệm này chưa xác thực dữ liệu từ hệ thống ủy quyền của tổ chức, chưa chống được việc người quản trị nhập sai số tiền và không gửi lệnh thanh toán.

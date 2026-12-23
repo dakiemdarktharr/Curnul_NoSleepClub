@@ -1,0 +1,56 @@
+.ws .ws-limit-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  gap: 9px;
+}
+.ws .ws-limit-toggle input {
+  flex: 0 0 18px;
+  width: 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--green);
+}
+.ws-limit {
+  border: 1px solid #cbddd5;
+  background: #f4f9f7;
+  padding: 14px;
+  border-radius: 12px;
+  gap: 10px;
+}
+.ws-limit-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.ws-limit input,
+.ws-limit select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.ws-limit .ws-row label,
+.ws-limit-entry > div {
+  flex: 1 1 210px;
+}
+.ws-limit-entry {
+  border-block-end: 1px solid var(--line);
+  padding-bottom: 10px;
+  font-size: 14px;
+}
+.ws-limit-form .btn,
+.ws-limit-form > small {
+  grid-column: 1/-1;
+}
+@media (max-width: 620px) {
+  .ws-limit-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws-limit .btn {
+    width: 100%;
+    white-space: normal;
+  }
+}
