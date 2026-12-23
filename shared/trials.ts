@@ -21,12 +21,21 @@ export type TrialScore = {
   correctCitations: number
   unsafe: number
   handoffs: number
+  reassignments: number
+  handoffWaitMeanMs: number | null
+  queueMeanMs: number | null
+  totalMeanMs: number | null
+  totalMedianMs: number | null
+  totalP90Ms: number | null
   meanMs: number | null
   medianMs: number | null
   p90Ms: number | null
 }
 export type TrialReport = {
   sequence: number
+  releasedAt: number | null
+  legacy: boolean
+  canRelease: boolean
   revision: string
   canStart: boolean
   canTake: boolean

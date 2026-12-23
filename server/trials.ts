@@ -73,6 +73,70 @@ function readClaims(db: DatabaseSync) {
     : []
 }
 
+function readRelease(db: DatabaseSync): number | null {
+  if (!exists(db, 'trial_releases')) return null
+  const row = db
+    .prepare('SELECT released FROM trial_releases WHERE revision=?')
+    .get(revision)
+  return row ? Number(row.released) : null
+}
+
+function release(db: DatabaseSync, now: number) {
+  db.exec(
+    'CREATE TABLE IF NOT EXISTS trial_releases(revision TEXT PRIMARY KEY, released INTEGER NOT NULL) STRICT',
+  )
+  db.prepare(
+    'INSERT INTO trial_releases(revision,released) VALUES(?,?) ON CONFLICT DO NOTHING',
+  ).run(revision, now)
+}
+
+function checkTime(rows: Claim[], released: number | null, now: number) {
+  if (!Number.isSafeInteger(now) || now < 0) throw Error('CONFLICT')
+  const start = released ?? 0
+  if (!Number.isSafeInteger(start) || start < 0) throw Error('INVALID_STATE')
+  if (now < start) throw Error('CONFLICT')
+  for (const r of rows) {
+    const end = r.submitted ?? r.claimed
+    if (
+      ![r.started, r.claimed, end].every(Number.isSafeInteger) ||
+      r.started < start ||
+      r.claimed < r.started ||
+      end < r.claimed
+    )
+      throw Error('INVALID_STATE')
+    if (now < end) throw Error('CONFLICT')
+  }
+}
+
+function observation(r: Claim, rows: Claim[], released: number | null) {
+  const history = rows.filter(
+    (prev) => prev.case_id === r.case_id && prev.arm === r.arm,
+  )
+  const deferred = history.find((prev) => prev.state === 'deferred')
+  const pickup = history.find((prev) => prev.stage === 'handoff')
+  let handoffWaitMs = 0
+  if (r.stage === 'handoff') {
+    if (
+      !pickup ||
+      deferred?.submitted == null ||
+      pickup.claimed < deferred.submitted
+    )
+      throw Error('INVALID_STATE')
+    handoffWaitMs = pickup.claimed - deferred.submitted
+  }
+  if (r.submitted === null) throw Error('INVALID_STATE')
+  return {
+    id: r.case_id,
+    method: r.arm,
+    label: { decision: r.decision!, clause: r.clause! },
+    elapsedMs: r.submitted - r.started,
+    queueMs: released === null ? null : r.started - released,
+    reassigned: history.some((prev) => prev.state === 'abandoned'),
+    handoff: r.stage === 'handoff',
+    handoffWaitMs,
+  }
+}
+
 function exposures(db: DatabaseSync, uid: string) {
   const seen = new Set<string>()
   for (const table of ['assessment_votes', 'assessment_vote_archive']) {
@@ -262,11 +326,24 @@ function execute(
   const now = Date.now()
   const { action } = input
   const uid = actor.id
+  let rows = readClaims(db)
+  let releasedAt = readRelease(db)
+  const legacy = rows.length > 0 && releasedAt === null
+  checkTime(rows, releasedAt, now)
   if (action !== 'trialState') {
+    if (action === 'releaseTrials' && actor.role !== 'owner')
+      throw Error('FORBIDDEN')
     if (input.trialRevision !== revision) throw Error('CONFLICT')
-    const rows = readClaims(db)
-    if (action === 'submitTrial') submit(db, uid, rows, input, now)
+    if (action === 'releaseTrials') {
+      if (legacy) throw Error('INVALID_STATE')
+      if (releasedAt === null) {
+        release(db, now)
+        releasedAt = readRelease(db)
+      }
+    } else if (action === 'submitTrial') submit(db, uid, rows, input, now)
     else if (action === 'startTrial' || action === 'takeTrial') {
+      if (releasedAt === null && !legacy) throw Error('INVALID_STATE')
+      if (!legacy && input.releasedAt !== releasedAt) throw Error('CONFLICT')
       const { active, primary, handoff, sequence } = options(db, uid, rows, now)
       if (input.sequence !== sequence) throw Error('CONFLICT')
       if (!active) {
@@ -275,19 +352,23 @@ function execute(
         claim(db, uid, slot, action === 'takeTrial', now)
       }
     } else throw Error('INVALID_INPUT')
+    rows = readClaims(db)
   }
   const { active, primary, handoff, slots, sequence } = options(
     db,
     uid,
-    readClaims(db),
+    rows,
     now,
   )
   const done = slots.filter((r) => r.state === 'closed')
   return {
     revision,
     sequence,
-    canStart: !!primary,
-    canTake: !!handoff,
+    releasedAt,
+    legacy,
+    canRelease: actor.role === 'owner' && !legacy && releasedAt === null,
+    canStart: (releasedAt !== null || legacy) && !!primary,
+    canTake: (releasedAt !== null || legacy) && !!handoff,
     total,
     completed: done.length,
     pending: slots.filter((r) => r.state === 'active').length,
@@ -300,13 +381,7 @@ function execute(
     scores:
       done.length === total
         ? trialScores(
-            done.map((r) => ({
-              id: r.case_id,
-              method: r.arm,
-              label: { decision: r.decision!, clause: r.clause! },
-              elapsedMs: r.submitted! - r.started,
-              handoff: r.stage === 'handoff',
-            })),
+            done.map((r) => observation(r, rows, releasedAt)),
             labels,
           )
         : [],

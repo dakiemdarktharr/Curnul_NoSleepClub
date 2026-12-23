@@ -27,9 +27,10 @@ const [owner, first, second, a, b, c, d, member, viewer] = people
 const answer = { decision: 'changed', clause: 1 }
 const vote = (user: Actor, id: string) =>
   assess(db, user, { action: 'labelCase', caseRevision, id, ...answer })
-function lock() {
+function lock(release = true) {
   for (const { id } of cases) for (const user of [first, second]) vote(user, id)
   assess(db, owner, { action: 'lockCases', caseRevision })
+  if (release) run(owner, 'releaseTrials')
 }
 const state = (user: Actor) => trials(db, user, { action: 'trialState' })
 const run = (
@@ -37,11 +38,13 @@ const run = (
   action = 'startTrial',
   args: Record<string, unknown> = {},
 ) => {
-  const { revision, sequence } = state(user)
+  const { revision, sequence, releasedAt } = state(user)
   return trials(db, user, {
     action,
     trialRevision: revision,
-    ...(action === 'submitTrial' ? {} : { sequence }),
+    ...(action === 'startTrial' || action === 'takeTrial'
+      ? { sequence, releasedAt }
+      : {}),
     ...args,
   })
 }
@@ -90,13 +93,129 @@ it('requires frozen labels, an enabled reviewer or owner and an up-to-date gener
   expect(state(c)).not.toHaveProperty('task')
 })
 
+it('requires owner release after locking, commits once and rejects delayed pre-release requests', () => {
+  expect(() => trials(db, owner, { action: 'releaseTrials' })).toThrow(
+    'INVALID_STATE',
+  )
+  lock(false)
+  const trialRevision = state(owner).revision
+  const release = { action: 'releaseTrials', trialRevision }
+  const stale = {
+    action: 'startTrial',
+    trialRevision,
+    sequence: 0,
+    releasedAt: null,
+  }
+  expect(state(owner)).toMatchObject({
+    releasedAt: null,
+    canRelease: true,
+    legacy: false,
+    canStart: false,
+    canTake: false,
+  })
+  expect(state(a).canRelease).toBe(false)
+  expect(() => trials(db, a, release)).toThrow('FORBIDDEN')
+  expect(() =>
+    trials(db, owner, { ...release, trialRevision: 'stale' }),
+  ).toThrow('CONFLICT')
+  for (const action of ['startTrial', 'takeTrial'])
+    expect(() => trials(db, a, { ...stale, action })).toThrow('INVALID_STATE')
+  now = 0
+  db.exec('BEGIN IMMEDIATE')
+  expect(trials(db, owner, release).releasedAt).toBe(0)
+  db.exec('ROLLBACK')
+  expect(state(owner).canRelease).toBe(true)
+  expect(trials(db, owner, { ...release, releasedAt: 999 })).toMatchObject({
+    releasedAt: 0,
+    canRelease: false,
+    legacy: false,
+    canStart: true,
+    total: 90,
+  })
+  for (const action of ['startTrial', 'takeTrial'])
+    for (const releasedAt of [null, undefined, 1, '0'])
+      expect(() => trials(db, a, { ...stale, action, releasedAt })).toThrow(
+        'CONFLICT',
+      )
+  expect(run(a).task?.startedAt).toBe(0)
+  now += 300
+  const before = db.prepare('SELECT total_changes() AS changes').get()
+  expect(trials(db, owner, release)).toMatchObject({
+    releasedAt: 0,
+    pending: 1,
+  })
+  expect(db.prepare('SELECT total_changes() AS changes').get()).toEqual(before)
+  expect(() => trials(db, b, release)).toThrow('FORBIDDEN')
+})
+
+it('rejects invalid or regressing clocks and keeps the original claim intact', () => {
+  lock(false)
+  const trialRevision = state(owner).revision
+  for (const invalid of [-1, 1.25, Number.MAX_SAFE_INTEGER + 1, NaN]) {
+    now = invalid
+    expect(() =>
+      trials(db, owner, { action: 'releaseTrials', trialRevision }),
+    ).toThrow('CONFLICT')
+  }
+  now = 100
+  run(owner, 'releaseTrials')
+  now = 99
+  const start = {
+    action: 'startTrial',
+    trialRevision,
+    releasedAt: 100,
+    sequence: 0,
+  }
+  expect(() => trials(db, a, start)).toThrow('CONFLICT')
+  now = 200
+  const task = trials(db, a, start).task!
+  now = 199
+  expect(() =>
+    trials(db, a, {
+      action: 'submitTrial',
+      trialRevision,
+      token: task.token,
+      ...answer,
+    }),
+  ).toThrow('CONFLICT')
+  expect(() => trials(db, b, start)).toThrow('CONFLICT')
+  now = 201
+  expect(state(a).task).toEqual(task)
+})
+
+it('continues legacy claims without a retroactive release or new input fields', () => {
+  lock()
+  const task = run(a).task!
+  db.exec('DROP TABLE trial_releases')
+  const trialRevision = state(a).revision
+  const start = { action: 'startTrial', trialRevision, sequence: 0 }
+  expect(trials(db, a, start)).toMatchObject({
+    task,
+    legacy: true,
+    canRelease: false,
+    releasedAt: null,
+  })
+  expect(() => run(owner, 'releaseTrials')).toThrow('INVALID_STATE')
+  expect(state(owner).canRelease).toBe(false)
+  submit(a, task.token, { defer: true })
+  expect(trials(db, b, { ...start, action: 'takeTrial' }).task?.startedAt).toBe(
+    task.startedAt,
+  )
+  expect(trials(db, c, start).canRelease).toBe(false)
+})
+
 it('rejects delayed starts and handoff requests after closing, deferral or abandonment', () => {
   lock()
   const trialRevision = state(a).revision
-  const start = { action: 'startTrial', trialRevision, sequence: 0 }
-  expect(() => trials(db, a, { action: 'startTrial', trialRevision })).toThrow(
-    'CONFLICT',
-  )
+  const start = {
+    action: 'startTrial',
+    trialRevision,
+    sequence: 0,
+    releasedAt: now,
+  }
+  expect(() =>
+    trials(db, a, { action: 'startTrial', trialRevision, releasedAt: now }),
+  ).toThrow('CONFLICT')
   const firstTask = trials(db, a, start).task!
   expect(trials(db, a, start).task).toEqual(firstTask)
   expect(submit(a, firstTask.token, { defer: true }).sequence).toBe(1)
@@ -255,6 +374,9 @@ it('retains the entire queue and re-claim delay, does not accept a second deferr
 
 it('balances each reviewer across all arms, returns only the assigned hint and computes paired metrics after 90 closures', () => {
   lock()
+  const released = now
+  const delays = new Map<string, number[]>()
+  now += 123
   for (const actor of [a, b, c]) {
     const counts = { manual: 0, text: 0, rules: 0 }
     for (const sample of cases) {
@@ -262,15 +384,22 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
       expect(task.id).toBe(sample.id)
       expect(task).not.toHaveProperty('split')
       counts[task.method]++
+      const group = task.method + '/' + sample.split
+      const queue = delays.get(group) ?? []
+      queue.push(now - released)
+      delays.set(group, queue)
       if (task.method === 'manual') expect(task).not.toHaveProperty('hint')
       else expect(task.hint).toEqual(predict(task.method, sample))
       now += 100
       if (actor === a && sample === cases[0]) {
         submit(actor, task.token, { defer: true })
         now += 500
-        const pickup = run(d, 'takeTrial').task!
-        now += 400
-        submit(d, pickup.token)
+        run(d, 'takeTrial')
+        invalidateTrialClaims(db, d.id)
+        now += 300
+        const pickup = run(owner, 'takeTrial').task!
+        now += 100
+        submit(owner, pickup.token)
       } else submit(actor, task.token, { ...answer, elapsedMs: 1 })
       const report = state(actor)
       if (report.completed < 90) expect(report.scores).toEqual([])
@@ -289,11 +418,35 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
   expect(report.scores).toHaveLength(6)
   const deferred = report.scores.find((score) => score.handoffs === 1)!
   expect(deferred.meanMs).toBe(100 + 900 / deferred.total)
-  for (const score of report.scores)
+  for (const score of report.scores) {
+    const times = delays.get(score.method + '/' + score.split)!
+    const sum = times.reduce((a, b) => a + b, 0)
+    const firstGroup = times[0] === 123
     expect(score).toMatchObject({
-      completed: score.total,
+      completed: times.length,
       detected: score.total,
       correctCitations: score.total,
       medianMs: 100,
+      queueMeanMs: sum / times.length,
+      totalMeanMs:
+        (sum + times.length * 100 + (firstGroup ? 900 : 0)) / times.length,
+      reassignments: firstGroup ? 1 : 0,
+      handoffWaitMeanMs: firstGroup ? 500 : null,
+    })
+  }
+  now += 10000
+  expect(run(owner, 'releaseTrials')).toEqual(report)
+  db.exec('DELETE FROM trial_releases')
+  expect(state(owner)).toMatchObject({
+    legacy: true,
+    canRelease: false,
+    completed: 90,
+  })
+  for (const row of state(owner).scores)
+    expect(row).toMatchObject({
+      queueMeanMs: null,
+      totalMeanMs: null,
+      totalMedianMs: null,
+      totalP90Ms: null,
     })
 })

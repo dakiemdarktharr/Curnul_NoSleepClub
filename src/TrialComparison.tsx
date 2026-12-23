@@ -18,141 +18,193 @@ function methods(vi: boolean): Record<TrialMethod, string> {
   };
 }
 
-function Summary({ vi, scores }: { vi: boolean; scores: TrialScore[] }) {
+function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [rate, setRate] = useState("");
+  const [split, setSplit] = useState<TrialScore["split"]>("evaluation");
+  const rows = report.scores.filter((s) => s.split === split);
+  const legacy = report.legacy || report.releasedAt == null;
+  const mainTime = (s: TrialScore) => (legacy ? s.meanMs : s.totalMeanMs);
+  const longest = Math.max(0, ...rows.map((s) => mainTime(s) ?? 0));
+  const width = (value: number | null) =>
+    (value != null && longest ? (value / longest) * 100 : 0) + "%";
   const hourly = Number(rate);
   const hasRate = /^\d+$/.test(rate) && Number.isSafeInteger(hourly);
-  const locale = vi ? "vi-VN" : "en-US";
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const number = new Intl.NumberFormat(vi ? "vi-VN" : "en-US", {
+    maximumFractionDigits: 2,
+  });
   const unknown = t("Unknown", "Chưa biết");
   const elapsed = (ms: number | null) =>
     ms == null ? unknown : number.format(ms / 1000) + " s";
   const ratio = (n: number, d: number) => (d ? n + "/" + d : "—");
   return (
     <section className="panel ws-box ws-stack">
-      <h2>{t("Comparison summary", "Kết quả so sánh")}</h2>
-      <p>
-        {t(
-          "Final decisions are compared with locked labels. Timing includes waiting. Handoffs count explicit deferrals only, excluding timeouts. A dash means no eligible cases.",
-          "Quyết định cuối được đối chiếu với nhãn đã khóa. Thời gian gồm cả lúc chờ. Số ca chuyển chỉ tính khi người duyệt chủ động chuyển, không tính ca được tiếp nhận do quá hạn. Dấu gạch ngang nghĩa là không có ca đủ điều kiện.",
+      <div className="ws-row">
+        <h2>{t("Comparison summary", "Kết quả so sánh")}</h2>
+        {(["evaluation", "dev"] as const).map((key) => (
+          <button
+            type="button"
+            className="ws-choice"
+            key={key}
+            aria-pressed={split === key}
+            onClick={() => setSplit(key)}
+          >
+            {key === "dev"
+              ? t("Development cases", "Bộ phát triển")
+              : t("Evaluation cases", "Bộ đánh giá")}
+          </button>
+        ))}
+      </div>
+      <div className="ws-row trial-toolbar">
+        <div className="trial-key">
+          {!legacy && <span>{t("Initial queue", "Chờ nhận ca")}</span>}
+          <span>
+            {t("First pickup to decision", "Từ lần nhận đầu đến quyết định")}
+          </span>
+        </div>
+        {!legacy && (
+          <label>
+            {t("Hourly assumption (VND)", "Đơn giá giả định mỗi giờ (VND)")}
+            <input
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={16}
+              value={rate}
+              aria-invalid={!!rate && !hasRate}
+              placeholder={t("Optional", "Không bắt buộc")}
+              onChange={(e) => setRate(e.target.value)}
+            />
+          </label>
         )}
-      </p>
-      <div className="ws-hint ws-stack">
-        <label>
-          {t("Hourly assumption (VND)", "Đơn giá giả định mỗi giờ (VND)")}
-          <input
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={16}
-            value={rate}
-            aria-invalid={!!rate && !hasRate}
-            placeholder={t("Optional", "Không bắt buộc")}
-            onChange={(e) => setRate(e.target.value)}
-          />
-        </label>
-        {!!rate && !hasRate && (
-          <small role="alert">
-            {t(
-              "Enter a nonnegative whole number in VND.",
-              "Nhập số nguyên không âm theo VND.",
-            )}
-          </small>
-        )}
-        <small>
+      </div>
+      {!!rate && !hasRate && (
+        <small role="alert">
           {t(
-            "This browser multiplies the mean elapsed hours per case by your assumption. The estimate includes waiting and does not measure labor or API charges. Actual cost is unknown.",
-            "Trình duyệt nhân số giờ trung bình mỗi ca với đơn giá giả định. Con số này gồm cả thời gian chờ. Chi phí nhân công và phí API thực tế chưa biết.",
+            "Enter a nonnegative whole number in VND.",
+            "Nhập số nguyên không âm theo VND.",
           )}
         </small>
-      </div>
-      {(["dev", "evaluation"] as const).map((split) => {
-        const rows = scores.filter((s) => s.split === split);
-        if (!rows.length) return null;
-        const longest = Math.max(0, ...rows.map((s) => s.meanMs ?? 0));
-        return (
-          <div key={split} className="ws-stack">
-            <h3>
-              {split === "dev"
-                ? t("Development cases", "Bộ phát triển")
-                : t("Evaluation cases", "Bộ đánh giá")}
-            </h3>
-            <div className="trial-scores">
-              {rows.map((s) => (
-                <div
-                  className="assessment-score"
-                  key={s.method}
-                  data-method={s.method}
-                >
-                  <div className="trial-mean">
-                    <div className="trial-mean-title">
-                      <b>{methods(vi)[s.method]}</b>
-                      <span>
-                        {s.completed}/{s.total} {t("completed", "hoàn tất")}
-                      </span>
-                    </div>
-                    <span className="trial-mean-time">{elapsed(s.meanMs)}</span>
-                    <span>{t("Mean per case", "Trung bình mỗi ca")}</span>
-                    <div className="trial-bar" aria-hidden="true">
+      )}
+      <div className="trial-scores">
+        {rows.map((s) => (
+          <div
+            className="assessment-score"
+            key={s.method}
+            data-method={s.method}
+          >
+            <div className="trial-mean">
+              <div className="trial-mean-title">
+                <b>{methods(vi)[s.method]}</b>
+                <span>
+                  {s.completed}/{s.total} {t("completed", "hoàn tất")}
+                </span>
+              </div>
+              <span className="trial-mean-time">{elapsed(mainTime(s))}</span>
+              <span>
+                {legacy
+                  ? t("Mean from first pickup", "Trung bình từ lúc nhận ca")
+                  : t(
+                      "Mean from batch release",
+                      "Trung bình từ khi mở hàng đợi",
+                    )}
+              </span>
+              <div className="trial-bar" aria-hidden="true">
+                {mainTime(s) != null && (
+                  <>
+                    {!legacy && (
                       <div
-                        style={{
-                          width:
-                            (s.meanMs != null && longest
-                              ? (s.meanMs / longest) * 100
-                              : 0) + "%",
-                        }}
+                        className="trial-queue"
+                        style={{ width: width(s.queueMeanMs) }}
                       />
-                    </div>
-                  </div>
-                  <dl>
-                    <dt>{t("Median", "Trung vị")}</dt>
-                    <dd>{elapsed(s.medianMs)}</dd>
-                    <dt>P90</dt>
-                    <dd>{elapsed(s.p90Ms)}</dd>
-                    <dt>
-                      {t("Estimated VND per case", "Ước tính VND mỗi ca")}
-                    </dt>
-                    <dd>
-                      {hasRate && s.meanMs != null
-                        ? number.format((s.meanMs / 3600000) * hourly)
-                        : unknown}
-                    </dd>
-                    <dt>
-                      {t(
-                        "Important changes detected",
-                        "Phát hiện thay đổi quan trọng",
-                      )}
-                    </dt>
-                    <dd>{ratio(s.detected, s.important)}</dd>
-                    <dt>{t("Missed changes", "Bỏ sót")}</dt>
-                    <dd>{s.missed}</dd>
-                    <dt>{t("False alarms", "Cảnh báo sai")}</dt>
-                    <dd>{s.falseAlarms}</dd>
-                    <dt>{t("Correct citations", "Trích dẫn đúng")}</dt>
-                    <dd>{ratio(s.correctCitations, s.citations)}</dd>
-                    <dt>
-                      {t(
-                        "Definitive despite uncertainty",
-                        "Kết luận khi chưa đủ căn cứ",
-                      )}
-                    </dt>
-                    <dd>{s.unsafe}</dd>
-                    <dt>{t("Explicit handoffs", "Chủ động chuyển ca")}</dt>
-                    <dd>{s.handoffs}</dd>
-                  </dl>
-                </div>
-              ))}
+                    )}
+                    <div style={{ width: width(s.meanMs) }} />
+                  </>
+                )}
+              </div>
             </div>
+            <dl>
+              {!legacy && (
+                <>
+                  <dt>{t("Mean queue wait", "Chờ nhận trung bình")}</dt>
+                  <dd>{elapsed(s.queueMeanMs)}</dd>
+                  <dt>{t("Mean after pickup", "TB từ lúc nhận")}</dt>
+                  <dd>{elapsed(s.meanMs)}</dd>
+                  <dt>{t("Total median", "Trung vị tổng")}</dt>
+                  <dd>{elapsed(s.totalMedianMs)}</dd>
+                  <dt>{t("Total P90", "P90 tổng")}</dt>
+                  <dd>{elapsed(s.totalP90Ms)}</dd>
+                </>
+              )}
+              <dt>{t("Median after pickup", "Trung vị từ lúc nhận")}</dt>
+              <dd>{elapsed(s.medianMs)}</dd>
+              <dt>{t("P90 after pickup", "P90 từ lúc nhận")}</dt>
+              <dd>{elapsed(s.p90Ms)}</dd>
+              <dt>{t("Estimated VND per case", "Ước tính VND mỗi ca")}</dt>
+              <dd>
+                {!legacy && hasRate && s.totalMeanMs != null
+                  ? number.format((s.totalMeanMs / 3600000) * hourly)
+                  : unknown}
+              </dd>
+              <dt>{t("Explicit handoffs", "Chủ động chuyển ca")}</dt>
+              <dd>{s.handoffs}</dd>
+              <dt>{t("Mean handoff wait", "Chờ chuyển trung bình")}</dt>
+              <dd>{s.handoffs ? elapsed(s.handoffWaitMeanMs) : "—"}</dd>
+              <dt>{t("Reassigned cases", "Ca được giao lại")}</dt>
+              <dd>{s.reassignments}</dd>
+              <dt>
+                {t(
+                  "Important changes detected",
+                  "Phát hiện thay đổi quan trọng",
+                )}
+              </dt>
+              <dd>{ratio(s.detected, s.important)}</dd>
+              <dt>{t("Missed changes", "Bỏ sót")}</dt>
+              <dd>{s.missed}</dd>
+              <dt>{t("False alarms", "Cảnh báo sai")}</dt>
+              <dd>{s.falseAlarms}</dd>
+              <dt>{t("Correct citations", "Trích dẫn đúng")}</dt>
+              <dd>{ratio(s.correctCitations, s.citations)}</dd>
+              <dt>
+                {t(
+                  "Definitive despite uncertainty",
+                  "Kết luận khi chưa đủ căn cứ",
+                )}
+              </dt>
+              <dd>{s.unsafe}</dd>
+            </dl>
           </div>
-        );
-      })}
+        ))}
+      </div>
+      <details className="trial-notes">
+        <summary>{t("How to read the results", "Cách đọc kết quả")}</summary>
+        <p>
+          {t(
+            "Total time runs from batch release to the final decision. It includes the initial queue and later waits. Staffing and pickup order affect this comparison.",
+            "Tổng thời gian tính từ khi mở hàng đợi đến quyết định cuối, gồm cả chờ nhận và chờ bàn giao. Số người sẵn sàng và thứ tự nhận ca ảnh hưởng đến kết quả.",
+          )}
+        </p>
+        <p>
+          {t(
+            "Handoff wait covers explicit deferrals only. Reassigned cases count those taken over after a timeout or loss of access. Decisions are compared with the locked labels. A dash means no eligible cases.",
+            "Chờ chuyển ca chỉ tính các lần chủ động chuyển. Ca được giao lại gồm những ca có người tiếp nhận sau khi quá hạn hoặc mất quyền. Quyết định được so với nhãn đã khóa. Dấu gạch ngang nghĩa là không có ca đủ điều kiện.",
+          )}
+        </p>
+        <p>
+          {t(
+            "Your hourly assumption stays in this browser. Multiplying it by the mean total hours per case gives a time equivalent including waiting. Actual labor and API costs are unknown.",
+            "Đơn giá giả định chỉ dùng trong trình duyệt. Nhân đơn giá với tổng số giờ trung bình mỗi ca để quy đổi cả thời gian chờ. Chi phí nhân công và phí API thực tế chưa biết.",
+          )}
+        </p>
+      </details>
     </section>
   );
 }
 
 export default function TrialComparison({ vi, report, busy, send }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
-  const { task, revision: trialRevision } = report;
+  const { releasedAt, revision: trialRevision, legacy } = report;
+  const waitingForRelease = releasedAt == null && !legacy;
+  const task = waitingForRelease ? undefined : report.task;
   const decisions = decisionsFor(vi);
   const locale = vi ? "vi-VN" : "en-US";
   return (
@@ -182,10 +234,56 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
         </div>
         <small>
           {t(
-            "Synthetic rehearsal. Cases can be read in advance. These results cannot establish blind accuracy or staff productivity. No VNPT calls.",
-            "Diễn tập với dữ liệu giả. Có thể đọc trước tình huống nên kết quả không chứng minh độ chính xác khi đánh giá kín hay năng suất nhân viên. Không gọi VNPT.",
+            "Synthetic rehearsal. Cases are public, so this comparison is not blind. No VNPT calls or productivity claims.",
+            "Diễn tập với dữ liệu giả công khai, không phải đánh giá kín. Không gọi VNPT hay đo năng suất nhân viên.",
           )}
         </small>
+        {waitingForRelease ? (
+          <div className="ws-row trial-release">
+            <span role="status">
+              {t(
+                "Waiting for the owner to queue reviews.",
+                "Đang chờ chủ nhóm mở hàng đợi.",
+              )}
+            </span>
+            {report.canRelease && (
+              <button
+                type="button"
+                className="btn primary"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      t(
+                        "Queue all 90 reviews now? Total elapsed time starts immediately, including the wait for first pickup.",
+                        "Mở hàng đợi cho cả 90 lượt duyệt ngay? Tổng thời gian bắt đầu ngay lúc này, kể cả thời gian chờ nhận ca đầu tiên.",
+                      ),
+                    )
+                  )
+                    send("releaseTrials", { trialRevision });
+                }}
+              >
+                {t("Queue 90 reviews", "Mở hàng đợi 90 lượt duyệt")}
+              </button>
+            )}
+          </div>
+        ) : legacy ? (
+          <small className="ws-hint">
+            {t(
+              "Legacy run · Release time, initial wait and total cost estimate unavailable.",
+              "Lượt thử cũ · Thiếu thời điểm mở hàng đợi, thời gian chờ ban đầu và giá trị quy đổi tổng.",
+            )}
+          </small>
+        ) : (
+          releasedAt != null && (
+            <span className="trial-release">
+              {t("Batch released", "Đã mở hàng đợi")} ·{" "}
+              <time dateTime={new Date(releasedAt).toISOString()}>
+                {new Date(releasedAt).toLocaleString(locale)}
+              </time>
+            </span>
+          )
+        )}
         <div className="assessment-progress" role="status">
           <div className="ws-row">
             <b>
@@ -194,9 +292,18 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
             <span>
               {report.pending} {t("in progress", "đang xử lý")}
             </span>
-            <span>
-              {report.waiting} {t("waiting for pickup", "chờ người tiếp nhận")}
-            </span>
+            {!waitingForRelease && (
+              <span>
+                {report.total - report.completed - report.pending}{" "}
+                {t("waiting for pickup", "chờ nhận")}
+              </span>
+            )}
+            {!!report.waiting && (
+              <span>
+                {t("Of these, awaiting handoff", "Trong đó chờ nhận bàn giao")}{" "}
+                · {report.waiting}
+              </span>
+            )}
           </div>
           <progress
             aria-label={t("Completed comparisons", "Lượt đã hoàn tất")}
@@ -204,20 +311,25 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
             value={report.completed}
           />
         </div>
-        {!task && !report.scores.length && (
+        {!waitingForRelease && !task && !report.scores.length && (
           <>
-            <p>
-              {t(
-                "Each case is reviewed three ways. You can only take a case you have neither labeled nor handled in this comparison. Results appear when all decisions are in.",
-                "Mỗi ca được duyệt theo ba cách. Bạn chỉ nhận được ca chưa từng gán nhãn và chưa xử lý trong bài so sánh này. Có đủ quyết định mới xem được kết quả.",
-              )}
-            </p>
-            <small>
-              {t(
-                "Time runs from the first assignment, even while you are away. After 24 hours another eligible reviewer may take over without resetting the clock.",
-                "Thời gian tính từ lần giao đầu tiên, kể cả khi bạn rời trang. Sau 24 giờ, người duyệt khác đủ điều kiện có thể tiếp nhận. Thời gian vẫn tính từ đầu.",
-              )}
-            </small>
+            <details className="trial-notes">
+              <summary>
+                {t("Who can take a case?", "Ai có thể nhận ca?")}
+              </summary>
+              <p>
+                {t(
+                  "You can take a case you have neither labeled nor handled here. Each case runs under three methods. Results appear after all decisions are in.",
+                  "Bạn chỉ nhận được ca chưa từng gán nhãn và chưa xử lý trong bài so sánh này. Mỗi ca được duyệt theo ba cách. Có đủ quyết định mới xem được kết quả.",
+                )}
+              </p>
+              <p>
+                {t(
+                  "After 24 hours another eligible reviewer can take over without resetting the clock.",
+                  "Sau 24 giờ, người duyệt khác đủ điều kiện có thể tiếp nhận. Thời gian vẫn tính từ đầu.",
+                )}
+              </p>
+            </details>
             <div className="ws-row">
               {report.canStart && (
                 <button
@@ -228,6 +340,7 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
                     send("startTrial", {
                       trialRevision,
                       sequence: report.sequence,
+                      releasedAt,
                     })
                   }
                 >
@@ -243,6 +356,7 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
                     send("takeTrial", {
                       trialRevision,
                       sequence: report.sequence,
+                      releasedAt,
                     })
                   }
                 >
@@ -276,7 +390,7 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
             )}
           </div>
           <small>
-            {t("Timing started", "Bắt đầu tính giờ")} ·{" "}
+            {t("First pickup", "Lần nhận đầu")} ·{" "}
             <time dateTime={new Date(task.startedAt).toISOString()}>
               {new Date(task.startedAt).toLocaleString(locale)}
             </time>{" "}
@@ -354,7 +468,9 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
           </form>
         </section>
       )}
-      {!!report.scores.length && <Summary vi={vi} scores={report.scores} />}
+      {!waitingForRelease && !!report.scores.length && (
+        <Summary vi={vi} report={report} />
+      )}
     </div>
   );
 }

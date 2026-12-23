@@ -260,9 +260,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const issuedAt = recoveryEpoch.current;
       const requestedPolicy = pilotEpoch.current;
       const refreshing = action === "state";
-      const trialWrite = ["startTrial", "takeTrial", "submitTrial"].includes(
-        action,
-      );
+      const trialWrite = [
+        "releaseTrials",
+        "startTrial",
+        "takeTrial",
+        "submitTrial",
+      ].includes(action);
       const backupLogin = action === "login" && !!input.recoveryCode;
       const totpAction = ["beginTotp", "confirmTotp", "disableTotp"].includes(
         action,

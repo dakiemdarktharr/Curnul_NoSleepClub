@@ -14,6 +14,9 @@ function samples() {
       method,
       label: { ...labels.get(c.id)! },
       handoff: n === 1,
+      handoffWaitMs: n === 1 ? 500 : 0,
+      queueMs: (n === 1 ? 100000 : 0) as number | null,
+      reassigned: n === 2,
       elapsedMs: n === 10 && c.split === 'dev' ? 90000 : n * 1000,
     }))
   })
@@ -83,4 +86,53 @@ it('never publishes partial, repeated or invalid elapsed observations', () => {
   )
   rows[0].elapsedMs = -1
   expect(() => trialScores(rows, labels)).toThrow('INVALID_STATE')
+})
+
+it('computes paired total quantiles, not sums of separate medians, and does not double-count handoff waiting', () => {
+  const summary = trialScores(samples(), labels)
+  for (const s of summary.filter((x) => x.split === 'dev')) {
+    // elapsed seconds 1..9,90. Only the first observation waited 100s before pickup.
+    expect(s).toMatchObject({
+      meanMs: 13500,
+      queueMeanMs: 10000,
+      totalMeanMs: 23500,
+      totalMedianMs: 6500,
+      totalP90Ms: 90000,
+      handoffWaitMeanMs: 500,
+      reassignments: 1,
+    })
+  }
+})
+it('preserves unknown legacy queue times and distinguishes missing handoffs from zero delay', () => {
+  const rows = samples().map((r) => ({
+    ...r,
+    queueMs: null,
+    handoffWaitMs: 0,
+    handoff: r.method === 'text',
+  }))
+  for (const s of trialScores(rows, labels)) {
+    expect(s).toMatchObject({
+      totalMeanMs: null,
+      totalMedianMs: null,
+      totalP90Ms: null,
+      queueMeanMs: null,
+      handoffWaitMeanMs: s.method === 'text' ? 0 : null,
+    })
+    expect(s.meanMs).not.toBeNull()
+  }
+})
+it('rejects inconsistent timing evidence before exposing totals', () => {
+  for (const change of [
+    { queueMs: null },
+    { queueMs: -1 },
+    { queueMs: 0.5 },
+    { queueMs: Number.MAX_SAFE_INTEGER },
+    { handoffWaitMs: 1001 },
+    { handoffWaitMs: -1 },
+    { handoff: false, handoffWaitMs: 1 },
+  ]) {
+    const rows = samples()
+    Object.assign(rows[0], change)
+    expect(() => trialScores(rows, labels)).toThrow('INVALID_STATE')
+  }
 })

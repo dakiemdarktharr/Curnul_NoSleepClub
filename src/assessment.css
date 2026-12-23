@@ -134,6 +134,57 @@
 }
 .trial-scores .assessment-score dl {
   grid-template-columns: minmax(0, 1fr) minmax(0, 39%);
+  gap: 6px 8px;
+  font-size: 12px;
+}
+.trial-scores .assessment-score :is(dt, dd) {
+  color: #242426;
+}
+.trial-scores .assessment-score dt {
+  color: #504e55;
+}
+.trial-toolbar {
+  justify-content: space-between;
+}
+.trial-toolbar label,
+.trial-toolbar input {
+  width: min(226px, 100%);
+}
+.trial-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  font-weight: 540;
+}
+.trial-key span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.trial-key span::before {
+  content: "";
+  width: 20px;
+  height: 9px;
+  flex: none;
+  background: currentColor;
+  border-radius: 2px;
+}
+.trial-notes p {
+  font-size: 13px;
+  margin-top: 7px;
+}
+.ws details.trial-notes summary {
+  color: #504775;
+  font-size: 13px;
+}
+.trial-release {
+  background: #e6defc;
+  font-size: 13px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 540;
+  justify-content: space-between;
 }
 .trial-mean {
   padding: 16px;
@@ -168,15 +219,24 @@
   font-weight: 480;
 }
 .trial-bar {
-  height: 7px;
+  display: flex;
+  overflow: hidden;
+  height: 10px;
   background: rgb(20 20 20 / 14%);
   border-radius: 9px;
   margin-top: 12px;
 }
 .trial-bar > div {
   height: 100%;
-  border-radius: inherit;
   background: currentColor;
+}
+.trial-bar .trial-queue,
+.trial-key span:first-child:not(:only-child)::before {
+  background: repeating-linear-gradient(
+    115deg,
+    currentColor 0 2px,
+    transparent 2px 4px
+  );
 }
 @media (max-width: 700px) {
   .assessment-pair {

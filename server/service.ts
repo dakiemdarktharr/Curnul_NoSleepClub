@@ -450,12 +450,33 @@ export async function execute(
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
       checkPublication(db, a, input.pilotRevision);
-      if (["trialState", "startTrial", "submitTrial", "takeTrial"].includes(a)) {
+      if (
+        [
+          "trialState",
+          "releaseTrials",
+          "startTrial",
+          "submitTrial",
+          "takeTrial",
+        ].includes(a)
+      ) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
         const assessment = review(db, user, { action: "assessment" });
         if (!assessment.locked) return fail("INVALID_STATE");
+        const writes = () => db.prepare("SELECT total_changes() AS n").get()!.n;
+        const before = a === "releaseTrials" ? writes() : null;
         const trial = trials(db, user, input);
+        if (before !== null && writes() !== before)
+          log(
+            db,
+            user.name,
+            a,
+            JSON.stringify({
+              releasedAt: trial.releasedAt,
+              total: trial.total,
+            }),
+          );
+
         const workspace = view(db, user, code, cookie);
         workspace.assessment = assessment;
         workspace.trial = trial;

@@ -179,3 +179,7 @@ Chạy `npx vitest run tests/pilot.test.ts tests/pilotCapacity.test.ts tests/dr.
 Kiểm tra tổng theo vai trò, nghiệp vụ và tháng khớp 895 bản ghi demo đang hoạt động. Kiểm tra chuyển 2D/3D ở 320, 375, 768, 1024 và 1440 px, phím mũi tên, Enter và lọc ngày. Đọc bảng gần đây bằng tiêu đề cột. Không dùng số demo để suy ra năng suất.
 
 Chạy `npx vitest run tests/trials.test.ts tests/trialMetrics.test.ts tests/dr.test.ts` và sau khi build chạy `npx playwright test trials.spec.ts smoke.spec.ts`. Kịch bản thử 90 quyết định dùng nhãn hằng để kiểm tra luồng, không đo chất lượng. Kiểm tra gửi trùng, mất quyền, đổi người, không đếm chuyển ca hai lần, từ chối lệnh nhận cũ và không hiện điểm từng phần. Môi trường thử dùng cổng loopback 4180 cho ca này.
+
+## Mốc mở hàng đợi
+
+Kiểm tra quyền mở lô, hủy xác nhận, mở lặp, lệnh nhận thiếu mốc mở, đồng hồ lùi, lô cũ và bản khôi phục. Kịch bản trình duyệt phải thấy 90 chờ nhận sau khi mở, 89 khi nhận ca đầu, 90 khi chuyển lại và trong đó một lượt chờ bàn giao. Khi đủ quyết định, đối chiếu trung bình toàn chu kỳ với tổng hai trung bình theo từng nhóm. Với phân vị, tính trực tiếp trên thời lượng từng lượt. Ca kiểm thử đặt thời gian chờ 100 giây cho lượt có thời gian xử lý ngắn nhất, để phát hiện phép cộng sai trung vị.

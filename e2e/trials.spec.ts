@@ -85,8 +85,48 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await mobile.goto(origin + '/#workspace')
     await btn(mobile, 'SOP review').click()
     await btn(mobile, 'Timed comparison').click()
+    expect(initial.canRelease).toBe(true)
+    expect(initial.releasedAt).toBeNull()
+    await expect(
+      mobile.getByText('Waiting for the owner to queue reviews.'),
+    ).toBeVisible()
+    await expect(btn(mobile, 'Queue 90 reviews')).toHaveCount(0)
+    await first.call('releaseTrials', { trialRevision }, 403)
+    await first.call('startTrial', { trialRevision, sequence: 0 }, 409)
+    await page.goto(origin + '/#workspace')
+    await btn(page, 'SOP review').click()
+    await btn(page, 'Timed comparison').click()
+    const release = btn(page, 'Queue 90 reviews')
+    page.once('dialog', (d) => d.dismiss())
+    await release.click()
+    expect((await owner('trialState')).trial!.releasedAt).toBeNull()
+    page.once('dialog', (d) => d.accept())
+    const waitForRelease = page.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/workspace') &&
+        r.request().postDataJSON()?.action === 'releaseTrials',
+    )
+    await release.click()
+    expect((await waitForRelease).status()).toBe(200)
+    await expect(release).toHaveCount(0)
+    await expect(
+      page.getByText('90 waiting for pickup', { exact: true }),
+    ).toBeVisible()
+    const opened = (await owner('trialState')).trial!
+    const releasedAt = opened.releasedAt
+    expect(releasedAt).not.toBeNull()
+    const retried = await owner('releaseTrials', { trialRevision })
+    expect(retried.trial!.releasedAt).toBe(releasedAt)
+    expect(
+      retried.audit.filter((e) => e.action === 'releaseTrials'),
+    ).toHaveLength(1)
+    await first.call('startTrial', { trialRevision, sequence: 0 }, 409)
+    await btn(mobile, 'Refresh comparison').click()
     await btn(mobile, 'Start next case').click()
     await expect(btn(mobile, 'Defer to another reviewer')).toBeVisible()
+    await expect(
+      mobile.getByText('89 waiting for pickup', { exact: true }),
+    ).toBeVisible()
     const task = (await first.call('trialState')).trial!.task!
     expect(task.handoff).toBe(false)
     await btn(mobile, 'Refresh comparison').click()
@@ -94,10 +134,20 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     expect((await first.call('trialState')).trial!.task!.token).toBe(task.token)
     await btn(mobile, 'Defer to another reviewer').click()
     await expect(btn(mobile, 'Start next case')).toBeVisible()
-    await first.call('startTrial', { trialRevision, sequence: 0 }, 409)
+    await expect(
+      mobile.getByText('90 waiting for pickup', { exact: true }),
+    ).toBeVisible()
+    await expect(
+      mobile.getByText('Of these, awaiting handoff · 1', { exact: true }),
+    ).toBeVisible()
+    await first.call(
+      'startTrial',
+      { trialRevision, sequence: 0, releasedAt },
+      409,
+    )
     expect((await first.call('trialState')).trial!.task).toBeUndefined()
     const taken = (
-      await other.call('takeTrial', { trialRevision, sequence: 0 })
+      await other.call('takeTrial', { trialRevision, sequence: 0, releasedAt })
     ).trial!.task!
     expect(taken.id).toBe(task.id)
     expect(taken.handoff).toBe(true)
@@ -122,6 +172,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
           await op.call('startTrial', {
             trialRevision,
             sequence: report.sequence,
+            releasedAt,
           })
         ).trial!.task!
         expect(seen.has(t.id)).toBe(false)
@@ -139,6 +190,16 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       last = report
     }
     expect(last.completed).toBe(90)
+    for (const score of last.scores) {
+      expect(score.totalMeanMs).toBeCloseTo(
+        score.meanMs! + score.queueMeanMs!,
+        6,
+      )
+      expect(score.totalMedianMs!).toBeGreaterThanOrEqual(score.medianMs!)
+      expect(score.totalP90Ms!).toBeGreaterThanOrEqual(score.p90Ms!)
+      expect(score.reassignments).toBe(0)
+      expect(score.handoffWaitMeanMs === null).toBe(score.handoffs === 0)
+    }
     expect(last.scores).toHaveLength(6)
     expect(last.scores.reduce((n, s) => n + s.handoffs, 0)).toBe(1)
     expect(

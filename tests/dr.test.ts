@@ -371,8 +371,11 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
   } finally {
     db.close()
   }
+  await owner.call('trialState')
+  await owner.call('releaseTrials', { trialRevision: owner.w.trial!.revision })
   await operator.call('trialState')
   await operator.call('startTrial', {
+    releasedAt: operator.w.trial!.releasedAt,
     trialRevision: operator.w.trial!.revision,
     sequence: operator.w.trial!.sequence,
   })
@@ -389,7 +392,14 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
   await live.call('assessment')
   expect(live.w.assessment!.scores).toEqual(scores)
   await live.call('trialState')
-  expect(live.w.trial).toMatchObject({ completed: 0, pending: 0, waiting: 0 })
+  expect(live.w.trial).toMatchObject({
+    completed: 0,
+    pending: 0,
+    waiting: 0,
+    releasedAt: null,
+    legacy: false,
+    canRelease: true,
+  })
   await operator.call('trialState')
   expect(operator.w.trial?.task?.token).toBe(originalToken)
   const token = (await live.call('invite', { role: 'member' })).invite

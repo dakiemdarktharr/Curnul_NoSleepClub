@@ -37,6 +37,7 @@ const known: Record<string, string> = {
   assessment_vote_archive:
     'revision case_id actor slot decision clause created invalidated departing',
   assessment_scores: 'revision at results manifest',
+  trial_releases: 'revision released',
   trial_claims:
     'revision case_id arm actor token stage state started claimed submitted decision clause',
 }
@@ -297,6 +298,7 @@ export async function resetForRestore(
     // The replacement group has different identities and a different clock.
     // Keep the source history in the sealed archive, never mix timing cohorts.
     if (tables.has('trial_claims')) db.exec('DELETE FROM trial_claims')
+    if (tables.has('trial_releases')) db.exec('DELETE FROM trial_releases')
     if (tables.has('assessment_votes')) retireVotes(db, at)
     expireWork(db, id, name, at)
     db.prepare('UPDATE meta SET workspace_code=?').run(destination)

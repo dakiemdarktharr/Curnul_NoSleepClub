@@ -8,6 +8,9 @@ type Observation = {
   label: Label
   elapsedMs: number
   handoff: boolean
+  queueMs: number | null
+  handoffWaitMs: number
+  reassigned: boolean
 }
 const methods: TrialMethod[] = ['manual', 'text', 'rules']
 function valid(label?: Label): label is Label {
@@ -16,6 +19,25 @@ function valid(label?: Label): label is Label {
     ['changed', 'same', 'uncertain'].includes(label.decision) &&
     [1, 2, 3].includes(label.clause)
   )
+}
+
+const duration = (value: number) => Number.isSafeInteger(value) && value >= 0
+function mean(values: number[]) {
+  if (!values.length) return null
+  const sum = values.reduce((a, b) => a + b, 0)
+  if (!Number.isSafeInteger(sum)) throw Error('INVALID_STATE')
+  return sum / values.length
+}
+function distribution(times: number[]) {
+  times.sort((a, b) => a - b)
+  const n = times.length
+  return {
+    mean: mean(times),
+    median: n
+      ? (times[Math.floor((n - 1) / 2)] + times[Math.floor(n / 2)]) / 2
+      : null,
+    p90: n ? times[Math.ceil(0.9 * n) - 1] : null,
+  }
 }
 
 // Never compare unpaired subsets. Assign split membership from the server's
@@ -33,8 +55,14 @@ export function trialScores(
     const key = row.id + '/' + row.method
     if (
       keyed.has(key) ||
-      !Number.isSafeInteger(row.elapsedMs) ||
-      row.elapsedMs < 0 ||
+      !duration(row.elapsedMs) ||
+      (row.queueMs === null) !== (rows[0].queueMs === null) ||
+      (row.queueMs !== null &&
+        (!duration(row.queueMs) || !duration(row.queueMs + row.elapsedMs))) ||
+      typeof row.reassigned !== 'boolean' ||
+      !duration(row.handoffWaitMs) ||
+      row.handoffWaitMs > row.elapsedMs ||
+      (!row.handoff && row.handoffWaitMs !== 0) ||
       typeof row.handoff !== 'boolean' ||
       !valid(row.label)
     )
@@ -44,6 +72,9 @@ export function trialScores(
   return (['dev', 'evaluation'] as const).flatMap((split) =>
     methods.map((method) => {
       const times: number[] = []
+      const totals: number[] = []
+      const delays: number[] = []
+      const waits: number[] = []
       const s: TrialScore = {
         method,
         split,
@@ -57,6 +88,12 @@ export function trialScores(
         correctCitations: 0,
         unsafe: 0,
         handoffs: 0,
+        reassignments: 0,
+        handoffWaitMeanMs: null,
+        queueMeanMs: null,
+        totalMeanMs: null,
+        totalMedianMs: null,
+        totalP90Ms: null,
         meanMs: null,
         medianMs: null,
         p90Ms: null,
@@ -69,7 +106,15 @@ export function trialScores(
         times.push(r.elapsedMs)
         s.total++
         s.completed++
-        if (r.handoff) s.handoffs++
+        if (r.queueMs !== null) {
+          delays.push(r.queueMs)
+          totals.push(r.queueMs + r.elapsedMs)
+        }
+        if (r.handoff) {
+          s.handoffs++
+          waits.push(r.handoffWaitMs)
+        }
+        if (r.reassigned) s.reassignments++
         if (gold.decision === 'changed') {
           s.important++
           if (r.label.decision === 'changed') s.detected++
@@ -81,14 +126,17 @@ export function trialScores(
         s.citations++
         if (r.label.clause === gold.clause) s.correctCitations++
       }
-      times.sort((a, b) => a - b)
-      const n = times.length
-      if (n) {
-        s.meanMs = times.reduce((sum, v) => sum + v, 0) / n
-        s.medianMs =
-          (times[Math.floor((n - 1) / 2)] + times[Math.floor(n / 2)]) / 2
-        s.p90Ms = times[Math.ceil(0.9 * n) - 1]
-      }
+      // Quantiles of end-to-end times must be computed on paired observations.
+      const elapsed = distribution(times)
+      const total = distribution(totals)
+      s.meanMs = elapsed.mean
+      s.medianMs = elapsed.median
+      s.p90Ms = elapsed.p90
+      s.queueMeanMs = mean(delays)
+      s.totalMeanMs = total.mean
+      s.totalMedianMs = total.median
+      s.totalP90Ms = total.p90
+      s.handoffWaitMeanMs = mean(waits)
       return s
     }),
   )
