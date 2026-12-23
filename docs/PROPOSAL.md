@@ -16,7 +16,7 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 ### Kiến trúc dự kiến
 Mỗi nhóm có SQLite riêng tại /#workspace. Chủ nhóm có thể giữ một lịch duyệt 30 phút cho mỗi phiếu đang chờ. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Từ cặp phiếu và SOP mẫu, chủ nhóm đề cử vai trò. Nhân viên có thể hỏi lại, từ chối hoặc nhận để gửi duyệt. Nguồn thay đổi sẽ dừng chia sẻ chứng nhận liên quan. Mỗi nhóm tối đa 4 MiB và 50 tài khoản. Chỉ dùng dữ liệu giả.
 ### AI chịu trách nhiệm gì?
-Danh mục cuộc thi có SmartBot và OCR SmartReader [1]. Máy chủ có bộ kết nối cho một câu hỏi mẫu, mặc định tắt, chờ tài liệu API và thông tin xác thực. Chưa gọi thật hay tích hợp OCR. So văn bản, luật, AI và AI kết hợp luật trên phủ định và ngoại lệ. Người kiểm tra quyết định.
+Workspace có 30 cặp SOP giả lập để diễn tập gán nhãn và so văn bản với luật sau khi khóa. Dữ liệu công khai, chưa phải đối chứng kín. SmartBot và OCR SmartReader [1] chưa chạy thật. Bộ kết nối mẫu đang tắt, chờ tài liệu API và khóa.
 ### Phạm vi vòng 2
 Mô phỏng trong trình duyệt dùng luật so hai phiên bản, thử phiếu trễ, gom 3 ticket và 5 lần sửa thành một kết quả có 4 vai trò. Tại không gian máy chủ, người duyệt độc lập kiểm tra bằng chứng và cấp quyền. Người đóng góp xác nhận, chọn chia sẻ hoặc rút lại. Chưa kết nối ngân hàng. K01–K08 đã duyệt, còn phải kiểm thử.
 ### Ngưỡng thử đề xuất
@@ -49,7 +49,7 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 ### Proposed architecture
 Each team has its own SQLite file at /#workspace. Owners can reserve one 30-minute review per pending item. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. Owners nominate contributors from paired tickets and SOPs. Employees can ask, decline or accept for review. Source updates stop credential sharing. Each workspace allows 4 MiB and 50 accounts. Use synthetic records only.
 ### AI boundaries
-The contest lists SmartBot and SmartReader OCR [1]. The server adapter for one sample question is disabled pending API specifications and credentials. No live request or OCR integration yet. Compare text differences, rules, AI and AI with rules on negation and exceptions. Humans decide.
+Reviewers can label 30 synthetic SOP pairs and compare text edits with rules after locking. These public cases are a rehearsal. No live SmartBot or SmartReader OCR runs [1]. The sample adapter is disabled pending API details and credentials.
 ### Round two scope
 Browser simulations use rules to compare versions, test late votes and reconcile three tickets and five edits into one outcome with four roles. In the server workspace an independent reviewer checks evidence and grants permission. Contributors confirm, opt into sharing or withdraw. No live bank connection. K01–K08 are approved for testing.
 ### Proposed evaluation

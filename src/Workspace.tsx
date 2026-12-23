@@ -22,11 +22,13 @@ import "./workspace.css";
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
 import type { ImportStats } from "../shared/import";
+import AssessmentPanel from "./Assessment";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
-type Panel = "profile" | "intake" | "items" | "members" | "audit" | "vnpt";
+type Panel =
+  "assessment" | "profile" | "intake" | "items" | "members" | "audit" | "vnpt";
 
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
@@ -34,8 +36,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [mode, setMode] = useState<Auth>("login");
   const [panel, setPanel] = useState<Panel>("items");
-  const profile = useRef(false);
-  profile.current = panel === "profile";
+  const activePanel = useRef<Panel>("items");
+  activePanel.current = panel;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -117,8 +119,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const request = useCallback(
     async (action: string, input: Record<string, unknown> = {}) => {
       if (lock.current) return false;
-      if (action === "state" && profile.current && identity.current)
-        action = "profile";
+      if (
+        action === "state" &&
+        identity.current &&
+        (activePanel.current === "profile" ||
+          activePanel.current === "assessment")
+      )
+        action = activePanel.current;
       lock.current = true;
       setBusy(true);
       setError("");
@@ -215,6 +222,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (action !== "logout") setData(next);
         if (action === "profile" && next) setPanel("profile");
+        if (action === "assessment" && next) setPanel("assessment");
         if (result.wallet) {
           const a = document.createElement("a");
           a.download = "Curnul-private.json";
@@ -341,6 +349,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    assessment: t("SOP review", "Đánh giá SOP"),
     profile: t("My profile", "Hồ sơ của tôi"),
     intake: t("Import samples", "Nhập dữ liệu mẫu"),
     members: t("Members", "Thành viên"),
@@ -837,7 +846,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <div className="ws-row">
                     {(Object.keys(sections) as Panel[])
                       .filter(
-                        (key) => owner || key === "profile" || key === "items",
+                        (key) =>
+                          owner ||
+                          key === "profile" ||
+                          key === "items" ||
+                          (key === "assessment" &&
+                            data.actor.role === "reviewer"),
                       )
                       .map((key) => (
                         <button
@@ -845,8 +859,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           className="ws-choice"
                           aria-pressed={panel === key}
                           onClick={() => {
-                            if (key === "profile") {
-                              void request("profile");
+                            if (key === "profile" || key === "assessment") {
+                              void request(key);
                               return;
                             }
                             setPanel(key);
@@ -876,6 +890,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       />
                     </>
                   )}
+                {panel === "assessment" && data.assessment && (
+                  <AssessmentPanel
+                    key={data.sessionTag}
+                    vi={vi}
+                    data={data.assessment}
+                    send={request}
+                    busy={busy}
+                  />
+                )}
                 {panel === "items" && (
                   <>
                     {data.actor.role !== "viewer" && (

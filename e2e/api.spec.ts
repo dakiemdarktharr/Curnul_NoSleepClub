@@ -496,6 +496,51 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     })
     const initial = decision(workspace)
     const checker = await join(reviewer, 'reviewer')
+    await refused(member, { ...author, action: 'assessment' }, 403, 'FORBIDDEN')
+    await refused(viewer, { ...reader, action: 'assessment' }, 403, 'FORBIDDEN')
+    const report = async (
+      client: APIRequestContext,
+      who: ReturnType<typeof session>,
+    ) =>
+      (await success(client, { ...who, action: 'assessment' })).workspace
+        .assessment!
+    const lab = await report(request, owner)
+    expect(lab.cases).toHaveLength(30)
+    expect(lab.cases[0]).not.toHaveProperty('split')
+    expect(lab.scores).toBeUndefined()
+    const revision = { caseRevision: lab.caseRevision }
+    const lock = { ...owner, ...revision, action: 'lockCases' }
+    await refused(request, lock, 409, 'INVALID_STATE')
+    // Artificial labels exercise the protocol only. They are not reference data.
+    for (const [i, c] of lab.cases.entries()) {
+      const vote = {
+        ...revision,
+        action: 'labelCase',
+        id: c.id,
+        decision: i % 2 ? 'same' : 'changed',
+        clause: (i % 3) + 1,
+      }
+      await success(request, { ...owner, ...vote })
+      if (i === 0) {
+        const peer = await report(reviewer, checker)
+        expect(peer.cases[0].own).toBeNull()
+        expect(peer.cases[0].votes).toBe(1)
+        expect((await report(other, second)).cases[0].votes).toBe(0)
+      }
+      if (i === 29) await refused(request, lock, 409, 'INVALID_STATE')
+      await success(reviewer, { ...checker, ...vote })
+    }
+    await refused(
+      reviewer,
+      { ...checker, ...revision, action: 'lockCases' },
+      403,
+      'FORBIDDEN',
+    )
+    const frozen = (await success(request, lock)).workspace.assessment!
+    expect(frozen.locked).toBe(true)
+    expect(frozen.scores?.map((s) => s.total)).toEqual([10, 10, 20, 20])
+    expect((await report(reviewer, checker)).scores).toEqual(frozen.scores)
+    await refused(request, lock, 409, 'INVALID_STATE')
     const halfHour = 30 * 60 * 1000
     const start = (Math.ceil(Date.now() / halfHour) + 2) * halfHour
     const booking = {

@@ -12,6 +12,7 @@ export type ActivityEvent = {
   verified: boolean;
 };
 export interface WorkspaceData extends WorkSnapshot {
+  assessment?: import("./assessment").Assessment;
   activity?: ActivityEvent[];
   nominations: {
     id: string;

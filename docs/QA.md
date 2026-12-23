@@ -92,3 +92,7 @@ Kiểm tra chuyển năm ở 17 giờ UTC, nhiều vai trò cùng nguồn, hành
 ## Kiểm tra chữ ký
 
 Trên Vercel production, dùng tài khoản giả có quyền xuất, tải tệp đơn và tệp gộp. Mở trang đọc trước khi ngắt mạng. Mỗi tệp phải hiện xác nhận chữ ký Curnul. Thay phiên bản trong bản sao thử nghiệm, chọn lại và kiểm tra thông báo lỗi cùng việc xóa kết quả trước. Tệp cũ chỉ hiện nhãn chưa ký. Lặp lại kiểm tra khi thay khóa hoặc đổi định dạng. Không đưa tệp tải, khóa, cookie hoặc thông tin phiên vào Git.
+
+## Diễn tập đánh giá SOP
+
+Chạy `npx vitest run tests/assessment.test.ts tests/scoring.test.ts` và `npm run e2e`. Thử quyền người xem, thành viên, cách ly nhóm, phiếu trùng, đồng thuận ẩn, bất đồng, người phân xử độc lập, mất quyền trước và sau khi khóa. Kiểm tra 59/60 phiếu phải từ chối khóa, đủ nhãn mới cho phép chủ nhóm khóa. Kết quả lưu nguyên sau khi đọc lại. Nhãn trong kiểm thử tự động là dữ liệu tạo để thử chức năng, không dùng để báo cáo chất lượng.

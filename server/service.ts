@@ -1,4 +1,6 @@
 import { issueReceipt, signingRequired } from "./receipt.js";
+import { invalidateVotes } from "./assessment.js";
+import { review } from "./review.js";
 import { activity } from "./activity.js";
 import { wallet } from "./wallet.js";
 import { parseSample, type ImportStats } from "../shared/import.js";
@@ -238,6 +240,15 @@ export async function execute(
         input.sessionTag !== hash("tag:" + cookie).slice(0, 24)
       )
         fail("UNAUTHORIZED");
+      if (["assessment", "labelCase", "resolveCase", "lockCases"].includes(a)) {
+        if (user.role !== "owner" && user.role !== "reviewer")
+          return fail("FORBIDDEN");
+        const report = review(db, user, input);
+        if (a === "lockCases") log(db, user.name, "lockCases", "synthetic");
+        const workspace = view(db, user, code, cookie);
+        workspace.assessment = report;
+        return { body: { ok: true, workspace } };
+      }
       if (a === "profile" || a === "wallet") {
         if (user.role === "viewer") return fail("FORBIDDEN");
         const bundle =
@@ -342,6 +353,7 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          if (target.role === "reviewer") invalidateVotes(db, id);
           cancelReservations(db, id);
           if (a === "remove" || role === "viewer") cancelPending(db, id);
           if (a === "remove" || role === "viewer")

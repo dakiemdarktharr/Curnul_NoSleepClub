@@ -35,6 +35,17 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await signUp(page, 'Create workspace', 'Test Owner')
     await page.getByLabel('Organization').fill('Sandbox team')
     await button(page, 'Create workspace').click()
+    await button(page, 'SOP review').click()
+    await expect(
+      page.getByRole('heading', { name: 'Procedure assessment' }),
+    ).toBeVisible()
+    await page.getByLabel('Decision', { exact: true }).selectOption('uncertain')
+    await page.getByLabel('Clause', { exact: true }).selectOption('2')
+    await button(page, 'Save label').click()
+    await expect(page.getByText(/Your decision/)).toBeVisible()
+    await expect(button(page, 'Save label')).toHaveCount(0)
+    await button(page, 'Next case').click()
+    await expect(button(page, 'Save label')).toBeVisible()
     await button(page, 'Import samples').click()
     await button(page, 'Sync tickets').click()
     await button(page, 'Sync SOPs').click()
@@ -174,20 +185,18 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await expect(member.getByRole('listitem')).toContainText('Test Writer')
     await expect(member.getByText(/Unsigned sample copy/)).toBeVisible()
     await expect(member.getByText(/Curnul signature verified/)).toHaveCount(0)
-    await member
-      .getByLabel('Credential file')
-      .setInputFiles({
-        name: 'unknown.json',
-        mimeType: 'application/json',
-        buffer: Buffer.from(
-          JSON.stringify({
-            format: 'curnul-receipt-v1',
-            keyId: 'unknown',
-            credentials: [{ name: 'Test Writer', role: 'test', version: 1 }],
-            signature: 'invalid',
-          }),
-        ),
-      })
+    await member.getByLabel('Credential file').setInputFiles({
+      name: 'unknown.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(
+        JSON.stringify({
+          format: 'curnul-receipt-v1',
+          keyId: 'unknown',
+          credentials: [{ name: 'Test Writer', role: 'test', version: 1 }],
+          signature: 'invalid',
+        }),
+      ),
+    })
     await expect(member.getByRole('alert')).toBeVisible()
     await expect(member.getByRole('listitem')).toHaveCount(0)
     await expect(member.getByText(/Curnul signature verified/)).toHaveCount(0)

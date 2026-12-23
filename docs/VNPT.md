@@ -36,3 +36,15 @@ Chủ sở hữu yêu cầu thao tác `analyze`. Máy chủ tự dựng hai câu
 Đáp án kỳ vọng là `{"amount":50000000,"v1":true,"v2":false,"clause":4}`. Chỉ khi đủ và đúng cả bốn trường, Curnul mới trả thông báo chuẩn hóa. Dấu ✓ cho biết cần người thứ hai duyệt, ✗ cho biết không cần. Điều này chỉ kiểm tra một ca có đáp án biết trước. Không có thao tác phê duyệt tự động. Nếu dịch vụ trả lời khác, cấu hình thiếu hoặc kết nối lỗi, ứng dụng không dùng đáp án giả thay cho dịch vụ.
 
 Chạy `npx vitest run tests/vnpt.test.ts` để kiểm tra bằng hàm gửi giả. Đường dẫn và cấu trúc trong [tệp kiểm thử](../tests/vnpt.test.ts) là ví dụ hư cấu, không dùng để cấu hình triển khai. Sau khi có tài liệu và quyền thử thực tế, cần xác minh riêng phản hồi từ dịch vụ, ghi ngày, phiên bản, độ trễ và chi phí. Không lưu bí mật hoặc nội dung thô trong biên bản.
+
+## Diễn tập so sánh khi chưa có quyền gọi VNPT
+
+Mở [workspace](https://curnul.vercel.app/#workspace) và chọn **Đánh giá SOP**. Đây là bài tập độc lập với nút thử VNPT. Máy chủ dùng 15 họ tình huống, mỗi họ có hai cặp tài liệu giả lập. Mười cặp thuộc phần phát triển, hai mươi cặp còn lại thuộc phần đánh giá. Mã tạo dữ liệu công khai. Không dùng kết quả này để tuyên bố đạt ngưỡng pilot, có kết quả AI hay đã đánh giá trên bộ kín.
+
+1. Chủ nhóm mời người duyệt. Trên từng cặp, hai tài khoản có quyền duyệt đánh giá độc lập xem số tiền đã cho có thay đổi yêu cầu người duyệt thứ hai hay không. Chọn điều khoản cả khi chưa rõ. Chủ nhóm cũng có thể gán nhãn. Không xác minh hai tài khoản thuộc hai cá nhân khác nhau.
+2. Mỗi người chỉ đọc được nhãn của mình. Khi chưa đủ 60 phiếu ban đầu, máy chủ ẩn trạng thái đồng thuận và chưa cho xử lý bất đồng. Khi đủ, nếu hai nhãn khác nhau ở quyết định hoặc điều khoản, tài khoản thứ ba chốt mà không thấy câu trả lời trước. Các cặp có thể do những nhóm người khác nhau xử lý.
+3. Nếu người duyệt bị xóa hoặc đổi vai trò trước khi khóa, hệ thống lưu riêng phiếu của họ và các lần phân xử phụ thuộc, mở lại các ca liên quan. Tải lại các tab trước khi tiếp tục. Sau khi khóa, bộ quyết định được giữ nguyên dù người duyệt rời nhóm.
+4. Khi đủ 30 kết luận, chủ nhóm xác nhận khóa một lần cho phiên bản này. Máy chủ lưu bộ tình huống, nhãn và điểm trong cùng giao dịch. Không có thao tác mở khóa trên giao diện. Khi thay tiêu chí, tăng phiên bản trong `server/cases.ts`. Không sửa kết quả cũ.
+5. So văn bản đánh dấu dòng đầu tiên thay đổi. Bộ luật chỉ đọc một số mẫu câu tiếng Việt về ngưỡng và ngoại lệ. Gặp ký tự mờ hoặc trang bị thiếu sẽ chuyển người xét. Đây là mô phỏng lỗi đầu vào, chưa xử lý ảnh hay tệp ngân hàng.
+
+Báo riêng từng phần. Mẫu số phát hiện là mọi trường hợp tham chiếu đổi quyết định, kể cả khi máy chuyển người xét. Báo động sai là ca tham chiếu giữ nguyên nhưng máy báo đổi. Ca chưa đủ căn cứ có cột riêng cho kết luận dứt khoát. Độ đúng trích dẫn là số mã điều khoản khớp chia cho số dự đoán có trích dẫn, chưa đánh giá chất lượng diễn giải. Mẫu số bằng không hiển thị gạch ngang. Thời gian chỉ tính hàm dự đoán trong một lần chạy, không đo mạng, chi phí, thời gian chờ hay năng suất con người. Chưa so sánh AI và AI kết hợp luật.
