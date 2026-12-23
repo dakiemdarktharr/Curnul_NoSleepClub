@@ -1,6 +1,6 @@
 # Từ bản web Curnul đến vận hành
 
-**Điểm xuất phát.** Đã có ứng dụng song ngữ chạy với dữ liệu giả trong trình duyệt. Chưa có khách hàng triển khai, kết quả pilot, tích hợp AI hay kiểm chứng độc lập về khác biệt. Xem [kiến trúc và giới hạn](ARCHITECTURE.md), [đề xuất](PROPOSAL.md) và [phép thử đối chứng](COMPETITION.md).
+**Điểm xuất phát.** Đã có demo song ngữ và [workspace có máy chủ](BACKEND.md) dùng dữ liệu giả lập. Mốc 2 đã có phiên, vai trò, tách SQLite và nhật ký phiên bản. Còn thiếu nghiệm thu độc lập, khôi phục và thu hồi theo chính sách của đơn vị. Mốc 4 có adapter mẫu, đang chờ hợp đồng API và thông tin xác thực VNPT. Chưa có khách hàng triển khai, kết quả pilot, tích hợp AI hay kiểm chứng độc lập về khác biệt. Xem [kiến trúc và giới hạn](ARCHITECTURE.md), [đề xuất](PROPOSAL.md) và [phép thử đối chứng](COMPETITION.md).
 
 ## Kế hoạch nguồn lực
 

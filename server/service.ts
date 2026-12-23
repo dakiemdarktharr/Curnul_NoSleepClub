@@ -1,0 +1,346 @@
+import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
+import type { DatabaseSync } from "node:sqlite";
+import { access } from "./storage.js";
+import { initWork, snapshot, work, unpublishDeparting } from "./work.js";
+import { analyzeVnptSample, vnptConfigured } from "./vnpt.js";
+import type { Actor } from "../shared/work.js";
+import type { ResponseData, WorkspaceData } from "../shared/session.js";
+
+type Result = { body: ResponseData; cookie?: string };
+const random = (n = 24) => randomBytes(n).toString("hex");
+const hash = (s: string) => createHash("sha256").update(s).digest("hex");
+const fail = (s: string): never => {
+  throw new Error(s);
+};
+function field(x: unknown) {
+  if (
+    typeof x !== "string" ||
+    x.trim().length < 2 ||
+    x.trim().length > 50 ||
+    /[\x00-\x1f@]/.test(x)
+  )
+    return fail("INVALID_INPUT");
+  return x.normalize("NFC").trim();
+}
+function derive(pass: unknown, salt: string): Promise<Buffer> {
+  if (typeof pass !== "string" || pass.trim().length < 12 || pass.length > 128)
+    fail("INVALID_INPUT");
+  return new Promise((resolve, reject) =>
+    scrypt(
+      pass as string,
+      salt,
+      64,
+      { N: 131072, r: 8, p: 1, maxmem: 180 * 1024 * 1024 },
+      (err, key) => (err ? reject(err) : resolve(key)),
+    ),
+  );
+}
+function init(db: DatabaseSync, org: string) {
+  db.exec(`CREATE TABLE meta (organization TEXT NOT NULL);
+ CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, normalized TEXT UNIQUE, role TEXT NOT NULL, salt TEXT NOT NULL, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, failures INTEGER DEFAULT 0, blockedUntil INTEGER DEFAULT 0);
+ CREATE TABLE sessions (digest TEXT PRIMARY KEY, uid TEXT REFERENCES accounts(id), expiry INTEGER NOT NULL);
+ CREATE TABLE invites (digest TEXT PRIMARY KEY, role TEXT NOT NULL, expiry INTEGER NOT NULL);
+ CREATE TABLE auth_log (at TEXT,actor TEXT,action TEXT,target TEXT);`);
+  db.prepare("INSERT INTO meta VALUES (?)").run(org);
+  initWork(db);
+}
+function log(db: DatabaseSync, actor: string, action: string, target: string) {
+  db.prepare("INSERT INTO auth_log VALUES (?,?,?,?)").run(
+    new Date().toISOString(),
+    actor,
+    action,
+    target,
+  );
+}
+export const lifetime = 12 * 60 * 60;
+function allowedAI(code: string) {
+  return vnptConfigured() && process.env.VNPT_WORKSPACE_CODE === code;
+}
+function view(
+  db: DatabaseSync,
+  actor: Actor,
+  code: string,
+  sid: string,
+): WorkspaceData {
+  const admin = actor.role === "owner";
+  return {
+    sessionTag: hash("tag:" + sid).slice(0, 24),
+    code,
+    organization: String(
+      db.prepare("SELECT organization FROM meta").get()!.organization,
+    ),
+    actor,
+    members: admin
+      ? (db
+          .prepare(
+            "SELECT id,name,role FROM accounts WHERE enabled=1 ORDER BY rowid",
+          )
+          .all() as unknown as Actor[])
+      : [],
+    audit: admin
+      ? (db
+          .prepare("SELECT * FROM auth_log ORDER BY rowid DESC LIMIT 40")
+          .all() as unknown as WorkspaceData["audit"])
+      : [],
+    vnptReady: admin && allowedAI(code),
+    ...snapshot(db, actor),
+  };
+}
+export async function execute(
+  input: Record<string, unknown>,
+  cookie = "",
+  dir?: string,
+): Promise<Result> {
+  const a = input.action;
+  const isAuth = a === "register" || a === "login" || a === "join";
+  if (typeof a !== "string") return fail("INVALID_INPUT");
+  const token = a === "join" ? String(input.invite ?? "").trim() : cookie;
+  const [scope, secret, extra] = token.split(".");
+  if (
+    !isAuth &&
+    (!/^[a-f0-9]{20}$/.test(scope) ||
+      !/^[a-f0-9]{48}$/.test(secret) ||
+      extra !== undefined)
+  ) {
+    if (a === "state" || a === "logout")
+      return { body: { ok: true, workspace: null } };
+    return fail("UNAUTHORIZED");
+  }
+  const code =
+    a === "register"
+      ? random(10)
+      : a === "login"
+        ? String(input.code ?? "")
+            .trim()
+            .toLowerCase()
+        : scope;
+  if (!/^[a-f0-9]{20}$/.test(code))
+    return fail(a === "join" ? "INVALID_INVITE" : "INVALID_LOGIN");
+  const result = await access<Result>(
+    code,
+    a === "register",
+    async (db) => {
+      const now = Date.now();
+      if (isAuth) {
+        const name = field(input.name),
+          normalized = name.toLowerCase();
+        if (a === "register") init(db, field(input.organization));
+        let actor: Actor;
+        if (a === "login") {
+          const user = db
+            .prepare("SELECT * FROM accounts WHERE normalized=? AND enabled=1")
+            .get(normalized);
+          if (user && Number(user.blockedUntil) > now) fail("RATE_LIMITED");
+          const key = await derive(
+            input.password,
+            String(user?.salt ?? random(16)),
+          );
+          if (
+            !user ||
+            !timingSafeEqual(key, Buffer.from(String(user.secret), "hex"))
+          ) {
+            if (user) {
+              const count = Number(user.failures) + 1;
+              db.prepare(
+                "UPDATE accounts SET failures=?, blockedUntil=? WHERE id=?",
+              ).run(count % 5, count >= 5 ? now + 300000 : 0, user.id);
+            }
+            return { body: { ok: false, error: "INVALID_LOGIN" } };
+          }
+          actor = {
+            id: String(user.id),
+            name: String(user.name),
+            role: user.role as Actor["role"],
+          };
+          db.prepare(
+            "UPDATE accounts SET failures=0,blockedUntil=0 WHERE id=?",
+          ).run(actor.id);
+        } else {
+          let role: Actor["role"] = "owner";
+          if (a === "join") {
+            const invitation = db
+              .prepare(
+                "DELETE FROM invites WHERE digest=? AND expiry>? RETURNING role",
+              )
+              .get(hash(token), now);
+            if (!invitation) return fail("INVALID_INVITE");
+            role = invitation.role as Actor["role"];
+          }
+          if (
+            db
+              .prepare("SELECT 1 FROM accounts WHERE normalized=?")
+              .get(normalized)
+          )
+            fail("NAME_TAKEN");
+          if (
+            Number(db.prepare("SELECT COUNT(*) AS n FROM accounts").get()!.n) >=
+            50
+          )
+            fail("CAPACITY");
+          const salt = random(16),
+            digest = await derive(input.password, salt);
+          actor = { id: random(12), name, role };
+          db.prepare(
+            "INSERT INTO accounts(id,name,normalized,role,salt,secret) VALUES(?,?,?,?,?,?)",
+          ).run(actor.id, name, normalized, role, salt, digest.toString("hex"));
+        }
+        const sid = code + "." + random();
+        db.prepare("DELETE FROM sessions WHERE expiry<=?").run(now);
+        db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
+          hash(sid),
+          actor.id,
+          now + lifetime * 1000,
+        );
+        log(db, actor.name, a, actor.role);
+        return {
+          body: { ok: true, workspace: view(db, actor, code, sid) },
+          cookie: sid,
+        };
+      }
+      const user = db
+        .prepare(
+          "SELECT a.id,a.name,a.role FROM accounts a JOIN sessions s ON s.uid=a.id WHERE s.digest=? AND s.expiry>? AND a.enabled=1",
+        )
+        .get(hash(cookie), now) as Actor | undefined;
+      if (!user) {
+        if (a === "state" || a === "logout")
+          return { body: { ok: true, workspace: null }, cookie: "" };
+        return fail("UNAUTHORIZED");
+      }
+      if (a === "state")
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      if (
+        input.actorId !== user.id ||
+        input.sessionTag !== hash("tag:" + cookie).slice(0, 24)
+      )
+        fail("UNAUTHORIZED");
+      if (a === "logout") {
+        db.prepare("DELETE FROM sessions WHERE digest=?").run(hash(cookie));
+        log(db, user.name, a, "");
+        return { body: { ok: true, workspace: null }, cookie: "" };
+      }
+      let invite: string | undefined, credential;
+      if (["invite", "remove", "setRole", "analyze"].includes(a)) {
+        if (user.role !== "owner") fail("FORBIDDEN");
+        const role = String(input.role);
+        if (
+          ["invite", "setRole"].includes(a) &&
+          !["member", "reviewer", "viewer"].includes(role)
+        )
+          fail("INVALID_INPUT");
+        if (a === "invite") {
+          invite = code + "." + random();
+          db.prepare("DELETE FROM invites WHERE expiry<=?").run(now);
+          db.prepare("INSERT INTO invites VALUES(?,?,?)").run(
+            hash(invite),
+            role,
+            now + 86400000,
+          );
+          log(db, user.name, a, role);
+        } else if (a === "analyze") {
+          if (!allowedAI(code)) fail("NOT_CONFIGURED");
+          if (
+            db
+              .prepare("SELECT 1 FROM auth_log WHERE action='analyze' AND at>?")
+              .get(new Date(now - 60000).toISOString())
+          )
+            fail("RATE_LIMITED");
+          log(db, user.name, "analyze", "sample");
+        } else {
+          const id = String(input.id);
+          const target = db
+            .prepare(
+              "SELECT name FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
+            )
+            .get(id);
+          if (!target) return fail("FORBIDDEN");
+          if (a === "remove" || role === "viewer")
+            unpublishDeparting(db, user, id);
+          if (a === "remove")
+            db.prepare("UPDATE accounts SET enabled=0 WHERE id=?").run(id);
+          else
+            db.prepare("UPDATE accounts SET role=? WHERE id=?").run(role, id);
+          db.prepare("DELETE FROM sessions WHERE uid=?").run(id);
+          log(
+            db,
+            user.name,
+            a,
+            String(target.name) + (a === "setRole" ? " → " + role : ""),
+          );
+        }
+      } else {
+        if (
+          ![
+            "create",
+            "revise",
+            "verify",
+            "changes",
+            "decline",
+            "grant",
+            "revoke",
+            "confirm",
+            "withdraw",
+            "share",
+            "unshare",
+            "export",
+          ].includes(a)
+        )
+          fail("INVALID_INPUT");
+        if (a !== "create") {
+          // Bind a decision to the entire visible history, not just the content version.
+          const retry =
+            typeof input.requestId === "string" &&
+            db
+              .prepare(
+                "SELECT 1 FROM work_retries WHERE actor=? AND request_id=?",
+              )
+              .get(user.id, input.requestId);
+          if (!retry) {
+            const item = snapshot(db, user).items.find(
+              (row) => row.id === input.id,
+            );
+            if (!item) fail("NOT_FOUND");
+            if (input.revision !== item!.history.length) fail("STALE_VERSION");
+          }
+        }
+        const record = work(db, user, a, input);
+        credential = record.credential;
+      }
+      return {
+        body: {
+          ok: true,
+          workspace: view(db, user, code, cookie),
+          invite,
+          credential,
+        },
+      };
+    },
+    dir,
+    [
+      "logout",
+      "login",
+      "remove",
+      "setRole",
+      "withdraw",
+      "unshare",
+      "revoke",
+    ].includes(a),
+  ).catch((e) => {
+    if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "join")
+      fail("INVALID_INVITE");
+    if (e instanceof Error && e.message === "INVALID_LOGIN" && !isAuth)
+      fail("UNAUTHORIZED");
+    throw e;
+  });
+  if (a === "analyze" && result.body.ok) {
+    const analysis = await analyzeVnptSample();
+    if (!analysis.ok)
+      return fail(
+        analysis.error === "not_configured"
+          ? "NOT_CONFIGURED"
+          : "PROVIDER_ERROR",
+      );
+    result.body.ai = analysis.text;
+  }
+  return result;
+}

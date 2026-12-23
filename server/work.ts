@@ -1,0 +1,387 @@
+import { createHash, randomUUID } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type {
+  Actor,
+  Credential,
+  Item,
+  WorkAction,
+  WorkEvent,
+  WorkResult,
+  WorkRole,
+  WorkSnapshot,
+} from '../shared/work'
+
+type Input = Record<string, unknown>
+type RecordData = Omit<Item, 'history'>
+
+export function initWork(db: DatabaseSync) {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS work_items (
+      id TEXT PRIMARY KEY,
+      data TEXT NOT NULL CHECK(json_valid(data)),
+      author TEXT GENERATED ALWAYS AS (json_extract(data,'$.authorId')) STORED,
+      source TEXT GENERATED ALWAYS AS (json_extract(data,'$.source')) STORED,
+      contribution_role TEXT GENERATED ALWAYS AS (json_extract(data,'$.role')) STORED,
+      UNIQUE(author,source,contribution_role)
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS work_history (
+      seq INTEGER PRIMARY KEY,
+      item TEXT NOT NULL REFERENCES work_items(id),
+      actor TEXT NOT NULL,
+      actor_role TEXT NOT NULL,
+      event TEXT NOT NULL CHECK(json_valid(event)),
+      revision TEXT
+    ) STRICT;
+    CREATE TABLE IF NOT EXISTS work_retries (
+      actor TEXT NOT NULL,
+      request_id TEXT NOT NULL,
+      fingerprint TEXT NOT NULL,
+      item TEXT NOT NULL REFERENCES work_items(id),
+      version INTEGER NOT NULL,
+      PRIMARY KEY(actor,request_id)
+    ) STRICT;
+    CREATE INDEX IF NOT EXISTS work_item_history ON work_history(item,seq);
+  `)
+}
+
+function fail(code: string): never {
+  throw new Error(code)
+}
+function text(value: unknown, max: number) {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    value.length > max ||
+    /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value)
+  )
+    fail('INVALID_INPUT')
+  return value.trim()
+}
+function fields(input: Input) {
+  const role = text(input.role, 12)
+  if (!['detect', 'write', 'test', 'approve'].includes(role))
+    fail('INVALID_INPUT')
+  return {
+    title: text(input.title, 140),
+    role: role as WorkRole,
+    source: text(input.source, 240),
+    evidence: text(input.evidence, 1500),
+  }
+}
+function canReview(actor: Actor) {
+  return actor.role === 'reviewer' || actor.role === 'owner'
+}
+// G07: the author's private copy does not grant workspace viewers access.
+function privateCredential(item: RecordData): Credential | undefined {
+  if (item.state === 'verified' && item.confirmed && item.granted) {
+    return { name: item.author, role: item.role, version: item.version }
+  }
+}
+
+export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
+  const result: WorkSnapshot = { items: [], credentials: [] }
+  if (actor.role === 'viewer') {
+    // Project only the approved credential fields. Never return source IDs or audit counts.
+    const rows = db
+      .prepare(
+        `
+      SELECT json_extract(data,'$.author') AS name, contribution_role AS role,
+             json_extract(data,'$.version') AS version
+      FROM work_items WHERE json_extract(data,'$.state')='verified'
+        AND json_extract(data,'$.confirmed')=1 AND json_extract(data,'$.granted')=1
+        AND json_extract(data,'$.shared')=1 ORDER BY name, role, version
+    `,
+      )
+      .all()
+    result.credentials = rows.map((row) => ({
+      name: String(row.name),
+      role: row.role as WorkRole,
+      version: Number(row.version),
+    }))
+    return result
+  }
+  if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
+  const items = new Map<string, Item>()
+  const scope = [Number(canReview(actor)), actor.id]
+  const rows = db
+    .prepare(
+      `
+    SELECT id,data FROM work_items WHERE (?=1 OR author=?)
+    ORDER BY json_extract(data,'$.updated') DESC,id
+  `,
+    )
+    .all(...scope)
+  for (const row of rows) {
+    items.set(String(row.id), { ...JSON.parse(String(row.data)), history: [] })
+  }
+  const events = db
+    .prepare(
+      `
+    SELECT h.item,h.event FROM work_history h JOIN work_items w ON h.item=w.id
+    WHERE (?=1 OR w.author=?) ORDER BY h.seq
+  `,
+    )
+    .iterate(...scope)
+  for (const row of events) {
+    items.get(String(row.item))?.history.push(JSON.parse(String(row.event)))
+  }
+  result.items = [...items.values()]
+  return result
+}
+
+function load(db: DatabaseSync, id: string): RecordData {
+  const row = db.prepare('SELECT data FROM work_items WHERE id=?').get(id)
+  if (!row) fail('NOT_FOUND')
+  return JSON.parse(String(row.data))
+}
+const independent = ['verify', 'changes', 'decline', 'grant', 'revoke']
+const own = ['revise', 'confirm', 'withdraw', 'share', 'unshare', 'export']
+function resetPermissions(item: RecordData) {
+  item.granted = false
+  item.shared = false
+  item.confirmed = false
+}
+
+function apply(
+  item: RecordData,
+  actor: Actor,
+  action: WorkAction,
+  input: Input,
+): string {
+  if (independent.includes(action)) {
+    if (!canReview(actor)) fail('FORBIDDEN')
+    if (item.authorId === actor.id) fail('SELF_REVIEW')
+  } else if (item.authorId !== actor.id) fail('FORBIDDEN')
+  if (input.version !== item.version) fail('STALE_VERSION')
+  if (action === 'revise') {
+    Object.assign(item, fields(input))
+    item.version++
+    item.state = 'pending'
+    item.reviewer = ''
+    item.note = ''
+    resetPermissions(item)
+    return ''
+  }
+  if (action === 'verify' || action === 'changes' || action === 'decline') {
+    if (
+      item.state !== 'pending' &&
+      !(action === 'changes' && item.state === 'verified')
+    )
+      fail('INVALID_STATE')
+    item.note =
+      action === 'changes' || (action === 'decline' && input.note)
+        ? text(input.note, 600)
+        : ''
+    item.reviewer = actor.name
+    item.state =
+      action === 'verify'
+        ? 'verified'
+        : action === 'changes'
+          ? 'changes'
+          : 'declined'
+    resetPermissions(item)
+    return item.note
+  }
+  if (item.state !== 'verified') fail('INVALID_STATE')
+  switch (action) {
+    case 'grant':
+      if (item.granted) fail('INVALID_STATE')
+      item.granted = true
+      break
+    case 'revoke':
+      if (!item.granted) fail('INVALID_STATE')
+      item.granted = false
+      item.shared = false
+      break
+    case 'confirm':
+      if (item.confirmed) fail('INVALID_STATE')
+      item.confirmed = true
+      break
+    case 'withdraw':
+      if (!item.confirmed) fail('INVALID_STATE')
+      item.confirmed = false
+      item.shared = false
+      break
+    case 'share':
+      if (!item.granted || !item.confirmed || item.shared) fail('INVALID_STATE')
+      item.shared = true
+      break
+    case 'unshare':
+      if (!item.shared) fail('INVALID_STATE')
+      item.shared = false
+      break
+    case 'export':
+      if (!privateCredential(item)) fail('INVALID_STATE')
+      break
+    default:
+      fail('INVALID_INPUT')
+  }
+  return ''
+}
+
+// The caller checks workspace membership and runs this operation in the same
+// write transaction as the session and current authority checks.
+export function work(
+  db: DatabaseSync,
+  actor: Actor,
+  action: string,
+  input: Input,
+): WorkResult {
+  if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
+  if (!input || Array.isArray(input) || typeof input !== 'object')
+    fail('INVALID_INPUT')
+  if (![...independent, ...own, 'create'].includes(action))
+    fail('INVALID_INPUT')
+  if (independent.includes(action) && !canReview(actor)) fail('FORBIDDEN')
+  const requestId =
+    input.requestId === undefined ? null : text(input.requestId, 100)
+  if (requestId && !/^[A-Za-z0-9._:-]+$/.test(requestId)) fail('INVALID_INPUT')
+  // Keep only a fingerprint of the retry payload, never a second copy of private evidence.
+  const fingerprint = requestId
+    ? createHash('sha256')
+        .update(
+          JSON.stringify([
+            action,
+            Object.keys(input)
+              .sort()
+              .map((k) => [k, input[k]]),
+          ]),
+        )
+        .digest('hex')
+    : null
+  function remember(result: WorkResult) {
+    if (requestId) {
+      db.prepare(
+        'INSERT INTO work_retries(actor,request_id,fingerprint,item,version) VALUES(?,?,?,?,?)',
+      ).run(actor.id, requestId, fingerprint, result.id, result.version)
+    }
+    return result
+  }
+  if (requestId) {
+    const entry = db
+      .prepare(
+        'SELECT item,version,fingerprint FROM work_retries WHERE actor=? AND request_id=?',
+      )
+      .get(actor.id, requestId)
+    if (entry) {
+      if (entry.fingerprint !== fingerprint) fail('CONFLICT')
+      const result: WorkResult = {
+        id: String(entry.item),
+        version: Number(entry.version),
+      }
+      // Never cache or replay a revoked credential. Reauthorize against the current row.
+      if (action === 'export') {
+        const current = load(db, result.id)
+        apply(current, actor, 'export', input)
+        result.credential = privateCredential(current)
+      }
+      return result
+    }
+  }
+  const at = new Date().toISOString()
+  let item: RecordData
+  let note = ''
+  if (action === 'create') {
+    item = {
+      id: randomUUID(),
+      authorId: actor.id,
+      author: actor.name,
+      ...fields(input),
+      version: 1,
+      state: 'pending',
+      reviewer: '',
+      note: '',
+      confirmed: false,
+      granted: false,
+      shared: false,
+      updated: at,
+    }
+  } else {
+    item = load(db, text(input.id, 100))
+    note = apply(item, actor, action as WorkAction, input)
+    item.updated = at
+  }
+  if (action === 'create' || action === 'revise') {
+    const match = db
+      .prepare(
+        'SELECT data FROM work_items WHERE author=? AND source=? AND contribution_role=? AND id<>?',
+      )
+      .get(item.authorId, item.source, item.role, item.id)
+    if (match) {
+      const existing: RecordData = JSON.parse(String(match.data))
+      if (
+        action === 'create' &&
+        existing.title === item.title &&
+        existing.evidence === item.evidence
+      ) {
+        return remember({ id: existing.id, version: existing.version })
+      }
+      fail('CONFLICT')
+    }
+  }
+  persistEvent(db, item, actor, action as WorkAction, note)
+  const result: WorkResult = { id: item.id, version: item.version }
+  if (action === 'export') result.credential = privateCredential(item)
+  return remember(result)
+}
+
+function persistEvent(
+  db: DatabaseSync,
+  item: RecordData,
+  actor: Actor,
+  action: WorkAction,
+  note: string,
+) {
+  if (action === 'create') {
+    db.prepare('INSERT INTO work_items(id,data) VALUES(?,?)').run(
+      item.id,
+      JSON.stringify(item),
+    )
+  } else {
+    db.prepare('UPDATE work_items SET data=? WHERE id=?').run(
+      JSON.stringify(item),
+      item.id,
+    )
+  }
+  const event: WorkEvent = {
+    action,
+    actor: actor.name,
+    version: item.version,
+    at: item.updated,
+    note,
+  }
+  const revision =
+    action === 'create' || action === 'revise' ? JSON.stringify(item) : null
+  db.prepare(
+    'INSERT INTO work_history(item,actor,actor_role,event,revision) VALUES(?,?,?,?,?)',
+  ).run(item.id, actor.id, actor.role, JSON.stringify(event), revision)
+}
+
+// Called by the membership service inside its write transaction. A savepoint
+// keeps publication and history inseparable even when the caller handles errors.
+export function unpublishDeparting(
+  db: DatabaseSync,
+  admin: Actor,
+  accountId: string,
+) {
+  if (admin.role !== 'owner' || admin.id === accountId) fail('FORBIDDEN')
+  db.exec('SAVEPOINT unpublish_departing')
+  try {
+    const rows = db
+      .prepare(
+        "SELECT data FROM work_items WHERE author=? AND json_extract(data,'$.shared')=1",
+      )
+      .all(accountId)
+    const at = new Date().toISOString()
+    for (const row of rows) {
+      const item: RecordData = JSON.parse(String(row.data))
+      item.shared = false
+      item.updated = at
+      persistEvent(db, item, admin, 'unshare', '')
+    }
+    db.exec('RELEASE unpublish_departing')
+  } catch (error) {
+    db.exec('ROLLBACK TO unpublish_departing; RELEASE unpublish_departing')
+    throw error
+  }
+}

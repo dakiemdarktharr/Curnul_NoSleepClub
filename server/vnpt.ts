@@ -1,0 +1,109 @@
+// Server only. The public competition catalogue does not specify the wire protocol.
+// Deployment operators must supply the approved bot contract, never a browser client.
+type Env = Readonly<Record<string, string | undefined>>
+export type VnptResult =
+  | { ok: true; text: string }
+  | { ok: false; error: 'not_configured' | 'unavailable' | 'invalid_response' }
+
+const prompt = [
+  'Dữ liệu giả lập. SOP v1 §4 yêu cầu người thứ hai duyệt từ 50 triệu đồng trở lên.',
+  'SOP v2 §4 yêu cầu người thứ hai duyệt trên 50 triệu đồng.',
+  'Trong các số tiền 49999999, 50000000, 50000001 đồng, số nào đổi quyết định?',
+  'Chỉ trả về JSON với các trường amount (số nguyên), v1 và v2 (boolean cần duyệt), clause (số điều khoản).',
+].join(' ')
+
+function record(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function configuration(env: Env) {
+  const raw = env.VNPT_SMARTBOT_CONTRACT
+  if (env.VNPT_ENABLED !== 'true' || !raw || raw.length > 8192) return
+  try {
+    const c: unknown = JSON.parse(raw)
+    if (!record(c) || !record(c.headers) || !record(c.body) || typeof c.url !== 'string') return
+    // This is a deployment restriction, not a guess at a provider route.
+    if (!/^https:\/\/api\.idg\.vnpt\.vn\/[A-Za-z0-9_/-]+$/.test(c.url)) return
+    if (!Array.isArray(c.path) || !c.path.length || c.path.length > 10 ||
+        !c.path.every(k => typeof k === 'string' && /^[\w-]{1,64}$/.test(k))) return
+    const headers = new Headers({ 'Content-Type': 'application/json', Accept: 'application/json' })
+    const secrets: Record<string, string | undefined> = {
+      ACCESS_TOKEN: env.VNPT_ACCESS_TOKEN, TOKEN_ID: env.VNPT_TOKEN_ID,
+      TOKEN_KEY: env.VNPT_TOKEN_KEY, BOT_ID: env.VNPT_BOT_ID,
+    }
+    let authenticated = false
+    for (const [name, template] of Object.entries(c.headers)) {
+      if (!/^(authorization|(?:x-)?(?:api-key|token-id|token-key|bot-id|bot-token|access-token))$/i.test(name)
+          || headers.has(name) || typeof template !== 'string') return
+      const match = /^(Bearer )?\{\{(ACCESS_TOKEN|TOKEN_ID|TOKEN_KEY|BOT_ID)\}\}$/.exec(template)
+      if (!match) return
+      const secret = secrets[match[2]]
+      if (!secret || !/^[!-~]{1,4096}$/.test(secret)) return
+      if (match[2] === 'ACCESS_TOKEN') authenticated = true
+      headers.set(name, (match[1] ?? '') + secret)
+    }
+    if (!authenticated) return
+    let prompts = 0
+    const body = JSON.stringify(c.body, (_, value: unknown) => {
+      if (value === '{{PROMPT}}') { prompts++; return prompt }
+      if (value === '{{BOT_ID}}' && env.VNPT_BOT_ID && /^[\w-]{1,160}$/.test(env.VNPT_BOT_ID)) return env.VNPT_BOT_ID
+      if (typeof value === 'string' && value.includes('{{')) throw Error('template')
+      return value
+    })
+    if (prompts !== 1) return
+    return { url: c.url, headers, body, path: c.path as string[] }
+  } catch {
+    return
+  }
+}
+
+export function vnptConfigured(env: Env = process.env) {
+  return Boolean(configuration(env))
+}
+
+async function readAnswer(response: Response, path: string[]) {
+  if (!/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return false
+  const reader = response.body?.getReader()
+  if (!reader) return false
+  const bytes = new Uint8Array(64 * 1024)
+  let used = 0
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (value.length > bytes.length - used) {
+      await reader.cancel()
+      return false
+    }
+    bytes.set(value, used)
+    used += value.length
+  }
+  let value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)))
+  for (const key of path) {
+    if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return false
+    value = (value as Record<string, unknown>)[key]
+  }
+  if (typeof value === 'string') value = JSON.parse(value)
+  // Never return raw provider text, even when the HTTP call succeeds.
+  return record(value) && Object.keys(value).length === 4 && value.amount === 50_000_000
+    && value.clause === 4 && value.v1 === true && value.v2 === false
+}
+
+export async function analyzeVnptSample(env: Env = process.env, fetcher: typeof fetch = fetch): Promise<VnptResult> {
+  const config = configuration(env)
+  if (!config) return { ok: false, error: 'not_configured' }
+  const signal = AbortSignal.timeout(8000)
+  try {
+    const res = await fetcher(config.url, {
+      method: 'POST', headers: config.headers, body: config.body,
+      redirect: 'error', credentials: 'omit', cache: 'no-store', signal,
+    })
+    if (!res.ok || res.redirected) {
+      await res.body?.cancel()
+      return { ok: false, error: 'unavailable' }
+    }
+    if (!await readAnswer(res, config.path)) return { ok: false, error: 'invalid_response' }
+    return { ok: true, text: '§4 · 50.000.000 VND · v1 ✓ → v2 ✗' }
+  } catch (error) {
+    return { ok: false, error: error instanceof SyntaxError && !signal.aborted ? 'invalid_response' : 'unavailable' }
+  }
+}

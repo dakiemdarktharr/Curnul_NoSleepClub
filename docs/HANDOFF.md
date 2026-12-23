@@ -11,9 +11,9 @@
 
 ## Trạng thái và ưu tiên
 
-- Frontend Vite + TypeScript, không cần biến môi trường. Dữ liệu tổng quan là mẫu cố định năm 2026. Những thao tác được lưu trong trình duyệt và các kịch bản lab độc lập không tạo hồ sơ thật. Không dùng để đánh giá nhân viên.
+- Hai chế độ độc lập. Đọc [hướng dẫn máy chủ](BACKEND.md) và [VNPT](VNPT.md). Chạy Node 24, npm ci và npm run dev. Vào /#workspace để thử phiên máy chủ và vai trò. Vite ở địa chỉ gốc mở demo cục bộ. Dữ liệu tổng quan là mẫu cố định năm 2026. Những thao tác được lưu trong trình duyệt và các kịch bản lab độc lập không tạo hồ sơ thật. Không dùng để đánh giá nhân viên.
 - Đường kiểm thử ngắn: chuyển ngôn ngữ → thêm đóng góp giả → chọn người duyệt mô phỏng → xác nhận → tải lại → kiểm tra lịch. Chạy các bài A–F theo [ma trận](COMPETITION.md) và ghi riêng kết quả thiếu bằng chứng.
-- Bước kế tiếp là khóa bộ ca ẩn với hai kiểm soát viên, xác nhận API VNPT khả dụng, thử phân tích điều khoản có trích dẫn so với luật, thiết kế quyền phía máy chủ và lưu nhật ký trước khi tích hợp dữ liệu thật. K01–08 còn chờ quyết định. Chưa được dùng bất kỳ đo lường giả lập nào làm kết quả đối chứng.
+- Bước kế tiếp là khóa bộ ca ẩn với hai kiểm soát viên, xác nhận API VNPT khả dụng, thử phân tích điều khoản có trích dẫn so với luật, kiểm toán quyền máy chủ và khả năng khôi phục trước pilot. K01–08 đã duyệt. Chưa cấp phép dữ liệu thật. Chưa được dùng bất kỳ đo lường giả lập nào làm kết quả đối chứng.
 - Bản production Vercel là nơi phát hành bản trình diễn. Build bằng npm run build, đầu ra dist. Không nhúng bí mật vào biến môi trường VITE_. Xác minh SHA deployment, URL công khai, trang tải đủ và hành vi chính bằng phiên trình duyệt mới. Nếu bản lỗi, dừng phát hành tiếp, phục hồi bản ổn định đã xác minh theo quyền của chủ dự án rồi sửa bằng commit mới.
 
 ## Phân công và giới hạn

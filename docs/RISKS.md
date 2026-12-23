@@ -1,6 +1,8 @@
 # Rủi ro khi dùng Curnul để điều phối công việc
 
-**Vòng K đang đề xuất, chờ duyệt.** J01–J08 đã được duyệt về hướng xử lý. Các hàng dưới đây là giả thuyết cần kiểm tra bằng dữ liệu giả lập. Chưa có kết quả đối chứng với nhà cung cấp. Xem [sáu bài thử](COMPETITION.md) và [kịch bản nghiệm thu](QA.md).
+**K01–K08 và J01–J08 đã duyệt về hướng xử lý.** Các hàng dưới đây là giả thuyết cần kiểm tra bằng dữ liệu giả lập. Chưa có kết quả đối chứng với nhà cung cấp. Xem [sáu bài thử](COMPETITION.md) và [kịch bản nghiệm thu](QA.md).
+
+Tại `/#workspace`, máy chủ xử lý lời mời, phiên đăng nhập, vai trò và quy trình duyệt bằng chứng. Mỗi không gian có tệp SQLite riêng. Trên Vercel, bản chụp được lưu trong Blob riêng tư và kiểm tra ETag khi ghi. Phạm vi thử nghiệm giới hạn 4 MiB và 50 tài khoản mỗi không gian, chỉ dùng dữ liệu giả. Kết nối VNPT cho một câu hỏi cố định mặc định tắt, chờ tài liệu API và thông tin xác thực. Chưa gọi mô hình thật hay tích hợp OCR. Phân công theo ca vẫn là mô phỏng trong trình duyệt. ETag giúp tránh ghi đè một bản chụp cũ, chưa chứng minh được khả năng giữ chỗ nhân sự giữa nhiều phiên.
 
 Một trưởng ca có thể đọc “không tìm thấy người” theo ba nghĩa. Có thể thực sự thiếu người, hệ thống chưa đọc đủ dữ liệu hoặc phép tìm kiếm chưa kết thúc. Chỉ trường hợp đầu đủ căn cứ báo thiếu người. Trong hai trường hợp sau, cần nêu phần chưa kiểm tra và chuyển cho quản lý.
 

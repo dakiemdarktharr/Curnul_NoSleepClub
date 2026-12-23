@@ -1,5 +1,5 @@
 # Curnul · NoSleepClub
-Dreamer 01 · BFSI | VNPT AI Hackathon | 24.12.2026 | Proposal v4
+Dreamer 01 · BFSI | VNPT AI Hackathon | 24.12.2026 | Proposal v5
 
 ## VI 01 · Một thay đổi nhỏ trong quy trình đối soát
 ### Đúng 50 triệu đồng, ai phải duyệt?
@@ -14,11 +14,11 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 
 ## VI 02 · MVP và cách đánh giá
 ### Kiến trúc dự kiến
-Nguồn được phép → lọc cục bộ → trích văn bản hoặc OCR VNPT cho bản quét → ghép điều khoản → phân tích thay đổi → người kiểm tra → sổ phiên bản và quyền → lịch và chứng nhận. Thử SmartBot VNPT với đoạn nguồn được phép để đề xuất khác biệt và trích dẫn. Cần xác nhận API trong danh mục BTC và thử chất lượng trước khi chốt tích hợp [1].
+Tại /#workspace, mỗi nhóm có tệp SQLite riêng. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Giới hạn thử nghiệm là 4 MiB và 50 tài khoản mỗi nhóm. Chỉ dùng dữ liệu giả.
 ### AI chịu trách nhiệm gì?
-So bốn cách gồm so văn bản, luật, AI và AI kết hợp luật trên câu phủ định, diễn đạt lại và ngoại lệ liên trang. Luật kiểm tra biên số, quyền và xung đột. Ca mờ hoặc sai nguồn chuyển người kiểm tra. AI không cấp quyền hay chấm điểm nhân viên.
+Danh mục cuộc thi có SmartBot và OCR SmartReader [1]. Máy chủ có bộ kết nối cho một câu hỏi mẫu, mặc định tắt, chờ tài liệu API và thông tin xác thực. Chưa gọi thật hay tích hợp OCR. So văn bản, luật, AI và AI kết hợp luật trên phủ định và ngoại lệ. Người kiểm tra quyết định.
 ### Phạm vi vòng 2
-Bản web song ngữ chạy trong trình duyệt với dữ liệu giả. Luật mẫu so hai phiên bản, kiểm tra phiếu đến muộn, gom 3 ticket và 5 lần sửa thành một kết quả có 4 vai trò. Trưởng ca có thể đổi số tiền và thêm người dự phòng. Chưa tích hợp AI, phân quyền máy chủ hay hệ thống ngân hàng.
+Mô phỏng trong trình duyệt dùng luật so hai phiên bản, thử phiếu trễ, gom 3 ticket và 5 lần sửa thành một kết quả có 4 vai trò. Tại không gian máy chủ, người duyệt độc lập kiểm tra bằng chứng và cấp quyền. Người đóng góp xác nhận, chọn chia sẻ hoặc rút lại. Chưa kết nối ngân hàng. K01–K08 đã duyệt, còn phải kiểm thử.
 ### Ngưỡng thử đề xuất
 Hai người nghiệp vụ gán nhãn độc lập 30 cặp tài liệu, dùng 10 cặp phát triển và giữ riêng 20 cặp theo họ tài liệu. Đảo thứ tự thử. Tính cả chờ và chuyển người. Báo số ca, trung vị, phân vị 90, lỗi nghiêm trọng và chi phí.
 Mục tiêu thử gồm phát hiện ít nhất 90% thay đổi quan trọng, ít nhất 95% trích dẫn đúng, giảm 25% thời gian duyệt trung vị, không lộ dữ liệu mồi hoặc đếm trùng khi phát lại. Đây là ngưỡng pilot, chưa có số đo. Ca chuyển người được báo riêng, không tính là AI tự phát hiện.
@@ -47,11 +47,11 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 
 ## EN 02 · MVP and evaluation
 ### Proposed architecture
-Permitted sources → local filtering → text extraction or VNPT OCR for scans → clause alignment → change analysis → human review → version and permission records → calendar and credentials. Evaluate VNPT SmartBot on approved passages for suggested changes and citations. Confirm availability in the competition API catalog and test accuracy before committing [1].
+At /#workspace each team has a separate SQLite file. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. The pilot allows up to 4 MiB and 50 accounts per workspace. Use synthetic records only.
 ### AI boundaries
-Compare text differences, rules, AI and AI with rules on negation, paraphrases and cross-page exceptions. Rules check numerical boundaries, permissions and conflicts. Escalate unclear scans and unsupported citations. AI cannot grant access or score employees.
+The contest lists SmartBot and SmartReader OCR [1]. The server adapter for one sample question is disabled pending API specifications and credentials. No live request or OCR integration yet. Compare text differences, rules, AI and AI with rules on negation and exceptions. Humans decide.
 ### Round two scope
-The bilingual browser demo uses synthetic data and sample rules. It compares two versions, checks late approvals and reconciles three tickets and five edits into one outcome with four roles. Shift leads can change the amount and add backup staff. AI, server-side access controls and live banking systems are not connected.
+Browser simulations use rules to compare versions, test late votes and reconcile three tickets and five edits into one outcome with four roles. In the server workspace an independent reviewer checks evidence and grants permission. Contributors confirm, opt into sharing or withdraw. No live bank connection. K01–K08 are approved for testing.
 ### Proposed evaluation
 Two practitioners independently label 30 document pairs. Use ten for development and hold back twenty by document family. Counterbalance trial order. Include waiting and handoffs. Report counts, median and 90th percentile times, serious errors and cost.
 Pilot targets include at least 90% recall on material changes, 95% citation accuracy, 25% lower median review time, zero seeded disclosures and zero duplicate results on replay. These are targets. Report human escalations separately from automated detections.

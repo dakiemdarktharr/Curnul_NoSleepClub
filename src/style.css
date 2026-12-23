@@ -820,3 +820,29 @@ dialog::backdrop,
     border-radius: 2px;
   }
 }
+
+.join-space.btn {
+  order: 5;
+  min-height: 32px;
+  padding: 8px 13px;
+  white-space: nowrap;
+  font-size: 12px;
+}
+@media (max-width: 670px) {
+  .join-space.btn {
+    padding: 8px;
+  }
+  .search {
+    width: 34px;
+    flex: none;
+    font-size: 0;
+    gap: 0;
+    margin-left: auto;
+  }
+  .search kbd {
+    display: none;
+  }
+  .burger {
+    margin-right: auto;
+  }
+}

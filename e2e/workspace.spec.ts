@@ -1,0 +1,95 @@
+import { expect, test, type Page } from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+
+const button = (p: Page, name: string) =>
+  p.getByRole('button', { name, exact: true })
+
+test('Server workspace: private invitation, independent review, sharing and cross-tab logout', async ({
+  browser,
+  page,
+  baseURL,
+}) => {
+  test.setTimeout(60000)
+  const url = new URL('/#workspace', baseURL || 'http://127.0.0.1:4198')
+  // This scenario writes synthetic records. Run it against the local test server only.
+  expect(url.hostname).toBe('127.0.0.1')
+  const context = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 375, height: 667 },
+  })
+  const member = await context.newPage()
+  const signUp = async (target: Page, choice: string, name: string) => {
+    await target.goto(url.href)
+    await target.getByText(choice, { exact: true }).click()
+    await target.getByLabel('Display name').fill(name)
+    await target.getByLabel(/Password/).fill(randomUUID())
+  }
+  const fit = async (target: Page) => {
+    expect(
+      await target.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBeTruthy()
+  }
+  try {
+    await signUp(page, 'Create workspace', 'Test Owner')
+    await page.getByLabel('Organization').fill('Sandbox team')
+    await button(page, 'Create workspace').click()
+    await button(page, 'Members').click()
+    await button(page, 'Create invitation').click()
+    const invitation = page.locator('section code')
+    await expect(invitation).toBeVisible()
+    await signUp(member, 'Join by invite', 'Test Writer')
+    await member
+      .getByLabel('Invitation code')
+      .fill(await invitation.innerText())
+    await fit(member)
+    await button(member, 'Join by invite').click()
+    await member.getByText('Add contribution', { exact: true }).click()
+    await expect(button(member, 'Members')).toHaveCount(0)
+    const title = 'Independent review example'
+    await member.getByLabel('Contribution title').fill(title)
+    await member.getByLabel('Source reference').fill('SOP v2 §4')
+    await member
+      .getByLabel('Evidence', { exact: true })
+      .fill('Synthetic threshold example')
+    await fit(member)
+    await button(member, 'Submit for review').click()
+    await expect(member.getByRole('article')).toContainText(title)
+    await expect(button(member, 'Verify role')).toHaveCount(0)
+
+    await button(page, 'Contributions').click()
+    await button(page, 'Refresh').click()
+    const note = page.getByLabel('Reason for changes or decline')
+    await note.fill('Please check the threshold')
+    await note.press('Enter')
+    await expect(page.getByRole('article')).toContainText('In review')
+    await note.clear()
+    await button(page, 'Verify role').click()
+    await button(page, 'Allow export').click()
+    await expect(button(page, 'Revoke export')).toBeVisible()
+    await member.reload()
+    await button(member, 'Confirm credit').click()
+    await button(member, 'Share credential').click()
+    await expect(button(member, 'Download credential')).toBeVisible()
+    await fit(member)
+    await button(member, 'VI').click()
+    await expect(member.getByRole('article')).toContainText('Đã chia sẻ')
+    await fit(member)
+
+    const otherTab = await member.context().newPage()
+    await otherTab.goto(url.href)
+    await expect(otherTab.getByRole('article')).toContainText(title)
+    await button(member, 'Đăng xuất').click()
+    for (const tab of [member, otherTab]) {
+      await expect(tab.getByLabel(/Password|Mật khẩu/)).toBeVisible()
+      await expect(tab.getByText(title)).toHaveCount(0)
+      await expect(tab.getByText('Sandbox team')).toHaveCount(0)
+    }
+    await button(page, 'Sign out').click()
+    await expect(page.getByLabel(/Password/)).toBeVisible()
+    await expect(page.locator('code')).toHaveCount(0)
+  } finally {
+    await context.close()
+  }
+})

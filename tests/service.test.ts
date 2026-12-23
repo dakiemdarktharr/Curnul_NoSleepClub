@@ -1,0 +1,240 @@
+import { it, expect, afterEach, vi } from "vitest";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { execute } from "../server/service";
+import { access } from "../server/storage";
+import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+vi.mock("@vercel/blob", () => ({
+  get: vi.fn(),
+  put: vi.fn(),
+  BlobPreconditionFailedError: class extends Error {},
+}));
+const temp: string[] = [];
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  vi.resetAllMocks();
+  for (const path of temp.splice(0))
+    await rm(path, { recursive: true, force: true });
+});
+async function directory() {
+  let path = await mkdtemp(join(tmpdir(), "curnul-test-"));
+  temp.push(path);
+  return path;
+}
+const password = "fictional sample only 647";
+async function auth(path: string, fields: Record<string, unknown>) {
+  const r = await execute({ ...fields, password }, "", path);
+  if (!r.cookie || !r.body.ok || !r.body.workspace) throw Error("Login failed");
+  const { code, sessionTag, actor } = r.body.workspace;
+  const call = (action: string, args: Record<string, unknown> = {}) =>
+    execute({ action, ...args, actorId: actor.id, sessionTag }, r.cookie, path);
+  return { code, call, cookie: r.cookie, actor, sessionTag };
+}
+const register = (dir: string) =>
+  auth(dir, { action: "register", organization: "Demo Org", name: "Owner" });
+it("persists data across opens, hides secrets and scopes accounts to the workspace", async () => {
+  const dir = await directory(),
+    a = await register(dir),
+    b = await register(dir);
+  const saved = await a.call("create", {
+    title: "Fixture one",
+    source: "X-1",
+    role: "write",
+    evidence: "Synthetic only",
+  });
+  if (!saved.body.ok) throw Error();
+  const item = saved.body.workspace!.items[0];
+  expect(JSON.stringify((await a.call("state")).body)).toContain("Fixture one");
+  expect(JSON.stringify((await b.call("state")).body)).not.toContain(
+    "Fixture one",
+  );
+  await expect(
+    b.call("verify", {
+      id: item.id,
+      version: item.version,
+      revision: item.history.length,
+    }),
+  ).rejects.toThrow("NOT_FOUND");
+  await expect(
+    a.call("verify", {
+      id: item.id,
+      version: item.version,
+      revision: item.history.length,
+    }),
+  ).rejects.toThrow("SELF_REVIEW");
+  const raw = await readFile(join(dir, a.code + ".sqlite"));
+  expect(raw.includes(password)).toBe(false);
+  expect(raw.includes(a.cookie)).toBe(false);
+  expect(JSON.stringify(saved)).not.toContain("secret");
+  await a.call("logout");
+  expect((await a.call("state")).body).toEqual({ ok: true, workspace: null });
+  const next = await auth(dir, {
+    action: "login",
+    code: a.code,
+    name: "Owner",
+  });
+  expect(next.sessionTag).not.toBe(a.sessionTag);
+  await expect(
+    execute(
+      {
+        action: "invite",
+        role: "member",
+        actorId: a.actor.id,
+        sessionTag: a.sessionTag,
+      },
+      next.cookie,
+      dir,
+    ),
+  ).rejects.toThrow("UNAUTHORIZED");
+}, 15000);
+it("consumes invites once, rejects owner grants and removes all sessions when role changes", async () => {
+  const dir = await directory(),
+    admin = await register(dir);
+  await expect(admin.call("invite", { role: "owner" })).rejects.toThrow(
+    "INVALID_INPUT",
+  );
+  const res = await admin.call("invite", { role: "member" });
+  if (!res.body.ok) throw Error();
+  const invite = res.body.invite;
+  const member = await auth(dir, {
+    action: "join",
+    name: "Contributor",
+    invite,
+    role: "owner",
+  });
+  expect(member.actor.role).toBe("member");
+  await expect(
+    auth(dir, { action: "join", name: "Other", invite }),
+  ).rejects.toThrow("INVALID_INVITE");
+  await expect(member.call("invite", { role: "reviewer" })).rejects.toThrow(
+    "FORBIDDEN",
+  );
+  await expect(member.call("analyze")).rejects.toThrow("FORBIDDEN");
+  await expect(admin.call("analyze")).rejects.toThrow("NOT_CONFIGURED");
+  await admin.call("setRole", { id: member.actor.id, role: "reviewer" });
+  await expect(member.call("create")).rejects.toThrow("UNAUTHORIZED");
+  const reviewer = await auth(dir, {
+    action: "login",
+    name: "Contributor",
+    code: admin.code,
+  });
+  expect(reviewer.actor.role).toBe("reviewer");
+  await admin.call("remove", { id: reviewer.actor.id });
+  expect((await reviewer.call("state")).body).toEqual({
+    ok: true,
+    workspace: null,
+  });
+  await expect(admin.call("remove", { id: admin.actor.id })).rejects.toThrow(
+    "FORBIDDEN",
+  );
+}, 15000);
+it("expires sessions and enforces account throttling on repeated failed sign-in", async () => {
+  const dir = await directory(),
+    a = await register(dir);
+  await access(
+    a.code,
+    false,
+    async (db) => db.exec("UPDATE sessions SET expiry=0"),
+    dir,
+  );
+  await expect(a.call("invite")).rejects.toThrow("UNAUTHORIZED");
+  const wrong = () =>
+    execute(
+      {
+        action: "login",
+        code: a.code,
+        name: "Owner",
+        password: "wrong synthetic password",
+      },
+      "",
+      dir,
+    );
+  for (let i = 0; i < 5; i++)
+    expect((await wrong()).body).toEqual({ ok: false, error: "INVALID_LOGIN" });
+  await expect(wrong()).rejects.toThrow("RATE_LIMITED");
+}, 20000);
+it("does not overwrite a newer remote snapshot or use stale cached permissions", async () => {
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock-local");
+  const code = "abcdef01234567890123";
+  let bytes: Uint8Array;
+  vi.mocked(put).mockImplementation(async (_path, payload) => {
+    bytes = Buffer.from(payload as Buffer);
+    return {} as never;
+  });
+  await access(code, true, async (db) =>
+    db.exec("CREATE TABLE t (v integer); INSERT INTO t VALUES (1)"),
+  );
+  vi.mocked(get).mockImplementation(
+    async () =>
+      ({
+        statusCode: 200,
+        stream: new Response(Buffer.from(bytes)).body,
+        blob: { etag: "first", size: bytes.length },
+      }) as never,
+  );
+  const read = () =>
+    access(code, false, async (db) => db.prepare("SELECT v FROM t").get()!.v);
+  expect(await read()).toBe(1);
+  expect(get).toHaveBeenCalledWith(expect.any(String), {
+    access: "private",
+    useCache: false,
+  });
+  expect(put).toHaveBeenCalledTimes(1);
+  vi.mocked(put).mockRejectedValueOnce(new BlobPreconditionFailedError());
+  await expect(
+    access(code, false, async (db) => db.exec("UPDATE t SET v=2")),
+  ).rejects.toThrow("CONFLICT");
+  expect(put).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.any(Buffer),
+    expect.objectContaining({ ifMatch: "first", access: "private" }),
+  );
+  expect(await read()).toBe(1);
+});
+
+it("rejects stale publication after permission is revoked then re-granted", async () => {
+  const dir = await directory(),
+    admin = await register(dir);
+  const token = await admin.call("invite", { role: "member" });
+  if (!token.body.ok) throw Error();
+  const m = await auth(dir, {
+    action: "join",
+    name: "Demo member",
+    invite: token.body.invite,
+  });
+  let ref: Record<string, unknown> = {};
+  async function act(
+    as: typeof m,
+    action: string,
+    fields: Record<string, unknown> = {},
+  ) {
+    const res = await as.call(action, { ...ref, ...fields });
+    if (!res.body.ok) throw Error();
+    const item = res.body.workspace!.items[0];
+    ref = { id: item.id, version: item.version, revision: item.history.length };
+    return res.body;
+  }
+  await act(m, "create", {
+    title: "Synthetic",
+    role: "write",
+    source: "T1",
+    evidence: "Fake",
+  });
+  await act(admin, "verify");
+  await act(m, "confirm");
+  await act(admin, "grant");
+  const old = ref;
+  await act(admin, "revoke");
+  await act(admin, "grant");
+  await expect(m.call("share", old)).rejects.toThrow("STALE_VERSION");
+  const result = await act(m, "export");
+  expect(result.credential?.name).toEqual("Demo member");
+  expect(result.workspace!.items[0].shared).toBe(false);
+  await act(m, "share");
+  await admin.call("remove", { id: m.actor.id });
+  const after = await admin.call("state");
+  if (!after.body.ok) throw Error();
+  expect(after.body.workspace!.items[0].shared).toBe(false);
+}, 15000);

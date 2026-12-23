@@ -1,10 +1,12 @@
 # Curnul · NoSleepClub
 
-**[Web demo](https://curnul.vercel.app)** · [Proposal VI / EN](docs/PROPOSAL.md) · [Roadmap](docs/ROADMAP.md) · [Bàn giao](docs/HANDOFF.md)
+**[Workspace đăng nhập](https://curnul.vercel.app/#workspace)** · **[Web demo](https://curnul.vercel.app)** · [Proposal VI / EN](docs/PROPOSAL.md) · [Roadmap](docs/ROADMAP.md) · [Bàn giao](docs/HANDOFF.md)
 
 Curnul theo dõi đóng góp trong vận hành ngân hàng. Một giao dịch đúng 50 triệu đồng có còn cần kiểm soát viên sau khi quy trình đổi từ “từ 50 triệu” sang “trên 50 triệu”? Mở **Change analysis** để thử. Dùng **Contribution map** để xem ai viết và ai kiểm tra, **Coverage simulator** để thử nhân sự vắng mặt, **Blockers** để truy nguyên một hồ sơ đang chờ.
 
-Independent bilingual hackathon prototype. All records are synthetic. Local state is editable. Simulated approvals are not real credentials. Do not enter real data. No backend, production identity, live AI or banking integrations are connected.
+Two modes share the same site. The public dashboard runs local simulations. Sign in for a separate, server-backed workspace with SQLite, invitations, scoped access and versioned evidence. Only use fictional data and unique test passwords. No verified real-world identity, live AI or banking integration.
+
+**Thử với hai tài khoản** — Chọn Đăng nhập → Tạo không gian. Lưu mã nhóm, tên và mật khẩu thử. Mời một thành viên và mở cửa sổ riêng tư để nhận lời mời. Thành viên gửi đóng góp. Chủ nhóm làm mới, duyệt và cho phép xuất. Thành viên xác nhận, tải về hoặc chia sẻ cho người xem. Xem [backend](docs/BACKEND.md) và [điều kiện kết nối VNPT](docs/VNPT.md).
 
 ## Chạy cục bộ
 

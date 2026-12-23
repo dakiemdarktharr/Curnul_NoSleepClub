@@ -1,0 +1,35 @@
+# Workspace có máy chủ · Curnul v5
+
+Mở [không gian nhóm](https://curnul.vercel.app/#workspace) hoặc chạy Node 24, npm ci, npm run dev và mở /#workspace. Môi trường thử chỉ dùng tên giả, dữ liệu giả và mật khẩu mới dành riêng cho thử nghiệm. Không dùng hồ sơ nhân sự thật. Không nhập số tài khoản, tài liệu mật hoặc mã truy cập vào trường bằng chứng.
+
+## Hai chế độ
+
+Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò giả lập ở đó không cấp quyền máy chủ. /#workspace gửi JSON POST cùng origin tới /api/workspace và chỉ dùng chủ thể trong phiên máy chủ. Dữ liệu không đồng bộ giữa hai chế độ. Tài khoản là tên thử trong một nhóm, chưa xác minh danh tính thật. Không có khôi phục mật khẩu qua email. Lưu mã nhóm, tên và mật khẩu ở nơi riêng.
+
+## Thử nghiệm độc lập
+
+1. Tạo nhóm, lưu mã nhóm. Vào Thành viên, chọn vai trò và tạo một mã mời sử dụng một lần trong 24 giờ. Trao mã qua kênh riêng được phép. Người nhận mở cửa sổ riêng tư ở /#workspace, chọn tham gia và đặt mật khẩu mới.
+2. Thành viên gửi một bằng chứng giả. Chủ nhóm làm mới, kiểm tra lịch sử và gửi yêu cầu sửa. Thành viên gửi phiên bản khác. Thử xác nhận phiên bản cũ và kiểm tra trạng thái được từ chối.
+3. Chủ nhóm hoặc người duyệt độc lập xác minh, cho phép xuất. Tác giả xác nhận và có thể tải JSON riêng. Chỉ khi chủ động chia sẻ, người xem trong nhóm mới thấy tên tác giả, mã vai trò và số phiên bản. Không cấp chứng nhận có chữ ký số hay URL công khai. Đóng quyền không thu hồi tệp đã tải.
+4. Đổi quyền thành viên, mở tab cũ và thử thao tác sau đổi quyền. Kiểm tra phiên bị thu hồi. Khi xóa quyền truy cập hoặc chuyển thành người xem, máy chủ ngừng chia sẻ đóng góp của người đó trong giao dịch, giữ lịch sử. Chưa có ví chứng nhận sau nghỉ việc, cần tải bản được phép trước khi mất quyền.
+
+| Vai trò | Phạm vi |
+|---|---|
+| Owner | Quản lý mã mời và thành viên, xem 40 sự kiện quản trị gần nhất, thử VNPT khi đủ cấu hình. Không thể tự duyệt hoặc thêm owner thứ hai. |
+| Reviewer | Xem và duyệt hồ sơ trong nhóm, cấp hoặc rút quyền xuất của người khác. |
+| Member | Tạo, xem, sửa, xác nhận và chia sẻ hồ sơ của mình theo điều kiện. |
+| Viewer | Chỉ đọc trường chứng nhận đã được phép chia sẻ. Không đọc lịch sử nghiệp vụ, nguồn hoặc danh sách thành viên. |
+
+## Luồng kỹ thuật
+
+- [HTTP](../api/workspace.ts) chặn sai phương thức, loại nội dung và Origin. Cookie phiên 12 giờ, HttpOnly, SameSite Strict. HTTPS dùng tiền tố __Host- và Secure. Local HTTP dùng cookie riêng. [OWASP về phiên](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+- [Service](../server/service.ts) dùng scrypt Node với salt riêng, N=131072, r=8, p=1. Phiên và mã mời chỉ lưu dạng băm. Máy chủ lấy vai trò mới mỗi lần, xóa phiên khi đổi quyền. Mỗi thao tác cần khớp người và dấu phiên, quyết định trên hồ sơ cần đúng phiên bản và độ dài lịch sử. [Khuyến nghị scrypt](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+- [Work](../server/work.ts) lưu phiên bản, sự kiện và mã chống gửi trùng. Mỗi người có một bản ghi trên cùng nguồn và vai trò. Yêu cầu mới cùng mã nhưng đổi nội dung bị từ chối. Xem [kiểu dữ liệu](../shared/work.ts) và [kiểm thử](../tests/work.test.ts).
+- [Lưu trữ](../server/storage.ts) dùng SQLite riêng cho từng mã không gian. Local ở thư mục .curnul-local dưới home, ngoài repo. Vercel dùng kho Blob private đã nối dự án, BLOB_READ_WRITE_TOKEN do Vercel cấp. Tách tiền tố prod và dev. Mỗi thao tác đọc bản mới với useCache=false, giao dịch tệp tạm, đóng SQLite trước khi ghi snapshot có ifMatch. Ghi xung đột trả CONFLICT. Không dùng dữ liệu tạm làm nguồn bền vững. [Blob riêng tư](https://vercel.com/docs/vercel-blob/private-storage) và [ghi có điều kiện](https://vercel.com/docs/vercel-blob/using-blob-sdk).
+- [VNPT](VNPT.md) giới hạn một không gian được chỉ định. Nhật ký analyze là lượt thử, không chứng minh dịch vụ đã trả lời. Không gửi payload do người dùng cung cấp.
+
+## Giới hạn và điều kiện nâng cấp
+
+Mức tối đa 50 tài khoản kể cả đã khóa, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Chưa có phục hồi tự động, MFA, SSO, kiểm toán bất biến, xác thực tổ chức, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
+
+Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu và quy trình đóng workspace, thử đồng thời, tách tài nguyên production khỏi preview, rà soát chi phí và chuyển sang cơ sở dữ liệu giao dịch quản lý nếu tải vượt giới hạn. K01–K08 đã duyệt hướng. Workspace bảo vệ dữ liệu đóng góp. Mô phỏng phân ca chưa đặt chỗ trong lịch doanh nghiệp.

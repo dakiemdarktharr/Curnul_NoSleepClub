@@ -1,3 +1,4 @@
+import Workspace from "./Workspace";
 import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -98,7 +99,29 @@ function Modal({
   );
 }
 function App() {
+  const [workspace, showWorkspace] = useState(location.hash === "#workspace");
+  useEffect(() => {
+    const update = () => showWorkspace(location.hash === "#workspace");
+    window.addEventListener("hashchange", update);
+    return () => window.removeEventListener("hashchange", update);
+  }, []);
   const [vi, setVi] = useState(() => navigator.language.startsWith("vi"));
+  useEffect(() => {
+    document.documentElement.lang = vi ? "vi" : "en";
+  }, [vi]);
+  return workspace ? (
+    <Workspace
+      vi={vi}
+      onDemo={() => {
+        location.hash = "demo";
+      }}
+      toggleLanguage={() => setVi(!vi)}
+    />
+  ) : (
+    <Demo vi={vi} setVi={setVi} />
+  );
+}
+function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
   const t = (a: string, b: string) => (vi ? b : a);
   const lang = vi ? 1 : 0;
   const titles = [
@@ -340,7 +363,12 @@ function App() {
           <img src="/mark.svg" width="35" alt="" />
           Curnul
         </button>
-        <button className="org" onClick={() => go("settings")}>
+        <button
+          className="org"
+          onClick={() => {
+            location.hash = "workspace";
+          }}
+        >
           <span className="bank">
             <Building2 size={17} />
           </span>
@@ -370,6 +398,15 @@ function App() {
       </aside>
       <main>
         <header>
+          <button
+            className="join-space btn primary"
+            onClick={() => {
+              location.hash = "workspace";
+            }}
+          >
+            <LockKeyhole size={15} />
+            {t("Sign in", "Đăng nhập")}
+          </button>
           <button
             className="icon burger"
             aria-label="Menu"

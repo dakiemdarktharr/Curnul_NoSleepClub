@@ -28,4 +28,10 @@
 | J07 | Đo toàn bộ thời gian gồm chờ, sửa, ca chuyển người và phân vị 90 |
 | J08 | Đo tính tự nguyện, khiếu nại và thời gian sửa theo vai trò |
 
-[K01–08](RISKS.md) chờ duyệt. Tình huống kỹ thuật dùng để kiểm tra trước quyết định không thay đổi trạng thái này.
+## K01–K08 đã duyệt
+
+- K01–K03 kiểm tra dữ liệu cũ, sức chứa khi nhiều bước trùng giờ và kết quả thiếu trang.
+- K04–K05 phát hiện vòng phụ thuộc, kiểm lại thẩm quyền và sức chứa khi ghi.
+- K06–K08 kiểm soát rò rỉ dữ liệu, giữ trạng thái chưa đủ thông tin, khóa trước đối chứng và kiểm toán độc lập.
+
+Xem [tình huống chi tiết](RISKS.md). Phê duyệt phạm vi không thay thế nghiệm thu. Máy chủ đã bảo vệ hồ sơ đóng góp, còn mô phỏng phân công là bài tập độc lập dùng dữ liệu giả.

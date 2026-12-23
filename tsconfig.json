@@ -7,20 +7,17 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
-    "types": [
-      "vite/client",
-      "node"
-    ],
-    "lib": [
-      "ES2023",
-      "DOM",
-      "DOM.Iterable"
-    ]
+    "types": ["vite/client", "node"],
+    "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
   "include": [
     "src",
     "tests",
     "playwright.config.ts",
-    "e2e"
+    "e2e",
+    "api",
+    "server",
+    "shared",
+    "vite.config.ts"
   ]
 }

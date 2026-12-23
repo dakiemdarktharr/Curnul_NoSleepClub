@@ -1,6 +1,6 @@
 # Kiến trúc web Curnul
 
-Tài liệu bàn giao cho nhóm sản phẩm, kỹ thuật và kiểm thử. Mục 1 mô tả mã hiện có. Từ mục 2 trở đi là thiết kế đề xuất, chưa triển khai. Xem [phạm vi sản phẩm](PROPOSAL.md), [ca nghiệm thu](QA.md) và [lộ trình](ROADMAP.md).
+Tài liệu bàn giao cho nhóm sản phẩm, kỹ thuật và kiểm thử. Mục 1 mô tả mô phỏng cục bộ. Đã có [workspace máy chủ](BACKEND.md) độc lập. Từ mục 2 là kiến trúc đích, chỉ những phần được xác nhận ở BACKEND đã triển khai phía máy chủ. Xem [phạm vi sản phẩm](PROPOSAL.md), [ca nghiệm thu](QA.md) và [lộ trình](ROADMAP.md).
 
 ## 1. Bản trình diễn
 

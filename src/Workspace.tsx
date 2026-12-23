@@ -1,0 +1,850 @@
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
+import {
+  ArrowLeft,
+  Globe2,
+  KeyRound,
+  LogOut,
+  RefreshCw,
+  ShieldCheck,
+  Plus,
+  Users,
+} from "lucide-react";
+import type { WorkspaceData, ResponseData } from "../shared/session";
+import type { Item, WorkAction } from "../shared/work";
+import "./workspace.css";
+
+type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
+type Auth = "login" | "register" | "join";
+type Panel = "items" | "members" | "audit" | "vnpt";
+
+export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [data, setData] = useState<WorkspaceData | null>(null);
+  const [mode, setMode] = useState<Auth>("login");
+  const [panel, setPanel] = useState<Panel>("items");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [invite, setInvite] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [feedback, setFeedback] = useState("");
+  const lock = useRef(false);
+  const notice = useRef<HTMLDivElement>(null);
+  const identity = useRef<{ actorId: string; sessionTag: string } | null>(null);
+  const logoutIdentity = useRef(identity.current);
+  const channel = useRef<BroadcastChannel | null>(null);
+  const stale = useRef(false);
+  const retry = useRef<{ body: string; id: string } | null>(null);
+  const errors: Record<string, string> = {
+    INVALID_INPUT: t(
+      "Check the fields and use fictional examples only.",
+      "Kiểm tra các trường và chỉ dùng dữ liệu giả.",
+    ),
+    INVALID_LOGIN: t(
+      "Check the workspace code, name and password.",
+      "Kiểm tra mã không gian, tên và mật khẩu.",
+    ),
+    INVALID_INVITE: t(
+      "The invitation is invalid or expired.",
+      "Lời mời không hợp lệ hoặc đã hết hạn.",
+    ),
+    NAME_TAKEN: t("Choose a different name.", "Tên này đã có người dùng."),
+    CAPACITY: t(
+      "Workspace capacity reached.",
+      "Không gian đã đạt giới hạn lưu trữ hoặc tài khoản.",
+    ),
+    FORBIDDEN: t(
+      "Permission denied. Refresh to check your role.",
+      "Không đủ quyền. Tải lại để kiểm tra vai trò.",
+    ),
+    UNAUTHORIZED: t(
+      "Session expired. Sign in again.",
+      "Phiên hết hạn. Vui lòng đăng nhập lại.",
+    ),
+    CONFLICT: t(
+      "Another change occurred. Refresh before trying again.",
+      "Có thay đổi khác. Tải lại trước khi thử lại.",
+    ),
+    NOT_FOUND: t("Record unavailable.", "Bản ghi không còn khả dụng."),
+    SELF_REVIEW: t(
+      "A different reviewer is required.",
+      "Cần người khác duyệt.",
+    ),
+    STALE_VERSION: t(
+      "Version changed. Refresh to review it.",
+      "Phiên bản đã đổi. Tải lại để kiểm tra.",
+    ),
+    INVALID_STATE: t(
+      "This action is unavailable in the current state.",
+      "Không thể thực hiện ở trạng thái này.",
+    ),
+    RATE_LIMITED: t(
+      "Too many attempts. Try again later.",
+      "Đã thử quá nhiều lần. Vui lòng thử lại sau.",
+    ),
+    NOT_CONFIGURED: t(
+      "This service is not configured.",
+      "Dịch vụ chưa được cấu hình.",
+    ),
+    PROVIDER_ERROR: t(
+      "VNPT did not return a result.",
+      "VNPT chưa trả kết quả.",
+    ),
+    LOGOUT_FAILED: t(
+      "Sign-out could not be confirmed. Retry before leaving this device.",
+      "Chưa xác nhận đăng xuất. Thử lại trước khi rời thiết bị.",
+    ),
+    UNAVAILABLE: t(
+      "Server unavailable. Check your connection or open the local demo.",
+      "Máy chủ chưa sẵn sàng. Kiểm tra kết nối hoặc mở demo cục bộ.",
+    ),
+  };
+  const request = useCallback(
+    async (action: string, input: Record<string, unknown> = {}) => {
+      if (lock.current) return false;
+      lock.current = true;
+      setBusy(true);
+      setError("");
+      setFeedback("");
+      const clear = () => {
+        setData(null);
+        setInvite("");
+        setAnswer("");
+        setPanel("items");
+        setMode("login");
+        identity.current = null;
+        retry.current = null;
+      };
+      const current = identity.current;
+      if (action === "logout") {
+        if (current) logoutIdentity.current = current;
+        clear();
+      }
+      const session =
+        action === "logout"
+          ? logoutIdentity.current
+          : current && action !== "state"
+            ? current
+            : {};
+      if (action === "invite") setInvite("");
+      if (action === "analyze") setAnswer("");
+      try {
+        const payload = { action, ...input, ...session };
+        const workAction = [
+          "create",
+          "revise",
+          "verify",
+          "changes",
+          "decline",
+          "grant",
+          "revoke",
+          "share",
+          "unshare",
+          "withdraw",
+          "confirm",
+          "export",
+        ].includes(action);
+        if (workAction) {
+          const body = JSON.stringify(payload);
+          if (retry.current?.body !== body)
+            retry.current = { body, id: crypto.randomUUID() };
+        }
+        const res = await fetch("/api/workspace", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          cache: "no-store",
+          body: JSON.stringify({
+            ...payload,
+            requestId: workAction ? retry.current?.id : undefined,
+          }),
+          signal: AbortSignal.timeout(30000),
+        });
+        const result: ResponseData = await res.json();
+        if (stale.current) {
+          clear();
+          return false;
+        }
+        if (workAction) retry.current = null;
+        if (!result.ok) {
+          if (
+            result.error === "UNAUTHORIZED" ||
+            result.error === "FORBIDDEN" ||
+            action === "state"
+          )
+            clear();
+          setError(
+            action === "logout" && result.error !== "UNAUTHORIZED"
+              ? "LOGOUT_FAILED"
+              : result.error || "UNAVAILABLE",
+          );
+          return false;
+        }
+        const next = result.workspace;
+        if (current?.sessionTag !== next?.sessionTag || !next) clear();
+        identity.current = next
+          ? { actorId: next.actor.id, sessionTag: next.sessionTag }
+          : null;
+        if (["logout", "login", "register", "join"].includes(action)) {
+          logoutIdentity.current = null;
+          channel.current?.postMessage("session");
+        }
+        if (action !== "logout") setData(next);
+        if (result.invite) setInvite(result.invite);
+        if (result.ai) setAnswer(result.ai);
+        if (result.credential) {
+          const link = document.createElement("a");
+          link.download = "Curnul-credential.json";
+          link.href =
+            "data:application/json;charset=utf-8," +
+            encodeURIComponent(JSON.stringify(result.credential, null, 2));
+          link.click();
+        }
+        if (action !== "state") setFeedback(action);
+        return true;
+      } catch {
+        if (action === "state") clear();
+        setError(action === "logout" ? "LOGOUT_FAILED" : "UNAVAILABLE");
+        return false;
+      } finally {
+        lock.current = false;
+        setBusy(false);
+        setLoading(false);
+        if (stale.current) {
+          stale.current = false;
+          void request("state");
+        }
+      }
+    },
+    [],
+  );
+  useEffect(() => {
+    void request("state");
+    const bus =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("curnul:session")
+        : null;
+    channel.current = bus;
+    if (bus)
+      bus.onmessage = () => {
+        setData(null);
+        setAnswer("");
+        setInvite("");
+        setPanel("items");
+        identity.current = null;
+        retry.current = null;
+        if (lock.current) stale.current = true;
+        else void request("state");
+      };
+    const refresh = () => {
+      if (!document.hidden && identity.current) void request("state");
+    };
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("pageshow", refresh);
+    return () => {
+      bus?.close();
+      channel.current = null;
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("pageshow", refresh);
+    };
+  }, [request]);
+  useEffect(() => {
+    if (error) notice.current?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(""), 2800);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+  const submit =
+    (action: string, extra: Record<string, unknown> = {}) =>
+    async (e: FormEvent<HTMLFormElement>) => {
+      e.preventDefault();
+      const form = e.currentTarget;
+      const values = Object.fromEntries(new FormData(form));
+      if (await request(action, { ...values, ...extra })) form.reset();
+    };
+  const auth = {
+    login: t("Sign in", "Đăng nhập"),
+    register: t("Create workspace", "Tạo không gian"),
+    join: t("Join by invite", "Nhận lời mời"),
+  };
+  const roles = {
+    owner: t("Owner", "Chủ sở hữu"),
+    reviewer: t("Reviewer", "Người duyệt"),
+    member: t("Member", "Thành viên"),
+    viewer: t("Viewer", "Người xem"),
+  };
+  const work = {
+    detect: t("Detected", "Phát hiện"),
+    write: t("Wrote", "Viết"),
+    test: t("Tested", "Kiểm thử"),
+    approve: t("Approved", "Phê duyệt"),
+  };
+  const states = {
+    pending: t("In review", "Chờ duyệt"),
+    changes: t("Changes requested", "Cần sửa"),
+    declined: t("Declined", "Đã từ chối"),
+    verified: t("Verified", "Đã xác minh"),
+  };
+  const labels: Record<WorkAction, string> = {
+    create: t("Submit for review", "Gửi xét duyệt"),
+    revise: t("Submit revision", "Gửi bản sửa"),
+    verify: t("Verify role", "Xác nhận vai trò"),
+    changes: t("Request changes", "Yêu cầu sửa"),
+    decline: t("Decline", "Từ chối"),
+    grant: t("Allow export", "Cho phép xuất"),
+    revoke: t("Revoke export", "Thu hồi quyền xuất"),
+    confirm: t("Confirm credit", "Nhận ghi công"),
+    withdraw: t("Withdraw consent", "Rút đồng ý"),
+    share: t("Share credential", "Chia sẻ chứng nhận"),
+    unshare: t("Stop sharing", "Ngừng chia sẻ"),
+    export: t("Download credential", "Tải chứng nhận"),
+  };
+  const sections = {
+    items: t("Contributions", "Đóng góp"),
+    members: t("Members", "Thành viên"),
+    audit: t("Audit log", "Nhật ký"),
+    vnpt: t("VNPT test", "Thử VNPT"),
+  };
+  const owner = data?.actor.role === "owner";
+  const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
+    <option key={r} value={r}>
+      {roles[r]}
+    </option>
+  ));
+  const time = (date: string) =>
+    new Date(date).toLocaleString(vi ? "vi-VN" : "en-US");
+  const editor = (item?: Item) => (
+    <form
+      className="ws-stack"
+      onSubmit={submit(
+        item ? "revise" : "create",
+        item
+          ? {
+              id: item.id,
+              version: item.version,
+              revision: item.history.length,
+            }
+          : {},
+      )}
+    >
+      <div className="ws-grid">
+        <label>
+          {t("Contribution title", "Tên đóng góp")}
+          <input
+            name="title"
+            required
+            maxLength={140}
+            defaultValue={item?.title}
+          />
+        </label>
+        <label>
+          {t("Contribution role", "Vai trò đóng góp")}
+          <select name="role" defaultValue={item?.role ?? "write"}>
+            {Object.entries(work).map(([key, label]) => (
+              <option value={key} key={key}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <label>
+        {t("Source reference", "Tham chiếu nguồn")}
+        <input
+          required
+          name="source"
+          maxLength={240}
+          defaultValue={item?.source}
+          placeholder="SOP v2 §4"
+        />
+      </label>
+      <label>
+        {t("Evidence", "Bằng chứng")}
+        <textarea
+          required
+          name="evidence"
+          maxLength={1500}
+          rows={3}
+          defaultValue={item?.evidence}
+        />
+      </label>
+      <button className="btn primary">
+        {item ? labels.revise : labels.create}
+      </button>
+    </form>
+  );
+  function record(item: Item) {
+    const mine = item.authorId === data?.actor.id;
+    const reviewer = !mine && (owner || data?.actor.role === "reviewer");
+    const verified = item.state === "verified";
+    const pending = item.state === "pending";
+    const base = {
+      id: item.id,
+      version: item.version,
+      revision: item.history.length,
+    };
+    const action = (a: WorkAction) => (
+      <button className="btn" onClick={() => request(a, base)}>
+        {labels[a]}
+      </button>
+    );
+    return (
+      <article
+        className="panel ws-box ws-stack"
+        key={item.id + "-" + item.version + "-" + item.state}
+      >
+        <div className="ws-row">
+          <h2>{item.title}</h2>
+          <span className={"badge " + item.state}>{states[item.state]}</span>
+        </div>
+        <p>
+          {item.author} · {work[item.role]} · v{item.version} ·{" "}
+          {time(item.updated)}
+        </p>
+        <details>
+          <summary>
+            {t("Evidence and history", "Bằng chứng và lịch sử")}
+          </summary>
+          <strong>{item.source}</strong>
+          <p className="ws-text">{item.evidence}</p>
+          {item.history.map((event, i) => (
+            <p className="ws-event" key={i}>
+              {time(event.at)} · {event.actor} · {labels[event.action]} · v
+              {event.version} {event.note}
+            </p>
+          ))}
+        </details>
+        {item.note && (
+          <p className="ws-hint">
+            {item.reviewer} · {item.note}
+          </p>
+        )}
+        {reviewer && (pending || verified) && (
+          <form
+            className="ws-stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const button = (e.nativeEvent as SubmitEvent).submitter;
+              if (button instanceof HTMLButtonElement)
+                void request(button.value, {
+                  ...base,
+                  note: new FormData(e.currentTarget).get("note"),
+                });
+            }}
+          >
+            <label>
+              {t(
+                "Reason for changes or decline",
+                "Lý do yêu cầu sửa hoặc từ chối",
+              )}
+              <input
+                required
+                name="note"
+                maxLength={600}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") event.preventDefault();
+                }}
+              />
+            </label>
+            <div className="ws-row">
+              {pending && (
+                <button
+                  type="button"
+                  className="btn primary"
+                  onClick={() => request("verify", base)}
+                >
+                  {labels.verify}
+                </button>
+              )}
+              <button className="btn" value="changes">
+                {labels.changes}
+              </button>
+              {pending && (
+                <button
+                  className="btn ws-danger"
+                  value="decline"
+                  formNoValidate
+                >
+                  {labels.decline}
+                </button>
+              )}
+            </div>
+          </form>
+        )}
+        {verified && (
+          <>
+            <small>
+              {item.confirmed
+                ? t("Credit accepted", "Đã nhận ghi công")
+                : t("Credit unconfirmed", "Chưa nhận ghi công")}{" "}
+              ·{" "}
+              {item.granted
+                ? t("Export allowed", "Được xuất")
+                : t("Export restricted", "Chưa được xuất")}{" "}
+              ·{" "}
+              {item.shared
+                ? t("Shared", "Đã chia sẻ")
+                : t("Private", "Riêng tư")}
+            </small>
+            <div className="ws-row">
+              {reviewer && action(item.granted ? "revoke" : "grant")}
+              {mine && action(item.confirmed ? "withdraw" : "confirm")}
+              {mine && item.confirmed && item.granted && (
+                <small>
+                  {t(
+                    "Sharing lets all workspace viewers see your name, role and version. You can download without sharing.",
+                    "Chia sẻ cho mọi người có vai trò xem biết tên, vai trò và phiên bản. Bạn có thể tải riêng.",
+                  )}
+                </small>
+              )}
+              {mine &&
+                item.confirmed &&
+                item.granted &&
+                action(item.shared ? "unshare" : "share")}
+              {mine && item.confirmed && item.granted && action("export")}
+            </div>
+          </>
+        )}
+        {mine && (
+          <details>
+            <summary>{t("Edit and resubmit", "Chỉnh sửa và gửi lại")}</summary>
+            {editor(item)}
+          </details>
+        )}
+      </article>
+    );
+  }
+  return (
+    <div className="ws" lang={vi ? "vi" : "en"}>
+      <div className="ws-bar">
+        <div className="ws-row ws-wide">
+          <div className="ws-logo">
+            <img alt="" src="/mark.svg" width={32} />
+            Curnul
+          </div>
+          <button className="btn" onClick={onDemo} disabled={busy}>
+            <ArrowLeft size={16} />
+            {t("Local demo", "Demo cục bộ")}
+          </button>
+          <button className="btn" onClick={toggleLanguage}>
+            <Globe2 size={16} />
+            {vi ? "EN" : "VI"}
+          </button>
+          {data && (
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() => request("logout")}
+            >
+              <LogOut size={16} />
+              {t("Sign out", "Đăng xuất")}
+            </button>
+          )}
+        </div>
+      </div>
+      <div
+        role="main"
+        className={"ws-wide ws-body ws-stack " + (!data ? "ws-auth" : "")}
+      >
+        {error && (
+          <div role="alert" className="ws-error" ref={notice} tabIndex={-1}>
+            {errors[error] ?? errors.UNAVAILABLE}{" "}
+            <button
+              className="btn"
+              disabled={busy}
+              onClick={() =>
+                request(error === "LOGOUT_FAILED" ? "logout" : "state")
+              }
+            >
+              {t("Retry", "Thử lại")}
+            </button>
+          </div>
+        )}
+        <div role="status" className="ws-status">
+          {busy
+            ? t("Working…", "Đang xử lý…")
+            : feedback === "logout"
+              ? t("Signed out", "Đã đăng xuất")
+              : feedback
+                ? t("Done", "Đã xong")
+                : ""}
+        </div>
+        {!loading && (
+          <fieldset
+            disabled={busy}
+            className="ws-stack"
+            key={data ? data.sessionTag + data.actor.role : "auth"}
+          >
+            {!data ? (
+              <section className="panel ws-box ws-stack">
+                <KeyRound color="var(--green)" size={28} />
+                <h1>{t("Team workspace", "Không gian nhóm")}</h1>
+                <p>
+                  {t(
+                    "Use fictional names and data only. Choose a unique password.",
+                    "Chỉ dùng tên và dữ liệu giả. Đặt mật khẩu riêng cho bản thử.",
+                  )}
+                </p>
+                <div
+                  className="ws-row"
+                  role="radiogroup"
+                  aria-label={t("Account access", "Truy cập tài khoản")}
+                >
+                  {(Object.keys(auth) as Auth[]).map((key) => (
+                    <label key={key} className="ws-choice">
+                      <input
+                        type="radio"
+                        name="access"
+                        checked={mode === key}
+                        onChange={() => {
+                          setMode(key);
+                          setError("");
+                        }}
+                      />
+                      {auth[key]}
+                    </label>
+                  ))}
+                </div>
+                <form key={mode} onSubmit={submit(mode)} className="ws-stack">
+                  {mode === "register" ? (
+                    <label>
+                      {t("Organization", "Tổ chức")}
+                      <input
+                        required
+                        name="organization"
+                        minLength={2}
+                        maxLength={50}
+                      />
+                    </label>
+                  ) : mode === "join" ? (
+                    <label>
+                      {t("Invitation code", "Mã mời")}
+                      <input name="invite" autoComplete="off" required />
+                    </label>
+                  ) : (
+                    <label>
+                      {t("Workspace code", "Mã không gian")}
+                      <input
+                        name="code"
+                        required
+                        pattern="[0-9a-fA-F]{20}"
+                        placeholder={t("20 characters", "20 ký tự")}
+                      />
+                    </label>
+                  )}
+                  <label>
+                    {t("Display name", "Tên hiển thị")}
+                    <input
+                      required
+                      name="name"
+                      autoComplete="username"
+                      minLength={2}
+                      maxLength={50}
+                    />
+                  </label>
+                  <label>
+                    {t(
+                      "Password (12–128 characters)",
+                      "Mật khẩu (12–128 ký tự)",
+                    )}
+                    <input
+                      required
+                      name="password"
+                      type="password"
+                      minLength={12}
+                      maxLength={128}
+                      autoComplete={
+                        mode === "login" ? "current-password" : "new-password"
+                      }
+                    />
+                  </label>
+                  <button className="btn primary">{auth[mode]}</button>
+                </form>
+              </section>
+            ) : (
+              <>
+                <div className="ws-row">
+                  <h1>{data.organization}</h1>
+                  <button className="btn" onClick={() => request("state")}>
+                    <RefreshCw size={16} />
+                    {t("Refresh", "Tải lại")}
+                  </button>
+                </div>
+                <p>
+                  {data.actor.name} · {roles[data.actor.role]} ·{" "}
+                  {t("Synthetic data only", "Chỉ dùng dữ liệu giả")}
+                </p>
+                <div className="ws-hint">
+                  {t(
+                    "Save this code for your next sign-in",
+                    "Lưu mã này để đăng nhập lần sau",
+                  )}{" "}
+                  <code>{data.code}</code>
+                </div>
+                {owner && (
+                  <div className="ws-row">
+                    {(Object.keys(sections) as Panel[]).map((key) => (
+                      <button
+                        key={key}
+                        className="ws-choice"
+                        aria-pressed={panel === key}
+                        onClick={() => {
+                          setPanel(key);
+                          setError("");
+                          setFeedback("");
+                        }}
+                      >
+                        {sections[key]}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {panel === "items" && (
+                  <>
+                    {data.actor.role !== "viewer" && (
+                      <details className="panel ws-box">
+                        <summary>
+                          <Plus size={16} />
+                          {t("Add contribution", "Thêm đóng góp")}
+                        </summary>
+                        {editor()}
+                      </details>
+                    )}
+                    {data.items.map(record)}
+                    {data.credentials.map((c, i) => (
+                      <div className="panel ws-box ws-row" key={i}>
+                        <ShieldCheck color="var(--green)" />
+                        {c.name} · {work[c.role]} · v{c.version}
+                      </div>
+                    ))}
+                    {!data.items.length && !data.credentials.length && (
+                      <p className="ws-box panel">
+                        {t(
+                          "No visible records yet.",
+                          "Chưa có bản ghi hiển thị.",
+                        )}
+                      </p>
+                    )}
+                  </>
+                )}
+                {owner && panel === "members" && (
+                  <>
+                    <section className="panel ws-box ws-stack">
+                      <h2>
+                        <Users size={17} />{" "}
+                        {t("Invite a teammate", "Mời thành viên")}
+                      </h2>
+                      <form onSubmit={submit("invite")} className="ws-row">
+                        <label>
+                          {t("Access role", "Quyền truy cập")}
+                          <select name="role">{roleOptions}</select>
+                        </label>
+                        <button className="btn primary">
+                          {t("Create invitation", "Tạo mã mời")}
+                        </button>
+                      </form>
+                      {invite && (
+                        <div className="ws-hint">
+                          {t(
+                            "Send privately. Single use, valid for 24 hours.",
+                            "Gửi riêng. Dùng một lần trong 24 giờ.",
+                          )}{" "}
+                          <code>{invite}</code>
+                        </div>
+                      )}
+                    </section>
+                    {data.members.map((m) => (
+                      <div className="panel ws-box ws-row" key={m.id}>
+                        <b>{m.name}</b> · {roles[m.role]}
+                        {m.id !== data.actor.id && m.role !== "owner" && (
+                          <>
+                            <form
+                              key={m.role}
+                              className="ws-row"
+                              onSubmit={submit("setRole", { id: m.id })}
+                            >
+                              <select
+                                name="role"
+                                aria-label={
+                                  t("Role for ", "Vai trò của ") + m.name
+                                }
+                                defaultValue={m.role}
+                              >
+                                {roleOptions}
+                              </select>
+                              <button className="btn">
+                                {t("Update role", "Đổi vai trò")}
+                              </button>
+                            </form>
+                            <button
+                              className="btn ws-danger"
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    t(
+                                      "Remove this member? ",
+                                      "Xóa thành viên này? ",
+                                    ) + m.name,
+                                  )
+                                )
+                                  void request("remove", { id: m.id });
+                              }}
+                            >
+                              {t("Remove", "Xóa")}
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    ))}
+                  </>
+                )}
+                {owner && panel === "audit" && (
+                  <section className="panel ws-box">
+                    <h2>{sections.audit}</h2>
+                    {data.audit.map((e, i) => (
+                      <p className="ws-event" key={i}>
+                        {time(e.at)} · {e.actor} · {e.action} · {e.target}
+                      </p>
+                    ))}
+                  </section>
+                )}
+                {owner && panel === "vnpt" && (
+                  <section className="panel ws-box ws-stack">
+                    <h2>{sections.vnpt}</h2>
+                    <p>
+                      {data.vnptReady
+                        ? t(
+                            "Send the fixed synthetic example to VNPT for a suggestion. A person must review the result.",
+                            "Gửi ví dụ giả lập cố định đến VNPT để nhận gợi ý. Cần người kiểm tra kết quả.",
+                          )
+                        : t(
+                            "VNPT is not configured on this server.",
+                            "Máy chủ chưa cấu hình VNPT.",
+                          )}
+                    </p>
+                    <button
+                      disabled={!data.vnptReady}
+                      className="btn primary"
+                      onClick={() => request("analyze")}
+                    >
+                      {t("Run VNPT test", "Chạy thử VNPT")}
+                    </button>
+                    {answer && <p className="ws-text ws-hint">{answer}</p>}
+                  </section>
+                )}
+              </>
+            )}
+          </fieldset>
+        )}
+      </div>
+    </div>
+  );
+}
