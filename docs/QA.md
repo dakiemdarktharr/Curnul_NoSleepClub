@@ -84,3 +84,7 @@ Dùng hai tệp tải từ tab Nhập dữ liệu mẫu. Xác nhận từng tệ
 ## Từ đề cử đến thu hồi chứng nhận
 
 Bài HTTP kiểm tra quyền theo nhóm, ẩn nguồn trước khi nhận, từ chối sửa nội dung đã gắn với cặp nguồn, yêu cầu đề cử mới sau khi người duyệt yêu cầu sửa, xét duyệt và xuất. Sau khi người xem thấy một chứng nhận, đổi phiên bản ticket. Người xem phải thấy danh sách rỗng khi đọc lại và yêu cầu xuất phát lại phải thất bại. Playwright dùng chủ nhóm và thành viên ở hai ngữ cảnh trình duyệt để kiểm tra việc nhận đề cử. Kiểm thử SQLite bao gồm từ chối sau khi hỏi lại, hủy cặp đã công bố và hoàn tác giao dịch.
+
+## Lịch và bản sao cá nhân
+
+Kiểm tra chuyển năm ở 17 giờ UTC, nhiều vai trò cùng nguồn, hành động của người duyệt sau khi bị hạ quyền và bộ lọc sau khi thu hồi. Thử xuất trùng mã, xuất thay người khác, lô có một mã cũ và lô trước khi chia sẻ. Khi thất bại, lịch sử xuất của tất cả phiếu phải giữ nguyên. Trên Chromium, tải tệp từ hồ sơ ở 375 px, đăng xuất, mở trang đọc rồi ngắt mạng. Chọn bản sao thật của bài thử, xác nhận đúng tên, không có nguồn và không có yêu cầu mạng. Sau đó chọn tệp sai để kiểm tra xóa nội dung cũ.

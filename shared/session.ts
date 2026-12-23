@@ -1,6 +1,18 @@
 import type { ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential } from "./work";
+export type ActivityEvent = {
+  day: string;
+  at: string;
+  itemId: string;
+  outcome: string;
+  action: import("./work").WorkAction;
+  performed: boolean;
+  role: import("./work").WorkRole;
+  title: string;
+  verified: boolean;
+};
 export interface WorkspaceData extends WorkSnapshot {
+  activity?: ActivityEvent[];
   nominations: {
     id: string;
     uid: string;
@@ -51,6 +63,7 @@ export type ResponseData =
       workspace: WorkspaceData | null;
       stats?: ImportStats;
       invite?: string;
+      wallet?: import("./wallet").Wallet;
       credential?: Credential;
       ai?: string;
     }

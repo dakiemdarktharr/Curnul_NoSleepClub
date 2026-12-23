@@ -114,6 +114,20 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await button(member, 'Share credential').click()
     await expect(button(member, 'Download credential')).toBeVisible()
     await fit(member)
+    await button(member, 'My profile').click()
+    await expect(
+      member.getByRole('heading', { name: 'Contribution activity' }),
+    ).toBeVisible()
+    await member.getByLabel('Verified only').check()
+    await expect(member.getByText(/1 outcome in /)).toBeVisible()
+    await fit(member)
+    await member.getByLabel(/Independent review example · v1/).check()
+    const waitFile = member.waitForEvent('download')
+    await button(member, 'Download selected').click()
+    const file = await waitFile
+    expect(file.suggestedFilename()).toBe('Curnul-private.json')
+    const path = await file.path()
+    await button(member, 'Contributions').click()
     await button(member, 'VI').click()
     await expect(member.getByRole('article')).toContainText('Đã chia sẻ')
     await fit(member)
@@ -138,11 +152,9 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await expect(button(member, 'Accept nomination')).toBeVisible()
     await button(member, 'Accept nomination').click()
     await expect(
-      member
-        .getByRole('article')
-        .filter({
-          has: member.getByRole('heading', { name: 'Demo workflow check' }),
-        }),
+      member.getByRole('article').filter({
+        has: member.getByRole('heading', { name: 'Demo workflow check' }),
+      }),
     ).toContainText('In review')
     await fit(member)
     await button(member, 'VI').click()
@@ -152,6 +164,25 @@ test('Server workspace: private invitation, independent review, sharing and cros
       await expect(tab.getByText(title)).toHaveCount(0)
       await expect(tab.getByText('Sandbox team')).toHaveCount(0)
     }
+    await button(member, 'EN').click()
+    await member.goto(new URL('/#wallet', url).href)
+    await expect(member.getByLabel('Credential file')).toBeVisible()
+    const requests: string[] = []
+    member.on('request', (r) => requests.push(r.url()))
+    await context.setOffline(true)
+    await member.getByLabel('Credential file').setInputFiles(path)
+    await expect(member.getByRole('listitem')).toContainText('Test Writer')
+    await expect(member.getByText('SOP v2 §4')).toHaveCount(0)
+    await fit(member)
+    await member.getByLabel('Credential file').setInputFiles({
+      name: 'bad.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from('{}'),
+    })
+    await expect(member.getByRole('alert')).toBeVisible()
+    await expect(member.getByRole('listitem')).toHaveCount(0)
+    expect(requests).toEqual([])
+    await context.setOffline(false)
     await button(page, 'Sign out').click()
     await expect(page.getByLabel(/Password/)).toBeVisible()
     await expect(page.locator('code')).toHaveCount(0)

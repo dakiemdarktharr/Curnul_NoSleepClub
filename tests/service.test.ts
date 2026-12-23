@@ -230,6 +230,20 @@ it("rejects stale publication after permission is revoked then re-granted", asyn
   await act(admin, "verify");
   await act(m, "confirm");
   await act(admin, "grant");
+  const first = { ...ref };
+  const walletCall = await m.call("wallet", { selection: [first] });
+  if (!walletCall.body.ok) throw Error();
+  expect(walletCall.body.wallet?.credentials).toEqual([
+    { name: "Demo member", role: "write", version: 1 },
+  ]);
+  const refreshed = walletCall.body.workspace!.items[0];
+  ref = { ...ref, revision: refreshed.history.length };
+  await expect(
+    m.call("wallet", { selection: [ref, { ...ref, id: "missing" }] }),
+  ).rejects.toThrow("STALE_VERSION");
+  const stillValid = await m.call("state");
+  if (!stillValid.body.ok) throw Error();
+  expect(stillValid.body.workspace!.items[0].history.length).toBe(ref.revision);
   const old = ref;
   await act(admin, "revoke");
   await act(admin, "grant");

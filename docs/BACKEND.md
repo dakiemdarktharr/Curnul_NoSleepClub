@@ -11,7 +11,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 1. Tạo nhóm, lưu mã nhóm. Vào Thành viên, chọn vai trò và tạo một mã mời sử dụng một lần trong 24 giờ. Trao mã qua kênh riêng được phép. Người nhận mở cửa sổ riêng tư ở /#workspace, chọn tham gia và đặt mật khẩu mới.
 2. Thành viên gửi một bằng chứng giả. Chủ nhóm làm mới, kiểm tra lịch sử và gửi yêu cầu sửa. Thành viên gửi phiên bản khác. Thử xác nhận phiên bản cũ và kiểm tra trạng thái được từ chối.
 3. Chủ nhóm hoặc người duyệt độc lập xác minh, cho phép xuất. Tác giả xác nhận và có thể tải JSON riêng. Chỉ khi chủ động chia sẻ, người xem trong nhóm mới thấy tên tác giả, mã vai trò và số phiên bản. Không cấp chứng nhận có chữ ký số hay URL công khai. Đóng quyền không thu hồi tệp đã tải.
-4. Đổi quyền thành viên, mở tab cũ và thử thao tác sau đổi quyền. Kiểm tra phiên bị thu hồi. Khi xóa quyền truy cập hoặc chuyển thành người xem, máy chủ ngừng chia sẻ đóng góp của người đó trong giao dịch, giữ lịch sử. Chưa có ví chứng nhận sau nghỉ việc, cần tải bản được phép trước khi mất quyền.
+4. Đổi quyền thành viên, mở tab cũ và thử thao tác sau đổi quyền. Kiểm tra phiên bị thu hồi. Khi xóa quyền truy cập hoặc chuyển thành người xem, máy chủ ngừng chia sẻ đóng góp của người đó trong giao dịch, giữ lịch sử. Trước khi mất quyền, nhân viên có thể tải các chứng nhận đã cấp trong mục Hồ sơ của tôi.
 
 | Vai trò | Phạm vi |
 |---|---|
@@ -85,3 +85,13 @@ Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử
 Chạy `npx vitest run tests/service.test.ts` để diễn tập ngoại tuyến bằng dữ liệu giả. Hàm `archive` chỉ nhận tệp mới có mã nhóm khớp trong bảng meta. Nhóm cũ vẫn đăng nhập được, chưa hỗ trợ lưu trữ ngoại tuyến nếu thiếu mã. Kiểm tra tổng kiểm giúp phát hiện hư hỏng ngẫu nhiên, không chứng thực nguồn. Chỉ dùng tệp nội bộ đáng tin trong thư mục riêng.
 
 Hàm `recover` tạo một tệp SQLite cách ly mới trên hệ thống hỗ trợ liên kết cứng. Chỉ phục hồi nội dung phiếu hiện tại và mã tác giả. Mọi phiếu chờ xét lại. Không mang theo quyền công bố, tài khoản, phiên, lời mời hay khóa. Không gắn tệp này vào ứng dụng. Chưa có sao lưu định kỳ, khôi phục toàn bộ lịch sử hoặc chuyển đổi dự phòng trên Vercel.
+
+## Hồ sơ cá nhân và bản sao sau khi rời nhóm
+
+Trong workspace, chọn **Hồ sơ của tôi**. Lệnh `profile` dựa trên phiên hiện hành. Chủ nhóm, người duyệt và thành viên chỉ có lịch của chính họ. Người xem không có quyền đọc lịch. Lịch bao gồm các sự kiện trên phiếu của mình và thao tác duyệt của mình trên phiếu còn quyền xem. Xuất tệp và quản trị tài khoản không tạo điểm sáng. Tiêu đề và vai trò hiển thị theo bản ghi hiện tại. Màu theo số kết quả khác nhau, không phải thang điểm năng suất.
+
+Ngày tính theo Asia/Ho_Chi_Minh. Một kết quả được tính một lần mỗi ngày và một lần trong tổng năm. Nhóm theo cặp mã ticket–SOP với đề cử và theo trường nguồn với phiếu thủ công. Nếu hai công việc độc lập dùng cùng mã nguồn thủ công, lịch có thể gộp nhầm. Bộ lọc đã xác minh chỉ giữ sự kiện thuộc phiên bản của tác giả hiện đã được duyệt, nhận ghi công và cho phép xuất. Thu hồi quyền làm thay đổi bộ lọc sau khi tải lại.
+
+Chọn tối đa 50 phiếu đủ quyền và xem trước. Thao tác `wallet` kiểm tra lại từng mã, tác giả, phiên bản và độ dài lịch sử trong cùng giao dịch. Một mục hết quyền hoặc đã thay đổi sẽ hủy cả lô. Không cần công bố cho người xem. Tệp JSON chỉ gồm định dạng và các chứng nhận có tên, vai trò, phiên bản. Hai mục trông giống nhau có thể thuộc hai phiếu khác nhau. Tệp không mang ngày, đơn vị, mã nguồn, nội dung hay phiên đăng nhập.
+
+[Đọc bản sao](https://curnul.vercel.app/#wallet) hỗ trợ tệp đơn và tệp gộp UTF-8 tối đa 64 KiB. Cần tải trang trước, sau đó có thể ngắt mạng và chọn tệp. Trình đọc không tải tệp lên, không lưu vào bộ nhớ trình duyệt lâu dài và không yêu cầu đăng nhập. Chỉ dùng dữ liệu giả. Tệp chưa ký, có thể sửa và không chứng minh danh tính hay quyền hiện tại. Mất quyền trước khi tải thì không thể tải qua phiên cũ.

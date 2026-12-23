@@ -22,9 +22,11 @@ import "./workspace.css";
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
 type Auth = "login" | "register" | "join";
 import type { ImportStats } from "../shared/import";
+import Activity from "./Activity";
+import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
-type Panel = "intake" | "items" | "members" | "audit" | "vnpt";
+type Panel = "profile" | "intake" | "items" | "members" | "audit" | "vnpt";
 
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
@@ -32,6 +34,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [mode, setMode] = useState<Auth>("login");
   const [panel, setPanel] = useState<Panel>("items");
+  const profile = useRef(false);
+  profile.current = panel === "profile";
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -43,6 +47,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const identity = useRef<{ actorId: string; sessionTag: string } | null>(null);
   const logoutIdentity = useRef(identity.current);
   const channel = useRef<BroadcastChannel | null>(null);
+  const mounted = useRef(false);
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
@@ -112,6 +117,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const request = useCallback(
     async (action: string, input: Record<string, unknown> = {}) => {
       if (lock.current) return false;
+      if (action === "state" && profile.current && identity.current)
+        action = "profile";
       lock.current = true;
       setBusy(true);
       setError("");
@@ -175,6 +182,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           signal: AbortSignal.timeout(30000),
         });
         const result: ResponseData = await res.json();
+        if (!mounted.current || location.hash !== "#workspace") return false;
         if (stale.current) {
           clear();
           return false;
@@ -206,6 +214,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           channel.current?.postMessage("session");
         }
         if (action !== "logout") setData(next);
+        if (action === "profile" && next) setPanel("profile");
+        if (result.wallet) {
+          const a = document.createElement("a");
+          a.download = "Curnul-private.json";
+          a.href =
+            "data:application/json;charset=utf-8," +
+            encodeURIComponent(JSON.stringify(result.wallet, null, 2));
+          a.click();
+        }
         setStats(result.stats);
         if (result.invite) setInvite(result.invite);
         if (result.ai) setAnswer(result.ai);
@@ -220,14 +237,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (action !== "state") setFeedback(action);
         return true;
       } catch {
-        if (action === "state") clear();
+        if (action === "state" || action === "profile") clear();
         setError(action === "logout" ? "LOGOUT_FAILED" : "UNAVAILABLE");
         return false;
       } finally {
         lock.current = false;
         setBusy(false);
         setLoading(false);
-        if (stale.current) {
+        if (mounted.current && stale.current) {
           stale.current = false;
           void request("state");
         }
@@ -236,6 +253,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     [],
   );
   useEffect(() => {
+    mounted.current = true;
     void request("state");
     const bus =
       typeof BroadcastChannel === "function"
@@ -259,6 +277,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("pageshow", refresh);
     return () => {
+      mounted.current = false;
       bus?.close();
       channel.current = null;
       document.removeEventListener("visibilitychange", refresh);
@@ -322,6 +341,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    profile: t("My profile", "Hồ sơ của tôi"),
     intake: t("Import samples", "Nhập dữ liệu mẫu"),
     members: t("Members", "Thành viên"),
     audit: t("Audit log", "Nhật ký"),
@@ -789,6 +809,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   </label>
                   <button className="btn primary">{auth[mode]}</button>
                 </form>
+                <a href="#wallet">
+                  {t("Open saved credentials", "Mở chứng nhận đã lưu")}
+                </a>
               </section>
             ) : (
               <>
@@ -810,24 +833,48 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   )}{" "}
                   <code>{data.code}</code>
                 </div>
-                {owner && (
+                {data.actor.role !== "viewer" && (
                   <div className="ws-row">
-                    {(Object.keys(sections) as Panel[]).map((key) => (
-                      <button
-                        key={key}
-                        className="ws-choice"
-                        aria-pressed={panel === key}
-                        onClick={() => {
-                          setPanel(key);
-                          setError("");
-                          setFeedback("");
-                        }}
-                      >
-                        {sections[key]}
-                      </button>
-                    ))}
+                    {(Object.keys(sections) as Panel[])
+                      .filter(
+                        (key) => owner || key === "profile" || key === "items",
+                      )
+                      .map((key) => (
+                        <button
+                          key={key}
+                          className="ws-choice"
+                          aria-pressed={panel === key}
+                          onClick={() => {
+                            if (key === "profile") {
+                              void request("profile");
+                              return;
+                            }
+                            setPanel(key);
+                            setError("");
+                            setFeedback("");
+                          }}
+                        >
+                          {sections[key]}
+                        </button>
+                      ))}
                   </div>
                 )}
+                {panel === "profile" &&
+                  data.activity &&
+                  data.actor.role !== "viewer" && (
+                    <>
+                      <Activity vi={vi} events={data.activity} />
+                      <WalletExport
+                        vi={vi}
+                        items={data.items}
+                        uid={data.actor.id}
+                        send={request}
+                        key={data.items
+                          .map((i) => i.id + "." + i.history.length)
+                          .join(",")}
+                      />
+                    </>
+                  )}
                 {panel === "items" && (
                   <>
                     {data.actor.role !== "viewer" && (

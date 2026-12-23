@@ -10,7 +10,7 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 1. Nhóm tạo dự án, nhiệm vụ và phiên bản. Trước khi gửi bất cứ nội dung nào ra dịch vụ ngoài, áp chính sách dữ liệu của tổ chức. Bản so sánh dẫn đúng đoạn và đưa ra ví dụ giao dịch chịu tác động.
 2. Gắn sự kiện vào mã nghiệm thu. Nếu thiếu mã, chủ việc xác nhận liên kết đề xuất. Mỗi kết quả giữ nhiều vai trò. Cho đề cử người bị bỏ sót và chuyển duyệt độc lập nếu xung đột.
 3. Sau nghiệm thu, gửi phiếu riêng để nhân viên xác nhận, từ chối hoặc hỏi lại. Từ chối gắn tên không xóa nhật ký nghiệp vụ. Tách xác minh vai trò, hiệu quả, quyền xuất và quyết định chia sẻ.
-4. Lịch Activity hiển thị hoạt động được phép xem. Trưởng ca thử cho một người nghỉ để tìm bước thiếu người duyệt. Nhân viên nghỉ việc chỉ giữ xác nhận đã cấp.
+4. Lịch riêng đếm từng kết quả một lần mỗi ngày theo giờ Việt Nam. Trưởng ca mô phỏng thiếu người. Trước khi rời nhóm, nhân viên có thể tải bản sao chưa ký gồm tên, vai trò và phiên bản.
 
 ## VI 02 · MVP và cách đánh giá
 ### Kiến trúc dự kiến
@@ -43,7 +43,7 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 1. A team creates a project, tasks and versions. Apply the organization’s data policy before any external processing. Show the relevant clauses and an affected example.
 2. Link events to an accepted outcome. If an ID is missing, ask the owner to confirm the proposed link. Record each role, invite missing contributors and route conflicts to an independent reviewer.
 3. Send employees a private request to confirm, decline or ask for clarification. Declining attribution retains the operational record. Separate role verification, impact verification, export authorization and personal publication.
-4. Daily Activity shows permitted events. Shift leads can simulate an absence to find uncovered steps. Departing staff retain authorized credentials while access to internal documents ends.
+4. Private calendars count each outcome once per Vietnam day. Leads simulate absences. Before leaving, employees can save authorized, unsigned copies with only name, role and version.
 
 ## EN 02 · MVP and evaluation
 ### Proposed architecture

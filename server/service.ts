@@ -1,3 +1,5 @@
+import { activity } from "./activity.js";
+import { wallet } from "./wallet.js";
 import { parseSample, type ImportStats } from "../shared/import.js";
 import {
   nominate,
@@ -137,6 +139,13 @@ export async function execute(
       if (isAuth) {
         const name = field(input.name),
           normalized = name.toLowerCase();
+        if (
+          a !== "login" &&
+          (name.length > 50 ||
+            name.length < 2 ||
+            /[\p{Cc}\p{Cf}\p{Cs}]/u.test(name))
+        )
+          fail("INVALID_INPUT");
         if (a === "register") init(db, field(input.organization), code);
         let actor: Actor;
         if (a === "login") {
@@ -227,6 +236,14 @@ export async function execute(
         input.sessionTag !== hash("tag:" + cookie).slice(0, 24)
       )
         fail("UNAUTHORIZED");
+      if (a === "profile" || a === "wallet") {
+        if (user.role === "viewer") return fail("FORBIDDEN");
+        const bundle =
+          a === "wallet" ? wallet(db, user, input.selection) : undefined;
+        const workspace = view(db, user, code, cookie);
+        workspace.activity = activity(db, user);
+        return { body: { ok: true, workspace, wallet: bundle } };
+      }
       if (a === "logout") {
         db.prepare("DELETE FROM sessions WHERE digest=?").run(hash(cookie));
         log(db, user.name, a, "");

@@ -38,6 +38,6 @@ Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kế
 
 ## Tiến độ K và mốc 3
 
-Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem kết quả phát lại, ghép và gỡ liên kết. Khi nguồn đổi phiên bản, cặp đã ghép phải được xác nhận lại. Đã nối cặp nguồn với đề cử, quyền hỏi lại, chấp nhận hoặc từ chối và quy trình xác minh. Cần kết nối nguồn ngoài được cấp phép, đối chiếu nội dung tài liệu, kiểm chứng phạm vi người duyệt và đồng bộ hồ sơ khi rời nhóm.
+Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem kết quả phát lại, ghép và gỡ liên kết. Khi nguồn đổi phiên bản, cặp đã ghép phải được xác nhận lại. Đã nối cặp nguồn với đề cử, quyền hỏi lại, chấp nhận hoặc từ chối và quy trình xác minh. Cần kết nối nguồn ngoài được cấp phép, đối chiếu nội dung tài liệu, kiểm chứng phạm vi người duyệt và xác minh hiệu lực chứng nhận khi rời nhóm. Hiện đã có lịch cá nhân, xuất theo lô và đọc bản sao cục bộ chưa ký.
 
 Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Đã thử phục hồi phiếu vào kho cách ly. Cần đo tải kéo dài khi nhiều máy ghi, phục hồi toàn hệ thống sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.

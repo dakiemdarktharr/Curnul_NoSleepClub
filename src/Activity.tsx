@@ -1,0 +1,359 @@
+import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
+import type { ActivityEvent } from "../shared/session";
+import type { WorkAction, WorkRole } from "../shared/work";
+import "./activity.css";
+
+const dayMs = 86_400_000;
+const zone = "Asia/Ho_Chi_Minh";
+
+function calendar(year: number) {
+  // UTC arithmetic on the server's Vietnam day labels, independent of device time.
+  const first = Date.UTC(year, 0, 1);
+  const offset = (new Date(first).getUTCDay() + 6) % 7;
+  const length = (Date.UTC(year + 1, 0, 1) - first) / dayMs;
+  const days = Array.from({ length }, (_, i) => {
+    const date = new Date(first + i * dayMs);
+    return {
+      day: date.toISOString().slice(0, 10),
+      month: date.getUTCDate() === 1 ? date.getUTCMonth() : null,
+      column: Math.floor((i + offset) / 7) + 1,
+      row: ((i + offset) % 7) + 2,
+    };
+  });
+  return { days, weeks: Math.ceil((length + offset) / 7) };
+}
+
+export default function Activity({
+  vi,
+  events,
+}: {
+  vi: boolean;
+  events: ActivityEvent[];
+}) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const locale = vi ? "vi-VN" : "en-US";
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: zone }).format(
+    new Date(),
+  );
+  const [year, setYear] = useState(() => Number(today.slice(0, 4)));
+  const [verifiedOnly, setVerifiedOnly] = useState(false);
+  const [picked, setPicked] = useState("");
+  const [hover, setHover] = useState("");
+  const viewport = useRef<HTMLDivElement>(null);
+  const heading = useId();
+  const help = useId();
+  const { days, weeks } = useMemo(() => calendar(year), [year]);
+  const { byDay, total, last } = useMemo(() => {
+    const byDay = new Map<
+      string,
+      { outcomes: Set<string>; rows: ActivityEvent[] }
+    >();
+    const annual = new Set<string>();
+    let last = "";
+    for (const event of events) {
+      if (
+        !event.day.startsWith(year + "-") ||
+        (verifiedOnly && !event.verified)
+      )
+        continue;
+      const group = byDay.get(event.day) ?? {
+        outcomes: new Set<string>(),
+        rows: [] as ActivityEvent[],
+      };
+      group.outcomes.add(event.outcome);
+      group.rows.push(event);
+      byDay.set(event.day, group);
+      annual.add(event.outcome);
+      if (last < event.day) last = event.day;
+    }
+    return { byDay, total: annual.size, last };
+  }, [events, year, verifiedOnly]);
+  const selected =
+    picked || last || (today.startsWith(year + "-") ? today : days[0].day);
+  const detail = byDay.get(selected);
+  const rows = [...(detail?.rows ?? [])].sort((a, b) =>
+    b.at.localeCompare(a.at),
+  );
+  const time = new Intl.DateTimeFormat(locale, {
+    timeZone: zone,
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  });
+  const date = new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC",
+    dateStyle: "full",
+  });
+  const count = (day: string) => byDay.get(day)?.outcomes.size ?? 0;
+  const outcomes = (n: number) =>
+    t(`${n} outcome${n === 1 ? "" : "s"}`, `${n} kết quả`);
+  const label = (day: string) => `${day} · ${outcomes(count(day))}`;
+  const months = vi
+    ? "Th1 Th2 Th3 Th4 Th5 Th6 Th7 Th8 Th9 Th10 Th11 Th12"
+    : "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec";
+  const actions: Record<WorkAction, string> = {
+    create: t("Submitted", "Đã gửi"),
+    revise: t("Revised", "Đã sửa"),
+    verify: t("Role verified", "Đã xác minh vai trò"),
+    changes: t("Changes requested", "Yêu cầu sửa"),
+    decline: t("Declined", "Từ chối"),
+    grant: t("Export allowed", "Cho phép xuất"),
+    revoke: t("Export revoked", "Thu hồi quyền xuất"),
+    confirm: t("Credit accepted", "Nhận ghi công"),
+    withdraw: t("Consent withdrawn", "Rút đồng ý"),
+    share: t("Shared", "Đã chia sẻ"),
+    unshare: t("Sharing stopped", "Ngừng chia sẻ"),
+    export: t("Exported", "Đã xuất"),
+    expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
+  };
+  const roles: Record<WorkRole, string> = {
+    detect: t("Reporter", "Người phát hiện"),
+    write: t("Author", "Người viết"),
+    test: t("Tester", "Người kiểm thử"),
+    approve: t("Approver", "Người phê duyệt"),
+  };
+
+  useLayoutEffect(() => {
+    const scroller = viewport.current;
+    const cell = scroller?.querySelector<HTMLButtonElement>(
+      '[aria-pressed="true"]',
+    );
+    if (!scroller || !cell) return;
+    const reveal = () => {
+      const left = cell.offsetLeft - scroller.scrollLeft;
+      if (left < 4 || left + cell.offsetWidth > scroller.clientWidth - 4)
+        scroller.scrollLeft = cell.offsetLeft - scroller.clientWidth / 2;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(scroller);
+    return () => observer.disconnect();
+  }, [selected]);
+
+  function navigate(next: number) {
+    setYear(next);
+    setPicked("");
+    setHover("");
+  }
+  return (
+    <div className="ws-stack personal-activity">
+      <section className="panel ws-box ws-stack" aria-labelledby={heading}>
+        <div className="ws-row">
+          <h2 id={heading}>
+            {t("Contribution activity", "Hoạt động đóng góp")}
+          </h2>
+          <span className="pa-private">
+            <LockKeyhole size={13} aria-hidden="true" />
+            {t("Only you", "Chỉ mình bạn")}
+          </span>
+        </div>
+        <div className="ws-row">
+          <b className="pa-total">
+            {outcomes(total)} {t("in", "năm")} {year}
+          </b>
+          <label className="pa-check">
+            <input
+              type="checkbox"
+              checked={verifiedOnly}
+              onChange={(e) => {
+                setVerifiedOnly(e.target.checked);
+                setPicked("");
+                setHover("");
+              }}
+            />
+            {t("Verified only", "Chỉ đã xác minh")}
+          </label>
+          <div className="pa-years">
+            <button
+              type="button"
+              disabled={year <= 1970}
+              aria-label={t("Previous year", "Năm trước")}
+              onClick={() => navigate(year - 1)}
+            >
+              <ChevronLeft size={17} />
+            </button>
+            <strong>{year}</strong>
+            <button
+              type="button"
+              disabled={year >= Number(today.slice(0, 4))}
+              aria-label={t("Next year", "Năm sau")}
+              onClick={() => navigate(year + 1)}
+            >
+              <ChevronRight size={17} />
+            </button>
+          </div>
+        </div>
+        <small>
+          {verifiedOnly
+            ? t(
+                "Shows your contributions whose current version is verified, accepted by you and approved for export.",
+                "Chỉ hiện đóng góp của bạn có phiên bản hiện tại đã xác minh, được bạn nhận ghi công và được phép xuất.",
+              )
+            : t(
+                "Includes your reviews and actions on your contributions.",
+                "Gồm các lượt bạn duyệt và hoạt động trên đóng góp của bạn.",
+              )}{" "}
+          {t(
+            "Each outcome counts once per day and once per year. Dates use Vietnam time.",
+            "Mỗi kết quả chỉ tính một lần trong ngày và một lần trong năm, theo giờ Việt Nam.",
+          )}
+        </small>
+        <div className="pa-calendar">
+          <div aria-hidden="true" className="pa-days">
+            {(vi ? ["T2", "T4", "T6", "CN"] : ["Mon", "Wed", "Fri", "Sun"]).map(
+              (d, i) => (
+                <span key={d} style={{ gridRow: i * 2 + 2 }}>
+                  {d}
+                </span>
+              ),
+            )}
+          </div>
+          <div className="pa-scroll" ref={viewport}>
+            <div
+              className="pa-cells"
+              role="group"
+              aria-label={t("Daily outcomes", "Kết quả từng ngày")}
+              aria-describedby={help}
+              style={{
+                gridTemplateColumns: `repeat(${weeks}, minmax(var(--pa-size),1fr))`,
+              }}
+            >
+              {days.map(
+                (d) =>
+                  d.month !== null && (
+                    <span
+                      key={d.month}
+                      aria-hidden="true"
+                      style={{ gridRow: 1, gridColumn: d.column + " / span 3" }}
+                    >
+                      {months.split(" ")[d.month]}
+                    </span>
+                  ),
+              )}
+              {days.map(({ day, column, row }, i) => (
+                <button
+                  key={day}
+                  type="button"
+                  className="pa-cell"
+                  style={{ gridColumn: column, gridRow: row }}
+                  data-level={Math.min(4, count(day))}
+                  aria-label={label(day)}
+                  title={label(day)}
+                  aria-pressed={selected === day}
+                  tabIndex={selected === day ? 0 : -1}
+                  onMouseEnter={() => setHover(day)}
+                  onMouseLeave={() => setHover("")}
+                  onClick={() => {
+                    setPicked(day);
+                    setHover("");
+                  }}
+                  onKeyDown={(e) => {
+                    const jumps: Record<string, number> = {
+                      ArrowLeft: i - 7,
+                      ArrowRight: i + 7,
+                      ArrowUp: i - 1,
+                      ArrowDown: i + 1,
+                      Home: 0,
+                      End: days.length - 1,
+                    };
+                    if (!Object.hasOwn(jumps, e.key)) return;
+                    e.preventDefault();
+                    const index = Math.max(
+                      0,
+                      Math.min(days.length - 1, jumps[e.key]),
+                    );
+                    setHover("");
+                    setPicked(days[index].day);
+                    viewport.current
+                      ?.querySelectorAll<HTMLButtonElement>("button")
+                      [index]?.focus({ preventScroll: true });
+                  }}
+                />
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="ws-row pa-key">
+          <span id={help}>
+            {hover
+              ? label(hover)
+              : t(
+                  "Arrow keys move by day or week.",
+                  "Dùng phím mũi tên để di chuyển theo ngày hoặc tuần.",
+                )}
+          </span>
+          <div>
+            {[0, 1, 2, 3, 4].map((n) => (
+              <span key={n}>
+                <i data-level={n} />
+                {n === 4 ? "4+" : n}
+              </span>
+            ))}
+          </div>
+        </div>
+        {!total && (
+          <p className="ws-hint">
+            {verifiedOnly
+              ? t(
+                  "No verified outcomes this year.",
+                  "Năm này chưa có kết quả đã xác minh.",
+                )
+              : t(
+                  "No activity recorded this year.",
+                  "Năm này chưa có hoạt động.",
+                )}
+          </p>
+        )}
+      </section>
+      <section className="panel ws-box ws-stack">
+        <div className="ws-row">
+          <div className="pa-date" aria-live="polite" aria-atomic="true">
+            <h2>{date.format(new Date(selected + "T00:00:00Z"))}</h2>
+            <small>
+              {outcomes(count(selected))} · {rows.length}{" "}
+              {t(rows.length === 1 ? "event" : "events", "hoạt động")}
+            </small>
+          </div>
+          <input
+            aria-label={t("Activity date", "Ngày hoạt động")}
+            type="date"
+            min={days[0].day}
+            max={days[days.length - 1].day}
+            value={selected}
+            onChange={(e) => {
+              if (e.target.value && e.target.validity.valid)
+                setPicked(e.target.value);
+            }}
+          />
+        </div>
+        {!rows.length && (
+          <small>
+            {t(
+              "No matching activity on this date.",
+              "Không có hoạt động phù hợp vào ngày này.",
+            )}
+          </small>
+        )}
+        {rows.map((event, i) => (
+          <article className="pa-event" key={i}>
+            <time dateTime={event.at}>{time.format(new Date(event.at))}</time>
+            <div>
+              <b>{event.title}</b>
+              <p>
+                {actions[event.action]} ·{" "}
+                {event.performed
+                  ? t("By you", "Bạn thực hiện")
+                  : t("On your contribution", "Trên đóng góp của bạn")}
+              </p>
+              <small>
+                {t("Current contribution role", "Vai trò đóng góp hiện tại")} ·{" "}
+                {roles[event.role]}
+              </small>
+            </div>
+          </article>
+        ))}
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,155 @@
+.personal-activity {
+  --pa-size: 12px;
+  --pa-gap: 3px;
+  color: #1a3028;
+  font-variant-numeric: tabular-nums;
+}
+.pa-private,
+.pa-years,
+.pa-years button,
+.pa-key > div,
+.pa-key > div span,
+.ws .personal-activity .pa-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.pa-private {
+  padding: 4px 9px;
+  background: #eef7f2;
+  border-radius: 20px;
+  color: #13644b;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pa-total {
+  font-size: clamp(18px, 2.5vw, 23px);
+  letter-spacing: -0.03em;
+  line-height: 1.25;
+}
+.ws .personal-activity .pa-check input {
+  accent-color: #087c59;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.pa-years {
+  font-size: 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+}
+.pa-years button {
+  border-radius: 8px;
+  width: 36px;
+  height: 36px;
+}
+.pa-years button:hover:enabled {
+  background: #e7f5ef;
+}
+.pa-calendar {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px;
+  font-size: 11px;
+  color: #4e645c;
+}
+.pa-scroll {
+  position: relative;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c9dbd3 transparent;
+}
+.pa-days,
+.pa-cells {
+  display: grid;
+  grid-template-rows: 20px repeat(7, var(--pa-size));
+  gap: var(--pa-gap);
+  padding: 4px;
+  align-items: center;
+  line-height: 1;
+}
+.pa-days {
+  text-align: right;
+  padding-inline: 0;
+}
+.pa-cell,
+.pa-key i {
+  border-radius: 3px;
+  background: #edf1ef;
+  box-shadow: inset 0 0 0 1px #0b3b2410;
+  height: var(--pa-size);
+}
+.personal-activity [data-level="1"] {
+  background: #b1e9cd;
+}
+.personal-activity [data-level="2"] {
+  background: #62ce9b;
+}
+.personal-activity [data-level="3"] {
+  background: #1c9c6a;
+}
+.personal-activity [data-level="4"] {
+  background: #07553d;
+}
+.pa-cell[aria-pressed="true"],
+.pa-cell:hover,
+.pa-cell:focus-visible {
+  outline: 2px solid #143f33;
+  outline-offset: 1px;
+}
+.pa-cell:focus-visible {
+  outline-color: #2249aa;
+}
+.pa-key {
+  color: #50645d;
+  font-size: 12px;
+  justify-content: space-between;
+}
+.pa-key > div {
+  gap: 12px;
+}
+.pa-key i {
+  width: 12px;
+  height: 12px;
+}
+.pa-date {
+  margin-right: auto;
+}
+.pa-event {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+}
+.pa-event time {
+  color: #075f47;
+  font-weight: 600;
+}
+.pa-event p {
+  font-size: 13px;
+  color: #40554f;
+  margin-top: 3px;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .personal-activity {
+    --pa-size: 24px;
+    --pa-gap: 4px;
+  }
+  .pa-cell {
+    border-radius: 5px;
+  }
+  .pa-years button {
+    width: 42px;
+    height: 42px;
+  }
+  .pa-total {
+    flex-basis: 100%;
+  }
+  .pa-years {
+    margin-left: auto;
+  }
+}

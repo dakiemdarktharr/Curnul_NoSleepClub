@@ -1,3 +1,4 @@
+import { WalletReader } from "./Wallet";
 import Workspace from "./Workspace";
 import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
@@ -99,9 +100,9 @@ function Modal({
   );
 }
 function App() {
-  const [workspace, showWorkspace] = useState(location.hash === "#workspace");
+  const [route, showWorkspace] = useState(location.hash);
   useEffect(() => {
-    const update = () => showWorkspace(location.hash === "#workspace");
+    const update = () => showWorkspace(location.hash);
     window.addEventListener("hashchange", update);
     return () => window.removeEventListener("hashchange", update);
   }, []);
@@ -109,7 +110,9 @@ function App() {
   useEffect(() => {
     document.documentElement.lang = vi ? "vi" : "en";
   }, [vi]);
-  return workspace ? (
+  if (route === "#wallet")
+    return <WalletReader vi={vi} toggle={() => setVi(!vi)} />;
+  return route === "#workspace" ? (
     <Workspace
       vi={vi}
       onDemo={() => {

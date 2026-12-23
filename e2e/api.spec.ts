@@ -427,12 +427,36 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
         ...decision(current),
       })
     ).workspace
+    const profile = (await success(member, { ...author, action: 'profile' }))
+      .workspace
+    expect(profile.activity?.some((event) => event.verified)).toBe(true)
+    await refused(viewer, { ...reader, action: 'profile' }, 403, 'FORBIDDEN')
+    const download = { action: 'wallet', selection: [decision(current)] }
+    await refused(request, { ...owner, ...download }, 409, 'STALE_VERSION')
+    await refused(viewer, { ...reader, ...download }, 403, 'FORBIDDEN')
+    await refused(
+      member,
+      {
+        ...author,
+        ...download,
+        selection: [decision(current), decision(current)],
+      },
+      400,
+      'INVALID_INPUT',
+    )
+    const batch = await success(member, { ...author, ...download })
+    const file = batch.wallet
+    await refused(member, { ...author, ...download }, 409, 'STALE_VERSION')
     const exportCall = {
       ...author,
       action: 'export',
       requestId: randomUUID(),
-      ...decision(current),
+      ...decision(batch.workspace),
     }
+    expect(file).toEqual({
+      format: 'curnul-private-v1',
+      credentials: [{ name: 'Synthetic member', role: 'test', version: 1 }],
+    })
     await success(member, exportCall)
     expect(
       (await success(viewer, { action: 'state' })).workspace.credentials,
@@ -455,6 +479,10 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
       (await success(viewer, { action: 'state' })).workspace.credentials,
     ).toEqual([])
     await refused(member, exportCall, 409, 'STALE_VERSION')
+    await refused(member, { ...author, ...download }, 409, 'STALE_VERSION')
+    const refreshed = (await success(member, { ...author, action: 'profile' }))
+      .workspace
+    expect(refreshed.activity?.some((event) => event.verified)).toBe(false)
     await refused(
       request,
       { ...owner, action: 'verify', ...decision(invalidated) },
