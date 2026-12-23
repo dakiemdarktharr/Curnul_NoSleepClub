@@ -56,6 +56,7 @@ export interface WorkspaceData extends WorkSnapshot {
   members: Actor[]; // owner only
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only
   vnptReady: boolean;
+  signing: boolean;
 }
 export type ResponseData =
   | {
@@ -63,7 +64,7 @@ export type ResponseData =
       workspace: WorkspaceData | null;
       stats?: ImportStats;
       invite?: string;
-      wallet?: import("./wallet").Wallet;
+      wallet?: import("./wallet").Wallet | import("./receipt").Receipt;
       credential?: Credential;
       ai?: string;
     }

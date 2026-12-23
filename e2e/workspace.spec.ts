@@ -172,6 +172,25 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await context.setOffline(true)
     await member.getByLabel('Credential file').setInputFiles(path)
     await expect(member.getByRole('listitem')).toContainText('Test Writer')
+    await expect(member.getByText(/Unsigned sample copy/)).toBeVisible()
+    await expect(member.getByText(/Curnul signature verified/)).toHaveCount(0)
+    await member
+      .getByLabel('Credential file')
+      .setInputFiles({
+        name: 'unknown.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(
+          JSON.stringify({
+            format: 'curnul-receipt-v1',
+            keyId: 'unknown',
+            credentials: [{ name: 'Test Writer', role: 'test', version: 1 }],
+            signature: 'invalid',
+          }),
+        ),
+      })
+    await expect(member.getByRole('alert')).toBeVisible()
+    await expect(member.getByRole('listitem')).toHaveCount(0)
+    await expect(member.getByText(/Curnul signature verified/)).toHaveCount(0)
     await expect(member.getByText('SOP v2 §4')).toHaveCount(0)
     await fit(member)
     await member.getByLabel('Credential file').setInputFiles({

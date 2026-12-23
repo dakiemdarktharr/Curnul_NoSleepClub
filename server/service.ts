@@ -1,3 +1,4 @@
+import { issueReceipt, signingRequired } from "./receipt.js";
 import { activity } from "./activity.js";
 import { wallet } from "./wallet.js";
 import { parseSample, type ImportStats } from "../shared/import.js";
@@ -97,6 +98,7 @@ function view(
           .prepare("SELECT * FROM auth_log ORDER BY rowid DESC LIMIT 40")
           .all() as unknown as WorkspaceData["audit"])
       : [],
+    signing: signingRequired(),
     vnptReady: admin && allowedAI(code),
     ...snapshot(db, actor),
   };
@@ -239,7 +241,9 @@ export async function execute(
       if (a === "profile" || a === "wallet") {
         if (user.role === "viewer") return fail("FORBIDDEN");
         const bundle =
-          a === "wallet" ? wallet(db, user, input.selection) : undefined;
+          a === "wallet"
+            ? issueReceipt(wallet(db, user, input.selection))
+            : undefined;
         const workspace = view(db, user, code, cookie);
         workspace.activity = activity(db, user);
         return { body: { ok: true, workspace, wallet: bundle } };
@@ -400,7 +404,14 @@ export async function execute(
           workspace: view(db, user, code, cookie),
           invite,
           stats,
-          credential,
+          ...(credential && signingRequired()
+            ? {
+                wallet: issueReceipt({
+                  format: "curnul-private-v1",
+                  credentials: [credential],
+                }),
+              }
+            : { credential }),
         },
       };
     },

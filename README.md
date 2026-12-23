@@ -8,7 +8,7 @@ Two modes share the same site. The public dashboard runs local simulations. Sign
 
 **Thử với hai tài khoản** — Chọn Đăng nhập → Tạo không gian. Lưu mã nhóm, tên và mật khẩu thử. Mời một thành viên và mở cửa sổ riêng tư để nhận lời mời. Thành viên gửi đóng góp. Chủ nhóm làm mới, duyệt và cho phép xuất. Thành viên xác nhận, tải về hoặc chia sẻ cho người xem. Xem [backend](docs/BACKEND.md) và [điều kiện kết nối VNPT](docs/VNPT.md).
 
-Trong **Hồ sơ của tôi**, xem lịch theo ngày và tải các chứng nhận được phép giữ. [Mở tệp đã lưu](https://curnul.vercel.app/#wallet) ngay trên thiết bị. Bản sao chưa ký không chứng minh hiệu lực hiện tại.
+Trong **Hồ sơ của tôi**, xem lịch theo ngày và tải các chứng nhận được phép giữ. [Mở tệp đã lưu](https://curnul.vercel.app/#wallet) ngay trên thiết bị. Chữ ký bản demo giúp kiểm tra nội dung khi ngoại tuyến. Chưa xác minh nơi làm việc hoặc hiệu lực hiện tại.
 
 ## Chạy cục bộ
 

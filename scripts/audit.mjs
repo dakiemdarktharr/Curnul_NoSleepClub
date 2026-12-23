@@ -34,6 +34,7 @@ for (const path of required) {
 let envCount = 0
 let dataCount = 0
 for (const path of tracked) {
+  if (/\.(pem|p8|pfx|key|pkcs8)$/i.test(path)) issues.push("Private key file extension is not allowed")
   const parts = path.toLowerCase().split('/')
   if (parts.some((part) => part.startsWith('.env') && part !== '.env.example')) {
     envCount++

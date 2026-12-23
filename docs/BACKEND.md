@@ -10,7 +10,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 
 1. Tạo nhóm, lưu mã nhóm. Vào Thành viên, chọn vai trò và tạo một mã mời sử dụng một lần trong 24 giờ. Trao mã qua kênh riêng được phép. Người nhận mở cửa sổ riêng tư ở /#workspace, chọn tham gia và đặt mật khẩu mới.
 2. Thành viên gửi một bằng chứng giả. Chủ nhóm làm mới, kiểm tra lịch sử và gửi yêu cầu sửa. Thành viên gửi phiên bản khác. Thử xác nhận phiên bản cũ và kiểm tra trạng thái được từ chối.
-3. Chủ nhóm hoặc người duyệt độc lập xác minh, cho phép xuất. Tác giả xác nhận và có thể tải JSON riêng. Chỉ khi chủ động chia sẻ, người xem trong nhóm mới thấy tên tác giả, mã vai trò và số phiên bản. Không cấp chứng nhận có chữ ký số hay URL công khai. Đóng quyền không thu hồi tệp đã tải.
+3. Chủ nhóm hoặc người duyệt độc lập xác minh, cho phép xuất. Tác giả xác nhận và có thể tải JSON riêng. Chỉ khi chủ động chia sẻ, người xem trong nhóm mới thấy tên tác giả, mã vai trò và số phiên bản. Tệp tải từ Vercel production có chữ ký của Curnul cho dữ liệu giả lập. Không cấp URL công khai. Đóng quyền không thu hồi tệp đã tải.
 4. Đổi quyền thành viên, mở tab cũ và thử thao tác sau đổi quyền. Kiểm tra phiên bị thu hồi. Khi xóa quyền truy cập hoặc chuyển thành người xem, máy chủ ngừng chia sẻ đóng góp của người đó trong giao dịch, giữ lịch sử. Trước khi mất quyền, nhân viên có thể tải các chứng nhận đã cấp trong mục Hồ sơ của tôi.
 
 | Vai trò | Phạm vi |
@@ -92,6 +92,18 @@ Trong workspace, chọn **Hồ sơ của tôi**. Lệnh `profile` dựa trên ph
 
 Ngày tính theo Asia/Ho_Chi_Minh. Một kết quả được tính một lần mỗi ngày và một lần trong tổng năm. Nhóm theo cặp mã ticket–SOP với đề cử và theo trường nguồn với phiếu thủ công. Nếu hai công việc độc lập dùng cùng mã nguồn thủ công, lịch có thể gộp nhầm. Bộ lọc đã xác minh chỉ giữ sự kiện thuộc phiên bản của tác giả hiện đã được duyệt, nhận ghi công và cho phép xuất. Thu hồi quyền làm thay đổi bộ lọc sau khi tải lại.
 
-Chọn tối đa 50 phiếu đủ quyền và xem trước. Thao tác `wallet` kiểm tra lại từng mã, tác giả, phiên bản và độ dài lịch sử trong cùng giao dịch. Một mục hết quyền hoặc đã thay đổi sẽ hủy cả lô. Không cần công bố cho người xem. Tệp JSON chỉ gồm định dạng và các chứng nhận có tên, vai trò, phiên bản. Hai mục trông giống nhau có thể thuộc hai phiếu khác nhau. Tệp không mang ngày, đơn vị, mã nguồn, nội dung hay phiên đăng nhập.
+Chọn tối đa 50 phiếu đủ quyền và xem trước. Thao tác `wallet` kiểm tra lại từng mã, tác giả, phiên bản và độ dài lịch sử trong cùng giao dịch. Một mục hết quyền hoặc đã thay đổi sẽ hủy cả lô. Không cần công bố cho người xem. Ngoài định dạng và thông tin chữ ký, mỗi mục chỉ có tên, vai trò, phiên bản. Hai mục trông giống nhau có thể thuộc hai phiếu khác nhau. Tệp không mang ngày, đơn vị, mã nguồn, nội dung hay phiên đăng nhập.
 
-[Đọc bản sao](https://curnul.vercel.app/#wallet) hỗ trợ tệp đơn và tệp gộp UTF-8 tối đa 64 KiB. Cần tải trang trước, sau đó có thể ngắt mạng và chọn tệp. Trình đọc không tải tệp lên, không lưu vào bộ nhớ trình duyệt lâu dài và không yêu cầu đăng nhập. Chỉ dùng dữ liệu giả. Tệp chưa ký, có thể sửa và không chứng minh danh tính hay quyền hiện tại. Mất quyền trước khi tải thì không thể tải qua phiên cũ.
+[Đọc bản sao](https://curnul.vercel.app/#wallet) hỗ trợ tệp đơn và tệp gộp UTF-8 tối đa 64 KiB. Cần tải trang trước, sau đó có thể ngắt mạng và chọn tệp. Trình đọc không tải tệp lên, không lưu vào bộ nhớ trình duyệt lâu dài và không yêu cầu đăng nhập. Chỉ dùng dữ liệu giả. Tệp cũ chưa ký sẽ có cảnh báo. Chữ ký của Curnul không chứng minh danh tính hay quyền hiện tại. Mất quyền trước khi tải thì không thể tải qua phiên cũ.
+
+## Chữ ký cho dữ liệu giả lập
+
+Trên Vercel production, cả `export` và `wallet` trả tệp trong trường `wallet` theo định dạng `curnul-receipt-v1`. Tệp gồm `format`, `keyId`, danh sách `credentials` và `signature`. Từng mục được cấp sau khi kiểm tra quyền xuất. Chữ ký Ed25519 bao phủ định dạng, mã khóa và nội dung từng mục theo thứ tự. Thay khoảng trắng trình bày JSON không làm thay đổi nội dung được ký. Tệp vẫn là văn bản đọc được. Chỉ chuyển tệp cho người bạn muốn chia sẻ.
+
+Trình đọc tại [#wallet](https://curnul.vercel.app/#wallet) dùng khóa công khai trong [danh sách tin cậy](../shared/receiptKeys.ts). Không nhận khóa từ tệp. Nếu tệp bị sửa, mã khóa không khớp hoặc trình duyệt không hỗ trợ xác minh, trình đọc không hiện chứng nhận đã xác minh. Tệp cũ và tệp xuất trong môi trường phát triển, preview chỉ có thể hiện trạng thái chưa ký. Bất kỳ ai cũng có thể tạo workspace giả lập. Chữ ký xác nhận dữ liệu do bản demo ký, không chứng thực doanh nghiệp, nhân viên, sự thật của tuyên bố hay hiệu lực hiện tại. Không có xác nhận của VNPT.
+
+### Vận hành khóa
+
+- Biến nhạy cảm `CURNUL_RECEIPT_V1_PKCS8` chỉ đặt trong môi trường production, chứa PKCS#8 DER dạng base64. Không đặt tiền tố VITE, không sao chép vào kho mã, log hoặc CI. Vercel phải cung cấp `VERCEL_ENV=production`. Máy chủ đối chiếu khóa công khai tương ứng với mã đang dùng. Nếu biến thiếu hoặc không khớp, xuất tệp sẽ báo UNAVAILABLE và giao dịch bị hủy.
+- Khi đổi khóa, chuẩn bị cặp mới trong môi trường quản trị tin cậy, thêm mã khóa công khai mới và giữ mã cũ trong danh sách nếu vẫn tin cậy. Dùng biến nhạy cảm phiên bản mới, đổi cấu hình máy chủ cùng mã khóa và kiểm tra bản triển khai trước khi chuyển lưu lượng. Nếu nghi lộ khóa, ngừng cấp, bỏ mã bị ảnh hưởng khỏi trình đọc và thông báo người đã nhận. Trình đọc ngoại tuyến cũ cần được tải lại để nhận thay đổi. Không có kiểm tra thu hồi trực tuyến.
+- Kiểm tra bằng `npx vitest run tests/receipt.test.ts tests/issuance.test.ts`. Khóa kiểm thử sinh trong bộ nhớ. Tham khảo [Node.js Crypto](https://nodejs.org/docs/latest-v24.x/api/crypto.html), [Web Crypto verify](https://developer.mozilla.org/en-US/docs/Web/API/SubtleCrypto/verify) và [biến nhạy cảm Vercel](https://vercel.com/docs/environment-variables/sensitive-environment-variables).

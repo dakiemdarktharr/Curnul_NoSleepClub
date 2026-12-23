@@ -88,3 +88,7 @@ Bài HTTP kiểm tra quyền theo nhóm, ẩn nguồn trước khi nhận, từ 
 ## Lịch và bản sao cá nhân
 
 Kiểm tra chuyển năm ở 17 giờ UTC, nhiều vai trò cùng nguồn, hành động của người duyệt sau khi bị hạ quyền và bộ lọc sau khi thu hồi. Thử xuất trùng mã, xuất thay người khác, lô có một mã cũ và lô trước khi chia sẻ. Khi thất bại, lịch sử xuất của tất cả phiếu phải giữ nguyên. Trên Chromium, tải tệp từ hồ sơ ở 375 px, đăng xuất, mở trang đọc rồi ngắt mạng. Chọn bản sao thật của bài thử, xác nhận đúng tên, không có nguồn và không có yêu cầu mạng. Sau đó chọn tệp sai để kiểm tra xóa nội dung cũ.
+
+## Kiểm tra chữ ký
+
+Trên Vercel production, dùng tài khoản giả có quyền xuất, tải tệp đơn và tệp gộp. Mở trang đọc trước khi ngắt mạng. Mỗi tệp phải hiện xác nhận chữ ký Curnul. Thay phiên bản trong bản sao thử nghiệm, chọn lại và kiểm tra thông báo lỗi cùng việc xóa kết quả trước. Tệp cũ chỉ hiện nhãn chưa ký. Lặp lại kiểm tra khi thay khóa hoặc đổi định dạng. Không đưa tệp tải, khóa, cookie hoặc thông tin phiên vào Git.

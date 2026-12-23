@@ -865,6 +865,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     <>
                       <Activity vi={vi} events={data.activity} />
                       <WalletExport
+                        signing={data.signing}
                         vi={vi}
                         items={data.items}
                         uid={data.actor.id}

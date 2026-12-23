@@ -10,3 +10,8 @@ test-results/
 *.tsbuildinfo
 *.sqlite*
 *.curnul-backup
+*.pem
+*.p8
+*.key
+*.pfx
+*.pkcs8

@@ -1,20 +1,43 @@
 import { useRef, useState } from "react";
 import { Download, FileCheck2 } from "lucide-react";
 import type { Credential, Item } from "../shared/work";
-import {
-  reference,
-  exportable,
-  readWallet,
-  maxWalletEntries,
-} from "../shared/wallet";
+import { openReceipt } from "../shared/receipt";
+import { receiptKeys } from "../shared/receiptKeys";
+import { reference, exportable, maxWalletEntries } from "../shared/wallet";
 
-function Warning({ vi }: { vi: boolean }) {
+function Notice({
+  vi,
+  mode,
+}: {
+  vi: boolean;
+  mode: "signing" | "verified" | "unsigned";
+}) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
   return (
-    <p className="ws-hint">
-      {vi
-        ? "Bản sao giả lập chưa ký. Không chứng minh danh tính hoặc hiệu lực hiện tại. Tệp đã tải không tự cập nhật khi quyền bị thu hồi."
-        : "Unsigned sample copy. It cannot prove identity or current validity. Downloaded files do not update when permission is revoked."}
-    </p>
+    <div className="ws-hint" role="status">
+      <strong>
+        {mode === "verified"
+          ? t("Curnul signature verified", "Đã xác minh chữ ký Curnul")
+          : mode === "signing"
+            ? t("Signed batch download", "Tệp tải theo lô có chữ ký")
+            : t("Unsigned sample copy", "Bản sao giả lập chưa ký")}
+      </strong>
+      <p>
+        {mode === "unsigned"
+          ? t(
+              "Anyone can edit this copy. Its origin and integrity are unverified.",
+              "Bất kỳ ai cũng có thể sửa tệp này. Chưa xác minh nguồn gốc và tính toàn vẹn.",
+            )
+          : t(
+              "The signature only checks the integrity of the synthetic records.",
+              "Chữ ký chỉ dùng để kiểm tra tính toàn vẹn của dữ liệu giả lập.",
+            )}{" "}
+        {t(
+          "This file cannot prove identity, employment or current status. It does not update after revocation.",
+          "Tệp không chứng minh danh tính, quan hệ lao động hay hiệu lực hiện tại. Tệp không tự cập nhật khi quyền bị thu hồi.",
+        )}
+      </p>
+    </div>
   );
 }
 function Preview({ vi, rows }: { vi: boolean; rows: Credential[] }) {
@@ -46,10 +69,12 @@ export function WalletExport({
   items,
   uid,
   send,
+  signing,
 }: {
   vi: boolean;
   items: Item[];
   uid: string;
+  signing: boolean;
   send: (action: string, input: Record<string, unknown>) => void;
 }) {
   const t = (a: string, b: string) => (vi ? b : a);
@@ -66,6 +91,15 @@ export function WalletExport({
           "Tải trước khi rời nhóm. Mỗi chứng nhận chỉ gồm tên, vai trò và phiên bản. Bạn có thể tải mà không chia sẻ với người xem.",
         )}
       </p>
+      <Notice vi={vi} mode={signing ? "signing" : "unsigned"} />
+      {signing && (
+        <small>
+          {t(
+            "The batch file also includes its format, signing key ID and Ed25519 signature for verification on this device.",
+            "Tệp tải theo lô còn có thông tin định dạng, mã khóa ký và chữ ký Ed25519 để kiểm tra ngay trên thiết bị.",
+          )}
+        </small>
+      )}
       {!candidates.length ? (
         <small>
           {t(
@@ -111,7 +145,6 @@ export function WalletExport({
               />
             </>
           )}
-          <Warning vi={vi} />
           <button
             className="btn primary"
             disabled={!selected.length || selected.length !== picks.length}
@@ -140,30 +173,43 @@ export function WalletReader({
   toggle: () => void;
 }) {
   const t = (a: string, b: string) => (vi ? b : a);
-  const [rows, setRows] = useState<Credential[]>([]);
-  const [invalid, setInvalid] = useState(false);
+  const [result, setResult] = useState<
+    | Awaited<ReturnType<typeof openReceipt>>
+    | "reading"
+    | "unsupported"
+    | "invalid"
+    | "badSignature"
+    | null
+  >(null);
   const file = useRef<HTMLInputElement>(null);
   const version = useRef(0);
   function clear() {
     version.current++;
-    setRows([]);
-    setInvalid(false);
+    setResult(null);
     if (file.current) file.current.value = "";
   }
   async function read(input?: File) {
     clear();
     const request = version.current;
     if (!input) return;
+    setResult("reading");
     try {
       if (input.size > 65536 || !input.size) throw Error();
-      const records = readWallet(
-        new TextDecoder("utf-8", { fatal: true }).decode(
-          await input.arrayBuffer(),
-        ),
+      const bytes = await input.arrayBuffer();
+      if (request !== version.current) return;
+      const raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const receipt = await openReceipt(raw, receiptKeys);
+      if (request === version.current) setResult(receipt);
+    } catch (error) {
+      if (request !== version.current) return;
+      const message = error instanceof Error ? error.message : "";
+      setResult(
+        message === "UNSUPPORTED"
+          ? "unsupported"
+          : message === "INVALID_RECEIPT"
+            ? "badSignature"
+            : "invalid",
       );
-      if (request === version.current) setRows(records);
-    } catch {
-      if (request === version.current) setInvalid(true);
     }
   }
   return (
@@ -184,7 +230,6 @@ export function WalletReader({
               "Trang này đọc tệp JSON của Curnul ngay trên thiết bị, không tải tệp lên máy chủ. Không cần tài khoản.",
             )}
           </p>
-          <Warning vi={vi} />
           <label>
             {t("Credential file", "Tệp chứng nhận")}
             <input
@@ -194,7 +239,31 @@ export function WalletReader({
               onChange={(e) => void read(e.target.files?.[0])}
             />
           </label>
-          {invalid && (
+          {result === "reading" && (
+            <p role="status">
+              {t(
+                "Checking file on this device…",
+                "Đang kiểm tra tệp trên thiết bị…",
+              )}
+            </p>
+          )}
+          {result === "unsupported" && (
+            <p role="alert" className="ws-error">
+              {t(
+                "This browser cannot verify the signature. Open the file in a browser that supports verification.",
+                "Trình duyệt này không thể kiểm tra chữ ký. Hãy mở tệp bằng trình duyệt hỗ trợ xác minh.",
+              )}
+            </p>
+          )}
+          {result === "badSignature" && (
+            <p role="alert" className="ws-error">
+              {t(
+                "Invalid file or unrecognized signature. No credentials are displayed.",
+                "Tệp không hợp lệ hoặc không xác minh được chữ ký. Không hiển thị chứng nhận.",
+              )}
+            </p>
+          )}
+          {result === "invalid" && (
             <p role="alert">
               {t(
                 "Choose a valid Curnul JSON file up to 64 KiB.",
@@ -202,13 +271,16 @@ export function WalletReader({
               )}
             </p>
           )}
-          {rows.length > 0 && (
+          {result && typeof result === "object" && (
             <>
-              <Preview vi={vi} rows={rows} />
-              <button className="btn" onClick={clear}>
-                {t("Clear preview", "Xóa bản xem trước")}
-              </button>
+              <Notice vi={vi} mode={result.signed ? "verified" : "unsigned"} />
+              <Preview vi={vi} rows={result.credentials} />
             </>
+          )}
+          {result && (
+            <button className="btn" type="button" onClick={clear}>
+              {t("Clear preview", "Xóa bản xem trước")}
+            </button>
           )}
         </section>
       </div>
