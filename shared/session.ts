@@ -6,7 +6,14 @@ export interface WorkspaceData extends WorkSnapshot {
   actor: Actor;
   inbox: {
     pending: { source: "ticket" | "sop"; id: string; title: string }[];
-    links: { ticket: string; sop: string }[];
+    revision: number;
+    links: { ticket: string; sop: string; linkId: string }[];
+    history: {
+      ticket: string;
+      sop: string;
+      reason: "wrong_pair" | "duplicate" | "other";
+      at: string;
+    }[];
   } | null;
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only

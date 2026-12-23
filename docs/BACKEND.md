@@ -44,6 +44,14 @@ Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm m
 
 Trong tab Nhập dữ liệu mẫu, chủ nhóm gửi `sync` với `source` là `ticket` hoặc `sop`. Có thể thử `reverse: true` để đổi thứ tự nhận. Máy chủ chỉ đọc ba phiếu và năm quy trình cố định trong mã nguồn. Khi một lô bị gián đoạn, gửi lại cả lô. SQLite loại bản trùng theo nguồn và mã. Mỗi lần gửi thành công có nhật ký riêng.
 
-Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Bản thử chưa hỗ trợ sửa cặp ghép nhầm, nguồn thay đổi nội dung cùng mã hoặc kết nối ngoài. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
+Chọn hai bản ghi, kiểm tra và xác nhận trước khi gửi `link` với hai mã `ticket` và `sop`. Cùng một cặp chỉ được tính một lần. Cặp xung đột trả 409. Chỉ chủ nhóm xem hàng chờ và các cặp đã xác nhận. Khi ghép nhầm, chọn Gỡ liên kết, chọn lý do và xác nhận. Hai bản ghi trở về hàng chờ. Lịch sử giữ thời điểm, cặp cũ và lý do. Máy chủ kiểm tra mã liên kết riêng và phiên bản hàng chờ để chặn yêu cầu cũ. Cả `link` và `unlink` cần gửi `revision` hiện hành của inbox. Khi gỡ, gửi thêm `linkId` và `reason` thuộc một trong ba giá trị `wrong_pair`, `duplicate`, `other`. Chưa có nguồn ngoài hoặc cập nhật nội dung cùng mã. Liên kết không tạo đóng góp, cấp quyền hay công bố chứng nhận.
 
 Khi hủy lịch duyệt, gửi thêm trường `booking` lấy từ lịch hiện tại. Nếu người khác đã hủy và đặt lại lịch, mã cũ không thể xóa lịch mới.
+
+## Tranh chấp ghi và khôi phục
+
+Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử lại tối đa ba lần đối với tạo phiếu có mã yêu cầu, nhập nguồn mẫu và đăng xuất. Mỗi lần đều tải lại bản chụp và kiểm tra lại quyền. Sau 15 giây từ khi bắt đầu, dừng lên lịch thử tiếp khi phát hiện xung đột. Lệnh vẫn có thể trả 409. Khi đó tải lại và đối chiếu trước khi gửi lại. Lỗi mạng không rõ kết quả ghi không được thử lại tự động ở tầng lưu trữ.
+
+Chạy `npx vitest run tests/service.test.ts` để diễn tập ngoại tuyến bằng dữ liệu giả. Hàm `archive` chỉ nhận tệp mới có mã nhóm khớp trong bảng meta. Nhóm cũ vẫn đăng nhập được, chưa hỗ trợ lưu trữ ngoại tuyến nếu thiếu mã. Kiểm tra tổng kiểm giúp phát hiện hư hỏng ngẫu nhiên, không chứng thực nguồn. Chỉ dùng tệp nội bộ đáng tin trong thư mục riêng.
+
+Hàm `recover` tạo một tệp SQLite cách ly mới trên hệ thống hỗ trợ liên kết cứng. Chỉ phục hồi nội dung phiếu hiện tại và mã tác giả. Mọi phiếu chờ xét lại. Không mang theo quyền công bố, tài khoản, phiên, lời mời hay khóa. Không gắn tệp này vào ứng dụng. Chưa có sao lưu định kỳ, khôi phục toàn bộ lịch sử hoặc chuyển đổi dự phòng trên Vercel.

@@ -37,13 +37,13 @@ function derive(pass: unknown, salt: string): Promise<Buffer> {
     ),
   );
 }
-function init(db: DatabaseSync, org: string) {
-  db.exec(`CREATE TABLE meta (organization TEXT NOT NULL);
+function init(db: DatabaseSync, org: string, code: string) {
+  db.exec(`CREATE TABLE meta (organization TEXT NOT NULL, workspace_code TEXT NOT NULL);
  CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, normalized TEXT UNIQUE, role TEXT NOT NULL, salt TEXT NOT NULL, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, failures INTEGER DEFAULT 0, blockedUntil INTEGER DEFAULT 0);
  CREATE TABLE sessions (digest TEXT PRIMARY KEY, uid TEXT REFERENCES accounts(id), expiry INTEGER NOT NULL);
  CREATE TABLE invites (digest TEXT PRIMARY KEY, role TEXT NOT NULL, expiry INTEGER NOT NULL);
  CREATE TABLE auth_log (at TEXT,actor TEXT,action TEXT,target TEXT);`);
-  db.prepare("INSERT INTO meta VALUES (?)").run(org);
+  db.prepare("INSERT INTO meta VALUES (?,?)").run(org, code);
   initWork(db);
 }
 function log(db: DatabaseSync, actor: string, action: string, target: string) {
@@ -128,7 +128,7 @@ export async function execute(
       if (isAuth) {
         const name = field(input.name),
           normalized = name.toLowerCase();
-        if (a === "register") init(db, field(input.organization));
+        if (a === "register") init(db, field(input.organization), code);
         let actor: Actor;
         if (a === "login") {
           const user = db
@@ -224,7 +224,7 @@ export async function execute(
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
       let invite: string | undefined, credential;
-      if (a === "sync" || a === "link") {
+      if (a === "sync" || a === "link" || a === "unlink") {
         if (user.role !== "owner") fail("FORBIDDEN");
         intake(db, user, input);
         log(
@@ -366,6 +366,11 @@ export async function execute(
       "unshare",
       "revoke",
     ].includes(a),
+    (a === "create" &&
+      typeof input.requestId === "string" &&
+      input.requestId.length > 0) ||
+      a === "sync" ||
+      a === "logout",
   ).catch((e) => {
     if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "join")
       fail("INVALID_INVITE");

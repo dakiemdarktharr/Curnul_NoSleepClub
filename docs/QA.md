@@ -69,3 +69,10 @@ Vòng K tiếp theo chạy cục bộ đạt 60/60 Vitest và 14/14 Playwright. 
 ## Thử nhập mẫu
 
 Kiểm tra lô bị ngắt giữa chừng, mở lại SQLite, gửi đảo thứ tự, phát lại cùng cặp, xung đột giữa các cặp và quyền đọc chéo nhóm. Sau khi nhập cả hai nguồn và ghép T-01 với SOP-01, phải còn sáu bản ghi chờ và đúng một cặp kể cả khi nhập lại. Thử hủy rồi đặt lại lịch y hệt và hủy từ tab cũ. Máy chủ phải từ chối mã lịch cũ.
+
+## Sửa cặp, ghi đồng thời và phục hồi
+
+- Gỡ đúng cặp, kiểm tra hai bản ghi quay lại hàng chờ và lý do lưu trong lịch sử. Ghép lại cùng hai mã, thử lệnh gỡ từ tab cũ. Phải từ chối do mã liên kết và phiên bản cũ.
+- Mô phỏng hai lần ghi Blob cạnh tranh. Trường hợp thứ nhất cần giữ được lô SOP đã ghi và phiếu mới. Trường hợp thứ hai chủ nhóm đã đăng xuất giữa hai lần thử. Bản ghi muộn phải bị từ chối.
+- Thử nghiệm trực tiếp trên e90b581 với bốn yêu cầu tạo phiếu giả đồng thời cho một nhóm cho kết quả một lần thành công và ba phản hồi 409. Gửi lại tuần tự lưu đủ bốn. Phép thử nhỏ này chưa đánh giá năng lực tải doanh nghiệp.
+- Thử khôi phục sau khi thu hồi quyền và xóa thành viên. Kiểm tra mã nhóm nguồn, đích, tệp hỏng, chống ghi đè, số hàng, quyền chia sẻ, phiên cũ và tính toàn vẹn SQLite. So sánh nội dung tệp đang hoạt động trước và sau diễn tập.

@@ -38,6 +38,6 @@ Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kế
 
 ## Tiến độ K và mốc 3
 
-Đã có hai bộ dữ liệu cố định, hàng chờ bền vững, phát lại và ghép thủ công từng cặp. Trước khi nhận dữ liệu ngoài cần quản lý thay đổi cùng mã, sửa liên kết có lịch sử và thử gián đoạn trên kết nối được cấp phép.
+Đã có hai bộ dữ liệu cố định, hàng chờ bền vững, phát lại và ghép thủ công từng cặp và gỡ liên kết có lịch sử. Trước khi nhận dữ liệu ngoài cần quản lý thay đổi cùng mã, thử gián đoạn trên kết nối được cấp phép.
 
-Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Cần kiểm tra tranh chấp khi nhiều máy ghi, phục hồi sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.
+Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Đã thử phục hồi phiếu vào kho cách ly. Cần đo tải kéo dài khi nhiều máy ghi, phục hồi toàn hệ thống sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.

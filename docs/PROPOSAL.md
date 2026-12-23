@@ -14,7 +14,7 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 
 ## VI 02 · MVP và cách đánh giá
 ### Kiến trúc dự kiến
-Mỗi nhóm có SQLite riêng tại /#workspace. Chủ nhóm có thể giữ một lịch duyệt 30 phút cho mỗi phiếu đang chờ. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Chủ nhóm ghép thủ công phiếu và SOP từ hai nguồn mẫu, có thể nhập lại mà không nhân đôi kết quả. Mỗi nhóm tối đa 4 MiB và 50 tài khoản. Chỉ dùng dữ liệu giả.
+Mỗi nhóm có SQLite riêng tại /#workspace. Chủ nhóm có thể giữ một lịch duyệt 30 phút cho mỗi phiếu đang chờ. Máy chủ kiểm tra phiên, lời mời và vai trò khi xử lý bằng chứng. Trên Vercel, Blob riêng tư lưu bản chụp với ETag để phát hiện ghi đè đồng thời. Chủ nhóm ghép phiếu với SOP từ hai nguồn mẫu, gỡ cặp nhầm có lưu lý do và nhập lại không đếm trùng. Mỗi nhóm tối đa 4 MiB và 50 tài khoản. Chỉ dùng dữ liệu giả.
 ### AI chịu trách nhiệm gì?
 Danh mục cuộc thi có SmartBot và OCR SmartReader [1]. Máy chủ có bộ kết nối cho một câu hỏi mẫu, mặc định tắt, chờ tài liệu API và thông tin xác thực. Chưa gọi thật hay tích hợp OCR. So văn bản, luật, AI và AI kết hợp luật trên phủ định và ngoại lệ. Người kiểm tra quyết định.
 ### Phạm vi vòng 2
@@ -47,7 +47,7 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 
 ## EN 02 · MVP and evaluation
 ### Proposed architecture
-Each team has its own SQLite file at /#workspace. Owners can reserve one 30-minute review per pending item. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. Owners manually pair tickets and SOPs from two sample feeds. Replays preserve existing pairs. Each workspace allows 4 MiB and 50 accounts. Use synthetic records only.
+Each team has its own SQLite file at /#workspace. Owners can reserve one 30-minute review per pending item. The server checks sessions, invitations and roles for evidence workflows. On Vercel, private Blob storage uses ETags to detect concurrent updates. Owners pair sample tickets and SOPs, log corrections and replay imports without double counting. Each workspace allows 4 MiB and 50 accounts. Use synthetic records only.
 ### AI boundaries
 The contest lists SmartBot and SmartReader OCR [1]. The server adapter for one sample question is disabled pending API specifications and credentials. No live request or OCR integration yet. Compare text differences, rules, AI and AI with rules on negation and exceptions. Humans decide.
 ### Round two scope

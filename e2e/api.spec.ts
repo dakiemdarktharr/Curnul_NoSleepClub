@@ -225,11 +225,45 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     }
     for (const attempt of [1, 2]) {
       const linked = (
-        await success(request, { ...owner, action: 'link', ...pair })
+        await success(request, {
+          ...owner,
+          action: 'link',
+          ...pair,
+          revision: both.revision,
+        })
       ).workspace.inbox!
-      expect(linked.links).toEqual([pair])
+      expect(linked.links).toMatchObject([pair])
       expect(linked.pending.length).toBe(both.pending.length - 2)
     }
+    const snapshot = (await success(request, { action: 'state' })).workspace
+      .inbox!
+    const undo = {
+      action: 'unlink',
+      ...snapshot.links[0],
+      revision: snapshot.revision,
+      reason: 'wrong_pair',
+    }
+    await refused(member, { ...author, ...undo }, 403, 'FORBIDDEN')
+    const corrected = (await success(request, { ...owner, ...undo })).workspace
+      .inbox!
+    expect(corrected.pending).toHaveLength(both.pending.length)
+    expect(corrected.history[0]).toMatchObject({
+      ...pair,
+      reason: 'wrong_pair',
+    })
+    await refused(
+      request,
+      { ...owner, action: 'link', ...pair, revision: both.revision },
+      409,
+      'CONFLICT',
+    )
+    await success(request, {
+      ...owner,
+      action: 'link',
+      ...pair,
+      revision: corrected.revision,
+    })
+    await refused(request, { ...owner, ...undo }, 409, 'CONFLICT')
     expect(
       (await success(member, { action: 'state' })).workspace.inbox,
     ).toBeNull()

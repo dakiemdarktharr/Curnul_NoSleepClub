@@ -1,3 +1,5 @@
+import { DatabaseSync } from "node:sqlite";
+import { archive, recover } from "../server/recovery";
 import { it, expect, afterEach, vi } from "vitest";
 import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -236,8 +238,125 @@ it("rejects stale publication after permission is revoked then re-granted", asyn
   expect(result.credential?.name).toEqual("Demo member");
   expect(result.workspace!.items[0].shared).toBe(false);
   await act(m, "share");
+  const backup = await access(
+    admin.code,
+    false,
+    async (db) => {
+      expect(() => archive(db, "d".repeat(20))).toThrow("WORKSPACE_MISMATCH");
+      return archive(db, admin.code);
+    },
+    dir,
+  );
+  expect(backup.toString()).not.toContain(m.cookie);
+  expect(backup.toString()).not.toContain("Demo member");
+  await act(admin, "revoke");
   await admin.call("remove", { id: m.actor.id });
+  const active = join(dir, admin.code + ".sqlite");
+  const before = await readFile(active);
+  const output = join(dir, "quarantine.sqlite");
+  expect(() => recover(backup, "f".repeat(20), output)).toThrow(
+    "WORKSPACE_MISMATCH",
+  );
+  const damaged = Buffer.from(
+    backup.toString().replace("Synthetic", "Tampered"),
+  );
+  expect(() => recover(damaged, admin.code, output)).toThrow("INVALID_ARCHIVE");
+  expect(() => recover(backup, admin.code, active)).toThrow();
+  recover(backup, admin.code, output);
+  const restored = new DatabaseSync(output, { readOnly: true });
+  try {
+    expect(
+      restored.prepare("PRAGMA integrity_check").get()?.integrity_check,
+    ).toBe("ok");
+    expect(restored.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    expect(
+      restored
+        .prepare("SELECT name FROM sqlite_schema WHERE type='table'")
+        .all(),
+    ).toEqual([{ name: "recovered_items" }]);
+    expect(
+      restored.prepare("SELECT * FROM recovered_items").all(),
+    ).toMatchObject([
+      {
+        title: "Synthetic",
+        source: "T1",
+        evidence: "Fake",
+        role: "write",
+        version: 1,
+        state: "pending",
+        shared: 0,
+        confirmed: 0,
+        granted: 0,
+      },
+    ]);
+  } finally {
+    restored.close();
+  }
+  expect(await readFile(active)).toEqual(before);
+  const removed = await m.call("state");
+  expect(removed.body).toEqual({ ok: true, workspace: null });
   const after = await admin.call("state");
   if (!after.body.ok) throw Error();
   expect(after.body.workspace!.items[0].shared).toBe(false);
+}, 15000);
+
+it("replays only rejected writes on fresh snapshots and stops after revocation", async () => {
+  const dir = await directory(),
+    admin = await register(dir);
+  const file = join(dir, admin.code + ".sqlite");
+  let bytes = await readFile(file),
+    tag = 1;
+  vi.stubEnv("VERCEL", "1");
+  vi.stubEnv("BLOB_READ_WRITE_TOKEN", "mock-local");
+  vi.mocked(head).mockImplementation(
+    async () => ({ etag: String(tag) }) as never,
+  );
+  vi.mocked(get).mockImplementation(
+    async () =>
+      ({
+        statusCode: 200,
+        stream: new Response(Buffer.from(bytes)).body,
+        blob: { size: bytes.length },
+      }) as never,
+  );
+  const args = {
+    action: "create",
+    actorId: admin.actor.id,
+    sessionTag: admin.sessionTag,
+    title: "Concurrent",
+    role: "test",
+    source: "SYN",
+    evidence: "Synthetic",
+    requestId: crypto.randomUUID(),
+  };
+  vi.mocked(put)
+    .mockImplementationOnce(async () => {
+      await admin.call("sync", { source: "sop" });
+      bytes = await readFile(file);
+      tag++;
+      throw new BlobPreconditionFailedError();
+    })
+    .mockImplementationOnce(async (_key, body, options) => {
+      expect(options.ifMatch).toBe("2");
+      bytes = Buffer.from(body as Buffer);
+      tag++;
+      return {} as never;
+    });
+  const result = await execute(args, admin.cookie);
+  if (!result.body.ok) throw Error();
+  expect(result.body.workspace?.inbox?.pending).toHaveLength(5);
+  expect(result.body.workspace?.items).toHaveLength(1);
+  vi.mocked(put).mockImplementationOnce(async () => {
+    await admin.call("logout");
+    bytes = await readFile(file);
+    tag++;
+    throw new BlobPreconditionFailedError();
+  });
+  await expect(
+    execute(
+      { ...args, source: "OTHER", requestId: crypto.randomUUID() },
+      admin.cookie,
+    ),
+  ).rejects.toThrow("UNAUTHORIZED");
+  expect(put).toHaveBeenCalledTimes(3);
 }, 15000);

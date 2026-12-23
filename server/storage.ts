@@ -20,6 +20,30 @@ export async function access<T>(
   task: Operation<T>,
   localDir?: string,
   reserveAccess = false,
+  replaySafe = false,
+): Promise<T> {
+  // Only retry a rejected conditional write. Reopen from scratch and run the
+  // entire transaction including session and role checks against fresh state.
+  const began = Date.now();
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await once(code, create, task, localDir, reserveAccess);
+    } catch (error) {
+      if (!(error instanceof BlobPreconditionFailedError)) throw error;
+      if (!replaySafe || create || attempt >= 3 || Date.now() - began > 15000)
+        throw Error("CONFLICT");
+      await new Promise((resolve) =>
+        setTimeout(resolve, (50 + Math.random() * 200) * 2 ** attempt),
+      );
+    }
+  }
+}
+async function once<T>(
+  code: string,
+  create: boolean,
+  task: Operation<T>,
+  localDir: string | undefined,
+  reserveAccess: boolean,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
   const remote = !!process.env.VERCEL && !localDir;
@@ -95,10 +119,7 @@ export async function access<T>(
     return result;
   } catch (e) {
     if (e instanceof BlobNotFoundError) throw Error("INVALID_LOGIN");
-    if (
-      e instanceof BlobPreconditionFailedError ||
-      (e instanceof Error && /database is locked/.test(e.message))
-    )
+    if (e instanceof Error && /database is locked/.test(e.message))
       throw Error("CONFLICT");
     throw e;
   } finally {

@@ -8,3 +8,5 @@ test-results/
 *.local
 *.log
 *.tsbuildinfo
+*.sqlite*
+*.curnul-backup

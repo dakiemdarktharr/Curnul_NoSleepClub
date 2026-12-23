@@ -2,8 +2,10 @@ import { useId, useState } from "react";
 
 type Source = "ticket" | "sop";
 type Inbox = {
+  revision: number;
   pending: { source: Source; id: string; title: string }[];
-  links: { ticket: string; sop: string }[];
+  links: { ticket: string; sop: string; linkId: string }[];
+  history: { ticket: string; sop: string; reason: string; at: string }[];
 };
 type Props = {
   vi: boolean;
@@ -17,21 +19,35 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
   const [reverse, setReverse] = useState(false);
   const [selected, setSelected] = useState({ ticket: "", sop: "" });
   const [confirmed, setConfirmed] = useState("");
+  const [correction, setCorrection] = useState<{
+    key: string;
+    reason: string;
+    approved: boolean;
+  } | null>(null);
   const reverseId = useId();
   const confirmId = useId();
+  const unlinkId = useId();
   const pending = inbox?.pending ?? [];
   const links = inbox?.links ?? [];
+  const history = inbox?.history ?? [];
+  const revision = inbox?.revision;
+  const reasons = [
+    ["wrong_pair", t("Wrong pair", "Liên kết nhầm")],
+    ["duplicate", t("Duplicate", "Trùng lặp")],
+    ["other", t("Other", "Khác")],
+  ];
   const tickets = pending.filter((row) => row.source === "ticket");
   const sops = pending.filter((row) => row.source === "sop");
   const ticket = tickets.find((row) => row.id === selected.ticket);
   const sop = sops.find((row) => row.id === selected.sop);
   const pair =
     ticket && sop
-      ? JSON.stringify([ticket.id, ticket.title, sop.id, sop.title])
+      ? JSON.stringify([revision, ticket.id, ticket.title, sop.id, sop.title])
       : "";
 
   function sync(source: Source) {
     setConfirmed("");
+    setCorrection(null);
     send("sync", { source, reverse });
   }
 
@@ -119,7 +135,7 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
         )}
         {picker("ticket", tickets)}
         {picker("sop", sops)}
-        {ticket && sop && (
+        {ticket && sop && revision !== undefined && (
           <>
             <div className="ws-hint">
               <p>
@@ -149,7 +165,8 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
               disabled={busy || confirmed !== pair}
               onClick={() => {
                 setConfirmed("");
-                send("link", { ticket: ticket.id, sop: sop.id });
+                setCorrection(null);
+                send("link", { ticket: ticket.id, sop: sop.id, revision });
               }}
             >
               {t("Link records", "Liên kết bản ghi")}
@@ -162,9 +179,117 @@ export default function Intake({ vi, inbox, send, busy }: Props) {
         <h2>
           {t("Confirmed links", "Liên kết đã xác nhận")} · {links.length}
         </h2>
-        {links.map((link) => (
-          <p key={JSON.stringify([link.ticket, link.sop])} className="ws-event">
-            Ticket <code>{link.ticket}</code> ↔ SOP <code>{link.sop}</code>
+        {links.map(({ ticket, sop, linkId }) => {
+          const key = JSON.stringify([revision, linkId, ticket, sop]);
+          const label = `${ticket} ↔ ${sop}`;
+          const edit = correction?.key === key ? correction : null;
+          return (
+            <div key={key} className="ws-event ws-stack">
+              <div className="ws-row">
+                <b>
+                  Ticket <code>{ticket}</code> ↔ SOP <code>{sop}</code>
+                </b>
+                <button
+                  type="button"
+                  className="btn"
+                  aria-expanded={!!edit}
+                  disabled={!linkId || revision === undefined}
+                  aria-label={
+                    edit
+                      ? t("Cancel", "Hủy")
+                      : t(`Unlink ${label}`, `Gỡ liên kết ${label}`)
+                  }
+                  onClick={() => {
+                    setConfirmed("");
+                    setCorrection(
+                      edit ? null : { key, reason: "", approved: false },
+                    );
+                  }}
+                >
+                  {edit ? t("Cancel", "Hủy") : t("Unlink", "Gỡ liên kết")}
+                </button>
+              </div>
+              {edit && (
+                <>
+                  <label>
+                    {t("Reason", "Lý do")}
+                    <select
+                      name="reason"
+                      aria-label={t("Reason", "Lý do")}
+                      value={edit.reason}
+                      onChange={(e) =>
+                        setCorrection({
+                          key,
+                          reason: e.target.value,
+                          approved: false,
+                        })
+                      }
+                    >
+                      <option value="">
+                        {t("Choose a reason", "Chọn lý do")}
+                      </option>
+                      {reasons.map(([value, text]) => (
+                        <option key={value} value={value}>
+                          {text}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <div className="ws-row">
+                    <input
+                      id={unlinkId}
+                      type="checkbox"
+                      disabled={!edit.reason}
+                      checked={edit.approved}
+                      onChange={(e) =>
+                        setCorrection({ ...edit, approved: e.target.checked })
+                      }
+                    />
+                    <label htmlFor={unlinkId}>
+                      {t(
+                        `I confirm unlinking ${label}.`,
+                        `Tôi xác nhận gỡ liên kết ${label}.`,
+                      )}
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn ws-danger"
+                    disabled={busy || !edit.reason || !edit.approved}
+                    onClick={() => {
+                      setCorrection(null);
+                      setConfirmed("");
+                      send("unlink", {
+                        ticket,
+                        sop,
+                        linkId,
+                        revision,
+                        reason: edit.reason,
+                      });
+                    }}
+                  >
+                    {t("Confirm unlink", "Xác nhận gỡ")}
+                  </button>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </section>
+
+      <section className="panel ws-box">
+        <h2>
+          {t("Unlink history", "Lịch sử gỡ liên kết")} · {history.length}
+        </h2>
+        {history.map(({ ticket, sop, at, reason }, i) => (
+          <p className="ws-event" key={i}>
+            <code>{ticket}</code> ↔ <code>{sop}</code> ·{" "}
+            {reasons.find(([value]) => value === reason)?.[1] ??
+              t("Unknown reason", "Chưa rõ lý do")}{" "}
+            ·{" "}
+            <time dateTime={at}>
+              {new Date(at).toLocaleString(vi ? "vi-VN" : "en-US")}
+            </time>
           </p>
         ))}
       </section>
