@@ -2,7 +2,13 @@ import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir, homedir } from "node:os";
-import { BlobPreconditionFailedError, get, put } from "@vercel/blob";
+import {
+  BlobPreconditionFailedError,
+  BlobNotFoundError,
+  get,
+  head,
+  put,
+} from "@vercel/blob";
 
 const limit = 4 * 1024 * 1024;
 type Operation<T> = (db: DatabaseSync) => Promise<T>;
@@ -33,10 +39,14 @@ export async function access<T>(
   try {
     let etag: string | undefined;
     if (remote && !create) {
+      // Obtain the origin ETag before reading. If a writer intervenes, the
+      // subsequent ifMatch fails, even when the download sees the new file.
+      const metadata = await head(key);
+      etag = metadata.etag;
       const response = await get(key, { access: "private", useCache: false });
       if (!response || response.statusCode !== 200)
         throw Error("INVALID_LOGIN");
-      etag = response.blob.etag;
+
       if (!etag || response.blob.size > limit) throw Error("UNAVAILABLE");
       await writeFile(
         path,
@@ -84,6 +94,7 @@ export async function access<T>(
     }
     return result;
   } catch (e) {
+    if (e instanceof BlobNotFoundError) throw Error("INVALID_LOGIN");
     if (
       e instanceof BlobPreconditionFailedError ||
       (e instanceof Error && /database is locked/.test(e.message))

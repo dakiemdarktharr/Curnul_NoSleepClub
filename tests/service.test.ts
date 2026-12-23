@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execute } from "../server/service";
 import { access } from "../server/storage";
-import { get, put, BlobPreconditionFailedError } from "@vercel/blob";
+import { get, head, put, BlobPreconditionFailedError } from "@vercel/blob";
 vi.mock("@vercel/blob", () => ({
   get: vi.fn(),
+  head: vi.fn(),
+  BlobNotFoundError: class extends Error {},
   put: vi.fn(),
   BlobPreconditionFailedError: class extends Error {},
 }));
@@ -166,12 +168,13 @@ it("does not overwrite a newer remote snapshot or use stale cached permissions",
   await access(code, true, async (db) =>
     db.exec("CREATE TABLE t (v integer); INSERT INTO t VALUES (1)"),
   );
+  vi.mocked(head).mockResolvedValue({ etag: "first" } as never);
   vi.mocked(get).mockImplementation(
     async () =>
       ({
         statusCode: 200,
         stream: new Response(Buffer.from(bytes)).body,
-        blob: { etag: "first", size: bytes.length },
+        blob: { etag: "download-tag", size: bytes.length },
       }) as never,
   );
   const read = () =>
