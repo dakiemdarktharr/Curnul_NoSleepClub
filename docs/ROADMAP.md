@@ -65,3 +65,7 @@ Máy chủ giới hạn người duyệt theo từng phiếu được giao và k
 ## Phiên đăng nhập và lời mời
 
 Người dùng có thể xem và thu hồi phiên của mình, đổi mật khẩu và đăng nhập lại. Chủ nhóm có thể hủy lời mời chưa dùng. Để qua mốc 2 cần kiểm tra với nhà cung cấp danh tính của đơn vị, quy trình thu hồi nhân sự, xử lý mất quyền truy cập và diễn tập độc lập.
+
+## Mã khôi phục tài khoản
+
+Giai đoạn 2 đã có mã dự phòng do người dùng tạo trước khi mất mật khẩu. Chưa có bằng chứng xác minh lại danh tính khi mất cả hai, cảnh báo ngoài phiên hoặc đánh giá quy trình khôi phục của tổ chức. Cần thử cùng cơ chế xác thực nhiều yếu tố trước khi mở cho nhân viên thật.

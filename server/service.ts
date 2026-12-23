@@ -1,3 +1,10 @@
+import {
+  consumeRecovery,
+  usesActiveCode,
+  issueRecovery,
+  recoveryExpiry,
+  revokeRecovery,
+} from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
 import { planReviews } from "./planReviews.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
@@ -71,6 +78,19 @@ function derive(pass: unknown, salt: string): Promise<Buffer> {
     ),
   );
 }
+async function replacePassword(
+  db: DatabaseSync,
+  uid: string,
+  password: unknown,
+) {
+  const salt = random(16);
+  const secret = await derive(password, salt);
+  db.prepare(
+    "UPDATE accounts SET salt=?,secret=?,failures=0,blockedUntil=0 WHERE id=?",
+  ).run(salt, secret.toString("hex"), uid);
+  db.prepare("DELETE FROM sessions WHERE uid=?").run(uid);
+  revokeRecovery(db, uid);
+}
 function init(db: DatabaseSync, org: string, code: string) {
   db.exec(`CREATE TABLE meta (organization TEXT NOT NULL, workspace_code TEXT NOT NULL);
  CREATE TABLE accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, normalized TEXT UNIQUE, role TEXT NOT NULL, salt TEXT NOT NULL, secret TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, failures INTEGER DEFAULT 0, blockedUntil INTEGER DEFAULT 0);
@@ -100,9 +120,11 @@ function view(
 ): WorkspaceData {
   const admin = actor.role === "owner";
   const visible = snapshot(db, actor);
+  const recoveryExpires = recoveryExpiry(db, actor.id);
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
+    ...(recoveryExpires === undefined ? {} : { recoveryExpires }),
     ...(admin
       ? {
           activeInviteCount: Number(
@@ -145,7 +167,8 @@ export async function execute(
   dir?: string,
 ): Promise<Result> {
   const a = input.action;
-  const isAuth = a === "register" || a === "login" || a === "join";
+  const isAuth =
+    a === "register" || a === "login" || a === "join" || a === "recover";
   if (typeof a !== "string") return fail("INVALID_INPUT");
   const token = a === "join" ? String(input.invite ?? "").trim() : cookie;
   const [scope, secret, extra] = token.split(".");
@@ -159,21 +182,46 @@ export async function execute(
       return { body: { ok: true, workspace: null } };
     return fail("UNAUTHORIZED");
   }
+  if (a === "recover") {
+    validatePassword(input.newPassword);
+    if (typeof input.code !== "string") fail("INVALID_RECOVERY");
+  }
   const code =
     a === "register"
       ? random(10)
-      : a === "login"
+      : a === "login" || a === "recover"
         ? String(input.code ?? "")
             .trim()
             .toLowerCase()
         : scope;
   if (!/^[a-f0-9]{20}$/.test(code))
-    return fail(a === "join" ? "INVALID_INVITE" : "INVALID_LOGIN");
+    return fail(
+      a === "recover"
+        ? "INVALID_RECOVERY"
+        : a === "join"
+          ? "INVALID_INVITE"
+          : "INVALID_LOGIN",
+    );
   const result = await access<Result>(
     code,
     a === "register",
     async (db) => {
       const now = Date.now();
+      if (a === "recover") {
+        const account = consumeRecovery(db, input.name, input.recoveryCode);
+        // Only a valid one-use code permits a comparison. Return the same
+        // refusal for either reused secret and roll back the pending deletion.
+        const newPassword = input.newPassword as string;
+        const candidate = await derive(newPassword, account.salt);
+        if (
+          timingSafeEqual(candidate, account.secret) ||
+          newPassword.trim().toLowerCase() === account.code
+        )
+          fail("INVALID_RECOVERY");
+        await replacePassword(db, account.id, newPassword);
+        log(db, account.name, a, "");
+        return { body: { ok: true, workspace: null } };
+      }
       if (isAuth) {
         const name = field(input.name),
           normalized = name.toLowerCase();
@@ -313,7 +361,12 @@ export async function execute(
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
-      if (a === "changePassword") {
+      if (a === "revokeRecovery") {
+        revokeRecovery(db, user.id);
+        log(db, user.name, a, "");
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
+      if (a === "changePassword" || a === "issueRecovery") {
         const account = db
           .prepare(
             "SELECT salt,secret,failures,blockedUntil FROM accounts WHERE id=? AND enabled=1",
@@ -322,21 +375,34 @@ export async function execute(
         if (Number(account.blockedUntil) > now) fail("RATE_LIMITED");
         const { currentPassword, newPassword } = input;
         validatePassword(currentPassword);
-        validatePassword(newPassword);
-        if (Buffer.from(currentPassword).equals(Buffer.from(newPassword)))
-          fail("INVALID_INPUT");
+        if (a === "changePassword") {
+          validatePassword(newPassword);
+          if (Buffer.from(currentPassword).equals(Buffer.from(newPassword)))
+            fail("INVALID_INPUT");
+        }
         const key = await derive(currentPassword, String(account.salt));
         if (!timingSafeEqual(key, Buffer.from(String(account.secret), "hex"))) {
           // Return a normal result to commit the failure counter before responding.
           failedPassword(db, user.id, Number(account.failures));
           return { body: { ok: false, error: "INVALID_LOGIN" } };
         }
-        const salt = random(16);
-        const secret = await derive(newPassword, salt);
-        db.prepare(
-          "UPDATE accounts SET salt=?,secret=?,failures=0,blockedUntil=0 WHERE id=?",
-        ).run(salt, secret.toString("hex"), user.id);
-        db.prepare("DELETE FROM sessions WHERE uid=?").run(user.id);
+        if (a === "issueRecovery") {
+          const recoveryCode = issueRecovery(db, user.id);
+          db.prepare(
+            "UPDATE accounts SET failures=0,blockedUntil=0 WHERE id=?",
+          ).run(user.id);
+          log(db, user.name, a, "");
+          return {
+            body: {
+              ok: true,
+              workspace: view(db, user, code, cookie),
+              recoveryCode,
+            },
+          };
+        }
+        if (usesActiveCode(db, user.id, newPassword as string))
+          fail("INVALID_INPUT");
+        await replacePassword(db, user.id, newPassword);
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
@@ -483,6 +549,7 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          revokeRecovery(db, id);
           removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
             invalidateVotes(db, id);
@@ -565,6 +632,8 @@ export async function execute(
     [
       "logout",
       "changePassword",
+      "recover",
+      "revokeRecovery",
       "revokeOthers",
       "revokeInvites",
       "revokeSession",
@@ -590,6 +659,8 @@ export async function execute(
       a === "import" ||
       a === "logout",
   ).catch((e) => {
+    if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "recover")
+      fail("INVALID_RECOVERY");
     if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "join")
       fail("INVALID_INVITE");
     if (e instanceof Error && e.message === "INVALID_LOGIN" && !isAuth)

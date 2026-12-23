@@ -142,4 +142,8 @@ Trên hai phiên Chromium ở 375 px, thử đặt vai trò ngay lúc thêm lạ
 
 Dùng hai trình duyệt và một tab cùng hồ sơ. Hủy hộp thoại thu hồi rồi kiểm tra phiên vẫn còn. Thu hồi từng phiên, thu hồi tất cả phiên khác và đổi mật khẩu. Kiểm tra phiên bị hủy không đọc lại được dữ liệu, phản hồi state không ghi cookie, tab cùng hồ sơ thoát và mật khẩu cũ bị từ chối. Hủy lời mời trước khi tham gia, thử dùng lại và kiểm tra tài khoản đang hoạt động. Tắt trace, ảnh và video cho ca đăng nhập.
 
-Playwright dùng hai tiến trình preview trên 127.0.0.1. Bộ kiểm thử phiên chạy ở cổng 4174 để không dùng chung bộ đếm với các kịch bản còn lại ở 4173. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
+Playwright dùng ba tiến trình preview trên 127.0.0.1. Bộ kiểm thử phiên chạy ở cổng 4174 và khôi phục ở 4175 để không dùng chung bộ đếm với các kịch bản còn lại ở 4173. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
+
+## Mã khôi phục tài khoản
+
+Ở 375 px, thử tạo mã, ẩn mã và tạo lại. Kiểm tra lần đọc sau không trả mã rõ, mã cũ bị từ chối, mã mới sử dụng đúng một lần. Kiểm tra trình duyệt khôi phục chưa đăng nhập, phiên cũ hết hiệu lực, mật khẩu cũ không dùng được và mật khẩu mới đăng nhập được. Dùng mã giả trong bộ nhớ, tắt ảnh, trace và video. Thử hai lần sử dụng đồng thời, lỗi ghi, hết hạn, đổi vai trò và khôi phục sang nhóm mới. Không đưa mã vào nhật ký kiểm thử.

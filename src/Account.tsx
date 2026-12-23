@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from "react";
 import type { WorkspaceData } from "../shared/session";
+import { RecoverySettings } from "./Recovery";
 import "./account.css";
 
 type Props = {
@@ -7,9 +8,18 @@ type Props = {
   data: WorkspaceData;
   busy: boolean;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
+  recoveryCode: string;
+  hideRecovery: () => void;
 };
 
-export default function Account({ vi, data, busy, send }: Props) {
+export default function Account({
+  vi,
+  data,
+  busy,
+  send,
+  recoveryCode,
+  hideRecovery,
+}: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [issue, setIssue] = useState<"different" | "match" | "length">();
   const description = useId();
@@ -174,10 +184,19 @@ export default function Account({ vi, data, busy, send }: Props) {
           )}
         </section>
       )}
+      <RecoverySettings
+        vi={vi}
+        expires={data.recoveryExpires}
+        busy={busy}
+        send={send}
+        code={recoveryCode}
+        hide={hideRecovery}
+      />
       <section className="panel ws-box ws-stack">
         <h2>{t("Password settings", "Cài đặt mật khẩu")}</h2>
         <p className="ws-hint">{signOut}</p>
         <form
+          method="post"
           className="ws-stack"
           onSubmit={change}
           onInput={() => setIssue(undefined)}

@@ -47,3 +47,9 @@ Chủ nhóm mở mục Lên lịch duyệt, chọn một ca 30 phút, các phi�
 ## Phiên đăng nhập và lời mời
 
 Đăng nhập bằng tên giả, lưu mã nhóm rồi mở Tài khoản. Mở thêm cửa sổ riêng tư và đăng nhập lại. Quay về phiên đầu, tải lại và thu hồi phiên thứ hai. Khi trở lại cửa sổ riêng tư, kiểm tra trạng thái đăng xuất. Đổi mật khẩu yêu cầu đăng nhập lại trên mọi thiết bị. Nếu có lời mời không còn kiểm soát, chủ nhóm có thể hủy toàn bộ lời mời chưa dùng. Rà riêng danh sách thành viên đã tham gia. Chưa có khôi phục qua email, MFA hoặc xác minh nhân viên.
+
+## Mã khôi phục tài khoản
+
+Trong Tài khoản, nhập mật khẩu hiện tại để tạo mã trước khi mất quyền truy cập. Cất mã ở nơi riêng, tách khỏi mật khẩu và mã nhóm. Curnul chỉ hiển thị mã một lần. Lưu riêng tên hiển thị và mã nhóm. Khi cần, mở Khôi phục tài khoản, nhập ba thông tin này và đặt mật khẩu mới. Đăng nhập lại, tạo mã dự phòng mới và kiểm tra danh sách phiên. Chủ nhóm cần rà thêm lời mời chưa dùng và danh sách người tham gia nếu nghi tài khoản bị người khác sử dụng.
+
+Mã hết hạn sau 30 ngày. Mã cũ mất hiệu lực khi tạo mã khác, chủ động thu hồi, đổi hoặc đặt lại mật khẩu, thay đổi vai trò toàn nhóm hoặc bị gỡ khỏi nhóm. Nếu mất cả mật khẩu và mã, bản thử chưa có kênh xác minh khác. Không gửi mã cho người hỗ trợ.

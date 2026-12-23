@@ -182,3 +182,11 @@ Phản hồi workspace trả `sessions` của chính người đang đăng nhậ
 - Chỉ chủ nhóm nhận activeInviteCount và gọi được `revokeInvites`. Thao tác này hủy toàn bộ lời mời chưa dùng của nhóm. Đổi mật khẩu không tự hủy lời mời. Các tài khoản đã tham gia vẫn cần được rà riêng.
 
 Máy chủ từ chối phiên đã thu hồi ở lần yêu cầu kế tiếp. Tab đã mở có thể giữ dữ liệu từng tải tới khi kiểm tra lại. Không có cơ chế xóa bản sao trên thiết bị từ xa. Phản hồi state không đặt cookie để tránh xóa phiên đăng nhập mới từ tab khác. Đối chiếu [hướng dẫn xác thực OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html) và [quản lý phiên OWASP](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
+
+## Mã khôi phục tài khoản
+
+Mọi vai trò có thể gọi `issueRecovery` kèm currentPassword. Kiểm tra phiên và mật khẩu hiện tại, dùng chung bộ đếm sai với đăng nhập. Tạo 32 byte ngẫu nhiên và trả recoveryCode đúng một lần. Bảng account_recovery được tạo khi cần, chỉ lưu mã tài khoản, giá trị băm có tiền tố riêng và thời hạn. Lần đọc sau chỉ trả recoveryExpires của người đang đăng nhập nếu mã còn hạn. Có thể gọi `revokeRecovery` để thu hồi.
+
+`recover` nhận code của nhóm, name, recoveryCode và newPassword. Kiểm tra tài khoản đang hoạt động và mã còn hạn. Tiêu thụ mã, cập nhật mật khẩu, đặt lại bộ đếm sai và xóa phiên trong một giao dịch. Không tự đăng nhập, không thay cookie của trình duyệt. Khi lỗi ghi, không tự gửi lại yêu cầu. Mã sai, hết hạn, đã dùng hoặc không có tài khoản đều trả INVALID_RECOVERY. Giới hạn yêu cầu tại API tính theo tiến trình, chưa có bộ đếm phân tán. Bản sao lưu mới loại dữ liệu mã trước khi đóng gói. Khôi phục sang nhóm mới cũng xóa bảng mã về rỗng.
+
+Tham chiếu [NIST SP 800-63B, mục 4.2.1.1](https://pages.nist.gov/800-63-4/sp800-63b.html) và [OWASP Forgot Password](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html). Thời hạn 30 ngày là lựa chọn thử nghiệm của Curnul. Chưa có kênh báo ngoài phiên, cấp lại tự động sau khi sử dụng hoặc xác minh danh tính ở đơn vị. Chưa đánh giá tuân thủ tiêu chuẩn.

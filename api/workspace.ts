@@ -4,6 +4,7 @@ const status: Record<string, number> = {
   INVALID_INPUT: 400,
   INVALID_STATE: 409,
   INVALID_LOGIN: 401,
+  INVALID_RECOVERY: 401,
   INVALID_INVITE: 403,
   NAME_TAKEN: 409,
   FORBIDDEN: 403,
@@ -20,7 +21,17 @@ const status: Record<string, number> = {
 };
 const buckets = new Map<string, { time: number; hits: number }>();
 function checkBurst(req: IncomingMessage, action: unknown) {
-  if (!["login", "register", "join", "changePassword"].includes(String(action))) return;
+  if (
+    ![
+      "login",
+      "register",
+      "join",
+      "changePassword",
+      "issueRecovery",
+      "recover",
+    ].includes(String(action))
+  )
+    return;
   const key = String(
     process.env.VERCEL
       ? req.headers["x-vercel-forwarded-for"] || "unknown"

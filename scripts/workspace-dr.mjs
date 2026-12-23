@@ -151,8 +151,17 @@ async function run(stage) {
     let counts
     try {
       counts = check(db, code)
+      db.exec('PRAGMA secure_delete=ON')
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='account_recovery'",
+          )
+          .get()
+      )
+        db.exec('DELETE FROM account_recovery')
       db.exec(
-        `PRAGMA secure_delete=ON; DELETE FROM sessions; DELETE FROM invites; DELETE FROM work_retries;
+        `DELETE FROM sessions; DELETE FROM invites; DELETE FROM work_retries;
          UPDATE accounts SET salt='',secret='',enabled=0 WHERE role<>'owner'; VACUUM`,
       )
       check(db, code)

@@ -132,7 +132,8 @@ const ref = (w: WorkspaceData) => {
   return { id: i.id, version: i.version, revision: i.history.length }
 }
 it('restores an isolated operational workspace, preserving history and retiring existing authorities', async () => {
-  const { owner, auth, dir, file, replacement, backup, restore } = await setup()
+  const { owner, auth, dir, file, password, replacement, backup, restore } =
+    await setup()
   const invite = async (role: string) =>
     (await owner.call('invite', { role })).invite
   const reviewer = await auth({
@@ -197,6 +198,8 @@ it('restores an isolated operational workspace, preserving history and retiring 
     decision: 'same',
     clause: 1,
   })
+  await owner.call('issueRecovery', { currentPassword: password })
+  expect(owner.w.recoveryExpires).toBeGreaterThan(Date.now())
   const before = readFileSync(file())
   backup()
   const fresh = restore()
@@ -204,6 +207,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
   const db = new DatabaseSync(file(fresh), { readOnly: true })
   try {
     for (const table of [
+      'account_recovery',
       'sessions',
       'invites',
       'work_retries',

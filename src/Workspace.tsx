@@ -20,10 +20,11 @@ import type { Item, WorkAction } from "../shared/work";
 import "./workspace.css";
 
 type Props = { vi: boolean; onDemo: () => void; toggleLanguage: () => void };
-type Auth = "login" | "register" | "join";
+type Auth = "login" | "register" | "join" | "recover";
 import type { ImportStats } from "../shared/import";
 import AssessmentPanel from "./Assessment";
 import Account from "./Account";
+import { RecoverForm } from "./Recovery";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
@@ -60,6 +61,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const recoveryEpoch = useRef(0);
+  const hideRecovery = useCallback(() => {
+    recoveryEpoch.current++;
+    setRecoveryCode("");
+  }, []);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
   const lock = useRef(false);
@@ -73,6 +80,18 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    RECOVERY_PASSWORD: t(
+      "Choose a new password different from your old password and recovery code.",
+      "Hãy chọn mật khẩu mới khác mật khẩu cũ và mã khôi phục.",
+    ),
+    INVALID_RECOVERY: t(
+      "Recovery failed. Check the workspace, name, recovery code and new password.",
+      "Không thể khôi phục. Hãy kiểm tra mã không gian, tên, mã khôi phục và mật khẩu mới.",
+    ),
+    RECOVERY_UNCONFIRMED: t(
+      "Recovery code generation unconfirmed. Check your account and generate a replacement if needed.",
+      "Chưa xác nhận được việc tạo mã khôi phục. Hãy kiểm tra tài khoản và tạo mã thay thế nếu cần.",
+    ),
     PASSWORD_UNCONFIRMED: t(
       "Password change unconfirmed. Check sign-in before retrying.",
       "Chưa xác nhận được việc đổi mật khẩu. Hãy kiểm tra đăng nhập trước khi thử lại.",
@@ -155,8 +174,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const request = useCallback(
     async (action: string, input: Record<string, unknown> = {}) => {
       if (lock.current) return false;
+      hideRecovery();
+      const issuedAt = recoveryEpoch.current;
       const refreshing = action === "state";
+      const checksPassword =
+        action === "changePassword" || action === "issueRecovery";
       const accountMutation = [
+        "issueRecovery",
+        "revokeRecovery",
+        "recover",
         "changePassword",
         "revokeSession",
         "revokeOthers",
@@ -265,28 +291,55 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           setError(
             action === "logout" && result.error !== "UNAUTHORIZED"
               ? "LOGOUT_FAILED"
-              : action === "changePassword" && result.error === "INVALID_LOGIN"
-                ? "PASSWORD_INVALID"
-                : action === "changePassword" && result.error === "RATE_LIMITED"
-                  ? "PASSWORD_LIMITED"
-                  : result.error || "UNAVAILABLE",
+              : action === "recover" && result.error === "INVALID_INPUT"
+                ? "RECOVERY_PASSWORD"
+                : checksPassword && result.error === "INVALID_LOGIN"
+                  ? "PASSWORD_INVALID"
+                  : checksPassword && result.error === "RATE_LIMITED"
+                    ? "PASSWORD_LIMITED"
+                    : result.error || "UNAVAILABLE",
           );
           return false;
         }
         const next = result.workspace;
+        if (
+          action === "issueRecovery" &&
+          (!next ||
+            !result.recoveryCode ||
+            !/^[a-f0-9]{64}$/.test(result.recoveryCode))
+        )
+          throw Error("UNAVAILABLE");
         if (current?.sessionTag !== next?.sessionTag || !next) clear();
         identity.current = next
           ? { actorId: next.actor.id, sessionTag: next.sessionTag }
           : null;
         if (
-          ["logout", "login", "register", "join", "changePassword"].includes(
-            action,
-          )
+          [
+            "logout",
+            "login",
+            "register",
+            "join",
+            "changePassword",
+            "recover",
+          ].includes(action)
         ) {
           logoutIdentity.current = null;
           channel.current?.postMessage("session");
         }
         if (action !== "logout") setData(next);
+        if (action === "issueRecovery" || action === "revokeRecovery") {
+          channel.current?.postMessage("recovery");
+          if (
+            action === "issueRecovery" &&
+            result.recoveryCode &&
+            current &&
+            current.sessionTag === next?.sessionTag &&
+            activePanel.current === "account" &&
+            issuedAt === recoveryEpoch.current &&
+            !document.hidden
+          )
+            setRecoveryCode(result.recoveryCode);
+        }
         if (action === "profile" && next) setPanel("profile");
         if (action === "assessment" && next) setPanel("assessment");
         if (result.wallet) {
@@ -321,9 +374,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           clear();
           logoutIdentity.current = null;
           uncertain =
-            action === "changePassword"
-              ? "PASSWORD_UNCONFIRMED"
-              : "REVOCATION_UNCONFIRMED";
+            action === "issueRecovery"
+              ? "RECOVERY_UNCONFIRMED"
+              : action === "changePassword" || action === "recover"
+                ? "PASSWORD_UNCONFIRMED"
+                : "REVOCATION_UNCONFIRMED";
           channel.current?.postMessage("session");
           return false;
         }
@@ -371,7 +426,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           workspaceRoot.current.style.removeProperty("visibility");
       }
     },
-    [],
+    [hideRecovery],
   );
   useEffect(() => {
     mounted.current = true;
@@ -385,6 +440,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       bus.onmessage = (event) => {
         if (event.data === "invites") {
           setInvite("");
+          return;
+        }
+        hideRecovery();
+        if (event.data === "recovery") {
+          if (identity.current && activePanel.current === "account") refresh();
           return;
         }
         setData(null);
@@ -401,11 +461,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       else void request("state");
     };
     const visible = () => {
+      hideRecovery();
       if (!document.hidden && identity.current) refresh();
     };
     // Hide a cached page until the server confirms the session. Keep the
     // mounted form nodes so returning to a valid session preserves drafts.
     const hideCached = (event: PageTransitionEvent) => {
+      hideRecovery();
       if (event.persisted && workspaceRoot.current)
         workspaceRoot.current.style.visibility = "hidden";
     };
@@ -425,7 +487,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       window.removeEventListener("pagehide", hideCached);
       window.removeEventListener("pageshow", restore);
     };
-  }, [request]);
+  }, [request, hideRecovery]);
   useEffect(() => {
     if (error) notice.current?.focus();
   }, [error]);
@@ -454,6 +516,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     login: t("Sign in", "Đăng nhập"),
     register: t("Create workspace", "Tạo không gian"),
     join: t("Join by invite", "Nhận lời mời"),
+    recover: t("Recover account", "Khôi phục tài khoản"),
   };
   const roles = {
     owner: t("Owner", "Chủ sở hữu"),
@@ -1007,7 +1070,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ? t("Working…", "Đang xử lý…")
             : feedback === "logout"
               ? t("Signed out", "Đã đăng xuất")
-              : feedback === "changePassword"
+              : feedback === "changePassword" || feedback === "recover"
                 ? t(
                     "Password changed. Sign in again.",
                     "Đã đổi mật khẩu. Vui lòng đăng nhập lại.",
@@ -1052,61 +1115,70 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     </label>
                   ))}
                 </div>
-                <form key={mode} onSubmit={submit(mode)} className="ws-stack">
-                  {mode === "register" ? (
+                {mode === "recover" ? (
+                  <RecoverForm vi={vi} send={request} busy={busy} />
+                ) : (
+                  <form
+                    method="post"
+                    key={mode}
+                    onSubmit={submit(mode)}
+                    className="ws-stack"
+                  >
+                    {mode === "register" ? (
+                      <label>
+                        {t("Organization", "Tổ chức")}
+                        <input
+                          required
+                          name="organization"
+                          minLength={2}
+                          maxLength={50}
+                        />
+                      </label>
+                    ) : mode === "join" ? (
+                      <label>
+                        {t("Invitation code", "Mã mời")}
+                        <input name="invite" autoComplete="off" required />
+                      </label>
+                    ) : (
+                      <label>
+                        {t("Workspace code", "Mã không gian")}
+                        <input
+                          name="code"
+                          required
+                          pattern="[0-9a-fA-F]{20}"
+                          placeholder={t("20 characters", "20 ký tự")}
+                        />
+                      </label>
+                    )}
                     <label>
-                      {t("Organization", "Tổ chức")}
+                      {t("Display name", "Tên hiển thị")}
                       <input
                         required
-                        name="organization"
+                        name="name"
+                        autoComplete="username"
                         minLength={2}
                         maxLength={50}
                       />
                     </label>
-                  ) : mode === "join" ? (
                     <label>
-                      {t("Invitation code", "Mã mời")}
-                      <input name="invite" autoComplete="off" required />
-                    </label>
-                  ) : (
-                    <label>
-                      {t("Workspace code", "Mã không gian")}
+                      {t(
+                        "Password (12–128 characters)",
+                        "Mật khẩu (12–128 ký tự)",
+                      )}
                       <input
-                        name="code"
                         required
-                        pattern="[0-9a-fA-F]{20}"
-                        placeholder={t("20 characters", "20 ký tự")}
+                        name="password"
+                        type="password"
+                        minLength={12}
+                        maxLength={128}
+                        autoComplete={
+                          mode === "login" ? "current-password" : "new-password"
+                        }
                       />
                     </label>
-                  )}
-                  <label>
-                    {t("Display name", "Tên hiển thị")}
-                    <input
-                      required
-                      name="name"
-                      autoComplete="username"
-                      minLength={2}
-                      maxLength={50}
-                    />
-                  </label>
-                  <label>
-                    {t(
-                      "Password (12–128 characters)",
-                      "Mật khẩu (12–128 ký tự)",
-                    )}
-                    <input
-                      required
-                      name="password"
-                      type="password"
-                      minLength={12}
-                      maxLength={128}
-                      autoComplete={
-                        mode === "login" ? "current-password" : "new-password"
-                      }
-                    />
-                  </label>
-                  <button className="btn primary">{auth[mode]}</button>
-                </form>
+                    <button className="btn primary">{auth[mode]}</button>
+                  </form>
+                )}
                 <a href="#wallet">
                   {t("Open saved credentials", "Mở chứng nhận đã lưu")}
                 </a>
@@ -1148,6 +1220,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         className="ws-choice"
                         aria-pressed={panel === key}
                         onClick={() => {
+                          hideRecovery();
                           if (key === "profile" || key === "assessment") {
                             void request(key);
                             return;
@@ -1164,7 +1237,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     ))}
                 </div>
                 {panel === "account" && (
-                  <Account vi={vi} data={data} busy={busy} send={request} />
+                  <Account
+                    vi={vi}
+                    data={data}
+                    busy={busy}
+                    send={request}
+                    recoveryCode={recoveryCode}
+                    hideRecovery={hideRecovery}
+                  />
                 )}
                 {panel === "profile" &&
                   data.activity &&
