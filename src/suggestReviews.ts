@@ -28,7 +28,12 @@ export function suggestReviews(
     .sort();
   for (const reviewer of reviewers) {
     const edges = items.flatMap((item, index) => {
-      if (item.authorId === reviewer || !eligible(item, reviewer)) return [];
+      if (
+        item.authorId === reviewer ||
+        item.appeal?.priorReviewerId === reviewer ||
+        !eligible(item, reviewer)
+      )
+        return [];
       const experience = history.filter(
         (h) =>
           h.state === "verified" &&

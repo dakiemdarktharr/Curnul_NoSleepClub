@@ -8,7 +8,8 @@ import {
   createFromEvidence,
   invalidateEvidence,
 } from '../server/work'
-import { assignReviewer, clearAssignments } from '../server/scope'
+import { assignReviewer, clearAssignments, setAmount } from '../server/scope'
+import { mutateProject } from '../server/projects'
 import type { Actor } from '../shared/work'
 
 const member: Actor = { id: 'a', name: 'An', role: 'member' }
@@ -465,5 +466,201 @@ describe('item reviewer scope', () => {
     expect(snapshot(db, member).items[0].assignedReviewer).toBeUndefined()
     expect(() => assign(ref)).toThrow('STALE_VERSION')
     expect(() => assign({ ...ref, version: 2 })).toThrow('INVALID_STATE')
+  })
+})
+describe('J05 independent appeals', () => {
+  const record = () => snapshot(db, member).items[0]
+  const request = () => ({
+    id: record().id,
+    version: record().version,
+    revision: record().history.length,
+    reason: 'role',
+  })
+  it.each(['changes', 'decline'])(
+    'reopens a %s once per version and ignores spoofed identity fields',
+    (action) => {
+      const ref = create()
+      expect(() => work(db, member, 'appeal', request())).toThrow(
+        'INVALID_STATE',
+      )
+      assign(ref)
+      work(db, reviewer, action, { ...ref, note: 'Original decision' })
+      const appeal = {
+        ...request(),
+        priorReviewerId: backup.id,
+        reviewer: backup.name,
+        requestId: 'appeal-1',
+      }
+      for (const actor of [owner, viewer, reviewer])
+        expect(() => work(db, actor, 'appeal', appeal)).toThrow('FORBIDDEN')
+      expect(() => work(db, other, 'appeal', appeal)).toThrow('NOT_FOUND')
+      for (const stale of [
+        { revision: 1 },
+        { version: 2 },
+        { revision: undefined },
+      ])
+        expect(() =>
+          work(db, member, 'appeal', { ...appeal, ...stale }),
+        ).toThrow('STALE_VERSION')
+      for (const reason of [undefined, 'extra', null, 123])
+        expect(() => work(db, member, 'appeal', { ...appeal, reason })).toThrow(
+          'INVALID_INPUT',
+        )
+      expect(work(db, member, 'appeal', appeal)).toEqual(ref)
+      const pending = record()
+      expect(pending).toMatchObject({
+        state: 'pending',
+        version: 1,
+        note: '',
+        reviewer: '',
+        confirmed: false,
+        granted: false,
+        shared: false,
+        appeal: { reason: 'role', priorReviewerId: reviewer.id },
+      })
+      expect(pending.assignedReviewer).toBeUndefined()
+      expect(pending.history.at(-2)).toMatchObject({
+        action,
+        note: 'Original decision',
+      })
+      expect(pending.history.at(-1)).toMatchObject({
+        action: 'appeal',
+        note: 'role',
+        actor: member.name,
+        version: 1,
+      })
+      expect(work(db, member, 'appeal', appeal)).toEqual(ref)
+      expect(() =>
+        work(db, member, 'appeal', { ...appeal, reason: 'procedure' }),
+      ).toThrow('CONFLICT')
+      expect(() => work(db, member, 'appeal', request())).toThrow(
+        'INVALID_STATE',
+      )
+      expect(() => assign(ref)).toThrow('FORBIDDEN')
+      expect(() => work(db, reviewer, 'verify', { ...ref })).toThrow(
+        'NOT_FOUND',
+      )
+      expect(record()).toEqual(pending)
+      assign(ref, backup.id)
+      work(db, { ...backup, name: reviewer.name }, 'decline', { ...ref })
+      const resolved = record()
+      expect(resolved.appeal).toBeUndefined()
+      expect(() => work(db, member, 'appeal', request())).toThrow(
+        'INVALID_STATE',
+      )
+      expect(work(db, member, 'appeal', appeal)).toEqual(ref)
+      expect(record()).toEqual(resolved)
+      const next = work(db, member, 'revise', {
+        ...ref,
+        ...evidence,
+        evidence: 'New evidence',
+      })
+      expect(() => work(db, member, 'appeal', appeal)).toThrow('STALE_VERSION')
+      work(db, owner, 'decline', { ...next })
+      work(db, member, 'appeal', { ...request(), reason: 'evidence' })
+      expect(record().appeal).toEqual({
+        priorReviewerId: owner.id,
+        reason: 'evidence',
+      })
+      work(db, member, 'revise', { ...next, ...evidence })
+      expect(record().appeal).toBeUndefined()
+    },
+  )
+  it('blocks the prior owner even on cached decisions and preserves an independent verification', () => {
+    const ref = published()
+    const correction = {
+      ...ref,
+      note: 'Incomplete',
+      requestId: 'owner-correction',
+    }
+    work(db, owner, 'changes', correction)
+    work(db, member, 'appeal', { ...request(), reason: 'procedure' })
+    expect(record().appeal).toEqual({
+      priorReviewerId: owner.id,
+      reason: 'procedure',
+    })
+    expect(() => work(db, owner, 'changes', correction)).toThrow('FORBIDDEN')
+    for (const action of ['verify', 'changes', 'decline'])
+      expect(() => work(db, owner, action, { ...ref, note: 'Again' })).toThrow(
+        'FORBIDDEN',
+      )
+    expect(() => assign(ref, owner.id)).toThrow('FORBIDDEN')
+    assign(ref)
+    work(db, reviewer, 'verify', ref)
+    expect(record()).toMatchObject({
+      state: 'verified',
+      reviewer: reviewer.name,
+      granted: false,
+      confirmed: false,
+      shared: false,
+    })
+    expect(record().appeal).toBeUndefined()
+    expect(snapshot(db, viewer).credentials).toEqual([])
+    expect(record().appealExcluded).toBe(owner.id)
+    expect(() => work(db, owner, 'changes', correction)).toThrow('FORBIDDEN')
+    expect(() => work(db, owner, 'changes', { ...ref, note: 'Again' })).toThrow(
+      'FORBIDDEN',
+    )
+    work(db, reviewer, 'grant', ref)
+    work(db, owner, 'revoke', ref)
+    expect(record().granted).toBe(false)
+    const next = work(db, member, 'revise', {
+      ...ref,
+      ...evidence,
+      evidence: 'Version two',
+    })
+    expect(record().appealExcluded).toBeUndefined()
+    work(db, owner, 'changes', { ...next, note: 'New review' })
+    expect(record().state).toBe('changes')
+  })
+  it('preserves controlled amounts and excludes the original decision maker after reassignment', () => {
+    const projectId = mutateProject(db, owner, {
+      action: 'createProject',
+      name: 'Example',
+      controlled: true,
+    })
+    for (const [index, user] of [member, reviewer, backup].entries())
+      mutateProject(db, owner, {
+        action: 'setProjectMember',
+        uid: user.id,
+        enabled: true,
+        revision: index + 1,
+        projectId,
+      })
+    for (const [index, user] of [reviewer, backup].entries())
+      mutateProject(db, owner, {
+        action: 'setAuthority',
+        uid: user.id,
+        role: 'test',
+        limit: 100,
+        expires: Date.now() + 60000,
+        revision: index + 4,
+        projectId,
+      })
+    const ref = work(db, member, 'create', { ...evidence, projectId })
+    setAmount(db, owner, { ...request(), amount: 100 })
+    assign(ref)
+    work(db, reviewer, 'decline', { ...ref })
+    assign(ref, backup.id)
+    work(db, member, 'appeal', request())
+    expect(() => setAmount(db, owner, { ...request(), amount: 1 })).toThrow(
+      'INVALID_STATE',
+    )
+    expect(() => assign(ref)).toThrow('FORBIDDEN')
+    expect(record().amount).toBe(100)
+    assign(ref, backup.id)
+    work(db, backup, 'verify', { ...ref })
+    expect(record().appeal).toBeUndefined()
+  })
+  it('fails closed when evidence has no eligible nomination', () => {
+    const id = createFromEvidence(db, member, {
+      nominationId: 'n',
+      role: 'test',
+      title: 'Synthetic',
+    })
+    work(db, owner, 'decline', { id, version: 1 })
+    const declined = record()
+    expect(() => work(db, member, 'appeal', request())).toThrow('APPEAL_SOURCE')
+    expect(record()).toEqual(declined)
   })
 })

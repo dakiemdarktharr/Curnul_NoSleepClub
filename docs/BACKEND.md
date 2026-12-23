@@ -276,3 +276,9 @@ Mỗi phản hồi workspace có tiêu đề HTTP X-Curnul-Snapshot-At. Mốc n�
 Bản 3 giữ nguyên bản 2 ngoại trừ việc rút DEMO-T-801 và DEMO-S-802 ở phiên bản 3. Tệp JSON mẫu có thể chứa dòng `{"id":"DEMO-T-801","version":3,"withdrawn":true}` trong rows của nguồn ticket. Không thêm title. Khi có dòng rút, yêu cầu import phải kèm revision và rowCount ngoài batch theo cùng quy ước với pullFeeds. Kiểm tra lại khi danh sách đổi. Chủ nhóm phải xem trước rồi xác nhận.
 
 Khi giao dịch thành công, bản ghi rút không còn để ghép, liên kết cũ hết hiệu lực, đề cử liên quan hết hạn, chia sẻ và quyền xuất bị thu hồi. Bản tải trước đó vẫn tồn tại. Khi CAPACITY hoặc không xác định được kết quả, kiểm tra danh sách trên máy chủ. Nếu cần, khóa chia sẻ và gỡ cặp thủ công bằng dung lượng dự phòng. Việc gỡ thủ công không tự ghi nhận phiên bản rút. Sau khi giải quyết dung lượng, nhập lại và xác minh. Không triển khai máy chủ đời cũ đọc tiêu đề trống như bản ghi có thể ghép.
+
+### Xem lại quyết định
+
+Tác giả gửi `appeal` kèm id, version, revision, mã reason và requestId riêng để thử lại. Chọn role, evidence hoặc procedure. Chỉ nhận một lần với cùng phiên bản khi trạng thái là declined hoặc changes. Lịch sử cũ và nội dung được giữ nguyên. Phiếu chuyển về pending, xóa phân công, đóng quyền chia sẻ, xác nhận và xuất. Cấm thay đổi số tiền trong lúc chờ xem lại. Sửa phiếu thủ công sẽ mở phiên bản khác và kết thúc yêu cầu đang chờ.
+
+Phiếu liên kết cần đề cử gốc đã đóng do quyết định, cặp gốc còn hiệu lực và chưa có đề cử thay thế cùng cặp, người và vai trò. APPEAL_SOURCE trả 409 khi không đáp ứng. Chỉ yêu cầu đề cử mới sau khi đối chiếu nguồn. Khi có tranh chấp mà thiếu người duyệt khác đủ thẩm quyền, giữ phiếu chờ và mời người đủ quyền. Không cấp thêm quyền chỉ để vượt qua bước kiểm tra.

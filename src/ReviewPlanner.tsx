@@ -107,6 +107,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const availableRoles = new Map(people.map((m) => [m.id, m]));
   const eligible = (item: Item, id: string) =>
     id !== item.authorId &&
+    id !== item.appeal?.priorReviewerId &&
     availableRoles.has(id) &&
     covers(project(item), item, id, start + step) &&
     (item.projectId
@@ -234,10 +235,29 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                           needsAmount ||
                           (ids.length >= 12 && !ids.includes(item.id))
                         }
-                        onChange={() => update({ ids: toggle(ids, item.id) })}
+                        onChange={() => {
+                          const nextIds = toggle(ids, item.id);
+                          const chosen = pending.filter((row) =>
+                            nextIds.includes(row.id),
+                          );
+                          update({
+                            ids: nextIds,
+                            candidates: candidates.filter(
+                              (id) =>
+                                !chosen.some(
+                                  (row) => row.appeal?.priorReviewerId === id,
+                                ) || chosen.some((row) => eligible(row, id)),
+                            ),
+                          });
+                        }}
                       />
                       <span>
                         {item.title}
+                        {item.appeal && (
+                          <small>
+                            {t("Appeal pending", "Chờ xem xét lại")}
+                          </small>
+                        )}
                         {controlled && hasAmount(item.amount) && (
                           <small>{money(item.amount, vi)}</small>
                         )}

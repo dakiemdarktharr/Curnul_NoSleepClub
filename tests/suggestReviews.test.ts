@@ -84,3 +84,15 @@ it("covers a full simultaneous window with 50 candidates", () => {
     ),
   ).toHaveLength(12);
 });
+
+it("never suggests the original decision maker for a pending appeal", () => {
+  const item = task("a", {
+    appeal: { priorReviewerId: "original", reason: "role" },
+  });
+  expect(suggestReviews([item], ["original"], yes, [], [])).toEqual([]);
+  expect(
+    suggestReviews([item], ["original", "other"], yes, [], []).map(
+      (v) => v.reviewer,
+    ),
+  ).toEqual(["other"]);
+});

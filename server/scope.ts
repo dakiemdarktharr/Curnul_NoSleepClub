@@ -70,6 +70,7 @@ export function setAmount(
     if (
       !isControlled(db, item.projectId) ||
       item.state !== 'pending' ||
+      item.appeal ||
       item.assignedReviewer
     )
       throw Error('INVALID_STATE')
@@ -110,6 +111,7 @@ export function assignReviewer(
       throw Error('STALE_VERSION')
     if (item.state === 'expired') throw Error('INVALID_STATE')
     if (reviewer === item.authorId) throw Error('SELF_REVIEW')
+    if (reviewer === item.appeal?.priorReviewerId) throw Error('FORBIDDEN')
     if (reviewer) {
       requireReviewer(db, reviewer, item.projectId)
       requireAuthority(db, reviewer, item)

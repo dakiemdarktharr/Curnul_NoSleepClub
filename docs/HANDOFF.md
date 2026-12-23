@@ -101,3 +101,7 @@ Khi tập duyệt, chủ nhóm chỉ mở lô sau khi những người thử đ�
 ### Phát hành nguồn mẫu
 
 Ba bản nguồn được ghim tại [103facf](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Khi thêm bản mới, commit dữ liệu giả trước, đối chiếu từng tệp và cập nhật mã băm, danh sách phiên bản, giao diện và kiểm thử. Không trỏ tới nhánh thay đổi. Khi phục hồi phải đối chiếu các nguồn đã rút sau lúc sao lưu trước khi cấp lại quyền.
+
+### Diễn tập kháng nghị
+
+Tạo phiếu, dùng tài khoản khác từ chối. Tác giả mở Đóng góp, chọn lý do rồi đề nghị xem lại độc lập. Chủ nhóm phân công người duyệt khác. Kiểm tra bản xác minh mới chưa được cấp quyền xuất. Với nguồn liên kết, thử rút nguồn sau khi kháng nghị. Phiếu phải hết hiệu lực. Không hạ phiên bản máy chủ về bản chưa kiểm tra kháng nghị khi còn yêu cầu mở.

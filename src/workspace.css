@@ -103,6 +103,37 @@
   min-width: 0;
   width: 100%;
 }
+.ws-appeal-badge {
+  color: #35285c;
+  background: #dfd6ff;
+  font-size: 12px;
+  font-weight: 620;
+  border-radius: 18px;
+  padding: 5px 10px;
+}
+.ws-appeal {
+  display: grid;
+  gap: 10px;
+  border-left: 3px solid #8c74db;
+  padding: 13px 15px;
+  background: #efebfd;
+  border-radius: 10px;
+}
+.ws-appeal .ws-row {
+  align-items: end;
+}
+.ws-appeal label {
+  flex: 1 1 200px;
+}
+.ws-appeal select {
+  min-width: 0;
+  width: 100%;
+}
+.ws-appeal .btn {
+  min-height: 42px;
+  max-width: 100%;
+  white-space: normal;
+}
 .ws-project-choice {
   display: grid;
   gap: 6px;

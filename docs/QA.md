@@ -195,3 +195,7 @@ Kiểm tra dừng thủ công, quyền chủ nhóm, xác nhận và hủy, gửi
 ### Rút nguồn
 
 Từ bản 2 ghép DEMO-T-801 và DEMO-S-802, đề cử, nhận, duyệt, cấp quyền, xác nhận rồi chia sẻ. Nhập bản 3 và thử lại bản 2. Phải còn sáu bản ghi chờ, hai mã đã rút, không có liên kết và chứng nhận không còn hiển thị với người xem. Thử nhập tệp có lệnh rút sau khi tab khác tạo cặp, kỳ vọng STALE_VERSION. Thử xung đột ở nguồn thứ hai và kiểm tra chứng nhận vẫn chia sẻ khi lô bị hủy.
+
+### Kháng nghị
+
+Chạy e2e/appeals.spec.ts với tác giả trên màn hình 375 px, chủ nhóm từ chối và người duyệt thứ hai. Kiểm tra phiên bản không đổi, lịch sử đủ năm bước và chưa tự cấp quyền xuất. tests/feedSync.test.ts kiểm tra lệnh cũ, nguồn bị rút, ghép lại, đề cử thay thế và quyền riêng tư. tests/work.test.ts kiểm tra lần thứ hai, sửa đổi phiên bản, quyền duyệt và hạn mức. tests/suggestReviews.test.ts kiểm tra lọc người ra quyết định ban đầu.

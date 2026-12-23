@@ -159,6 +159,8 @@ function expireWork(
     if (!changed) continue
     if (!Number.isSafeInteger(item.version + 1)) invalid()
     delete item.assignedReviewer
+    delete item.appeal
+    delete item.appealExcluded
     Object.assign(item, {
       state: 'expired',
       reviewer: '',

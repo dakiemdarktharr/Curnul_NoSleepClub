@@ -105,3 +105,7 @@ K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cù
 ### Mốc 1 · Biểu đồ của nhóm đã đăng nhập
 
 Trong mục Đóng góp, xem các phiếu theo lần cập nhật cuối và trạng thái hiện tại trong 7, 30 hoặc 90 ngày. Có thể đi từ một cột đến từng phiếu. Đây là ảnh chụp trạng thái tại thời điểm tải. Không dùng biểu đồ để kết luận về năng suất của từng người.
+
+### J05 và J08 · Xem lại quyết định
+
+Đã phân biệt yêu cầu xem lại quyết định với rút nguồn và dừng chia sẻ. Quy ước thử nghiệm giới hạn một lần cho mỗi phiên bản bị từ chối hoặc yêu cầu sửa. Cần xác nhận chính sách chuyển cấp, thời hạn giải quyết, xử lý khi không có người đủ quyền và đo thời gian theo vai trò trong thử nghiệm độc lập. Tài khoản khác nhau chưa chứng minh hai người độc lập.

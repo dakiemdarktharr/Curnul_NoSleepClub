@@ -104,6 +104,7 @@ export default function Activity({
     setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
     create: t("Submitted", "Đã gửi"),
     revise: t("Revised", "Đã sửa"),
+    appeal: t("Appeal submitted", "Đã đề nghị xem lại"),
     verify: t("Role verified", "Đã xác minh vai trò"),
     changes: t("Changes requested", "Yêu cầu sửa"),
     decline: t("Declined", "Từ chối"),

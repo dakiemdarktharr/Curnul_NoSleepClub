@@ -63,6 +63,70 @@ type Panel =
   | "audit"
   | "vnpt";
 
+const appealReasons = ["role", "evidence", "procedure"] as const;
+type AppealReason = NonNullable<Item["appeal"]>["reason"];
+function reasonLabel(reason: string, vi: boolean) {
+  switch (reason) {
+    case "role":
+      return vi ? "Vai trò đóng góp" : "Contribution role";
+    case "evidence":
+      return vi ? "Bằng chứng" : "Evidence";
+    case "procedure":
+      return vi ? "Quy trình xét duyệt" : "Review procedure";
+    default:
+      return vi ? "Không rõ lý do" : "Reason unavailable";
+  }
+}
+
+function AppealForm({
+  vi,
+  send,
+}: {
+  vi: boolean;
+  send: (reason: AppealReason) => void;
+}) {
+  const [reason, setReason] = useState("");
+  const selected = appealReasons.find((key) => key === reason);
+  const label = vi ? "Lý do đề nghị xem lại" : "Appeal reason";
+  return (
+    <form
+      className="ws-appeal"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (selected) send(selected);
+      }}
+    >
+      <small>
+        {vi
+          ? "Bạn có thể đề nghị một người khác xem lại phiên bản này một lần, không cần sửa nội dung."
+          : "You can ask a different reviewer to reconsider this version once without changing its content."}
+      </small>
+      <div className="ws-row">
+        <label>
+          {label}
+          <select
+            name="reason"
+            aria-label={label}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            required
+          >
+            <option value="">{vi ? "Chọn lý do" : "Choose a reason"}</option>
+            {appealReasons.map((key) => (
+              <option key={key} value={key}>
+                {reasonLabel(key, vi)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button className="btn" type="submit" disabled={!selected}>
+          {vi ? "Đề nghị xem lại độc lập" : "Request independent review"}
+        </button>
+      </div>
+    </form>
+  );
+}
+
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [stats, setStats] = useState<ImportStats>();
@@ -105,6 +169,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    APPEAL_SOURCE: t(
+      "The original pair is unavailable or has been superseded. Check with the owner before requesting a new nomination.",
+      "Cặp nguồn ban đầu không còn khả dụng hoặc đã được thay thế. Hãy trao đổi với chủ nhóm trước khi đề nghị được đề cử lại.",
+    ),
     STOP_UNCONFIRMED: t(
       "The stop was not confirmed. Check the comparison status before continuing.",
       "Chưa xác nhận được yêu cầu dừng. Kiểm tra trạng thái so sánh trước khi tiếp tục.",
@@ -338,6 +406,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         const workAction = [
           "create",
           "revise",
+          "appeal",
           "verify",
           "changes",
           "decline",
@@ -416,6 +485,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           ) {
             clear();
             setError(result.error || "UNAVAILABLE");
+            return false;
+          }
+          if (
+            current &&
+            action === "appeal" &&
+            [
+              "CONFLICT",
+              "STALE_VERSION",
+              "INVALID_STATE",
+              "APPEAL_SOURCE",
+            ].includes(result.error)
+          ) {
+            missingRecord = result.error;
             return false;
           }
           if (
@@ -752,7 +834,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (event.data === "records" || event.data === "trial-stop") {
           const affected =
             event.data === "records"
-              ? ["items", "profile"].includes(activePanel.current)
+              ? ["items", "profile", "planner"].includes(activePanel.current)
               : activePanel.current === "assessment";
           if (identity.current && affected) refresh();
           return;
@@ -889,6 +971,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     create: t("Submit for review", "Gửi xét duyệt"),
     revise: t("Submit revision", "Gửi bản sửa"),
+    appeal: t("Appeal submitted", "Đã đề nghị xem lại"),
     verify: t("Verify role", "Xác nhận vai trò"),
     changes: t("Request changes", "Yêu cầu sửa"),
     decline: t("Decline", "Từ chối"),
@@ -1016,6 +1099,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     </form>
   );
   function record(item: Item) {
+    const pending = item.state === "pending";
+    const appeal = pending ? item.appeal : undefined;
     const slot = data?.slots?.find((row) => row.item === item.id);
     const appointment = data?.assignedSlots?.find(
       (row) => row.item === item.id,
@@ -1026,6 +1111,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         (m) =>
           canContribute(m.role) &&
           m.id !== item.authorId &&
+          m.id !== appeal?.priorReviewerId &&
           (item.projectId ? memberRole(project, m.id) : m.role) ===
             "reviewer" &&
           covers(project, item, m.id),
@@ -1057,10 +1143,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           item.assignedReviewer === data?.actor.id));
     const reviewer =
       canRevoke &&
+      (!appeal || appeal.priorReviewerId !== data?.actor.id) &&
       (!project?.controlled ||
         (!owner && !!data && covers(project, item, data.actor.id)));
     const verified = item.state === "verified";
-    const pending = item.state === "pending";
+    const canAppeal =
+      mine &&
+      (!item.linked || item.appealSourceCurrent === true) &&
+      (item.state === "declined" || item.state === "changes") &&
+      !item.history.some(
+        (event) => event.action === "appeal" && event.version === item.version,
+      );
     const base = {
       id: item.id,
       version: item.version,
@@ -1090,11 +1183,30 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           <h2>{item.title}</h2>
           <ScopeName vi={vi} projects={projects} projectId={item.projectId} />
           <span className={"badge " + item.state}>{states[item.state]}</span>
+          {appeal && (
+            <span className="ws-appeal-badge">
+              {t("Appeal pending", "Chờ xem xét lại")}
+            </span>
+          )}
         </div>
         <p>
           {unsafeAuthor ? t("Name hidden", "Đã ẩn tên") : item.author} ·{" "}
           {work[item.role]} · v{item.version} · {time(item.updated)}
         </p>
+        {appeal && (
+          <p className="ws-appeal">
+            <strong>
+              {t("Appeal reason", "Lý do đề nghị xem lại")} ·{" "}
+              {reasonLabel(appeal.reason, vi)}
+            </strong>
+            <small>
+              {t(
+                "A different reviewer must decide this appeal.",
+                "Một người khác phải xét lại yêu cầu này.",
+              )}
+            </small>
+          </p>
+        )}
         {!owner && reviewer && pending && appointment && (
           <p className="ws-hint">
             {t("Your review slot", "Lịch duyệt của bạn")} ·{" "}
@@ -1106,15 +1218,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         )}
         {item.linked && (
           <p className="ws-hint">
-            {["expired", "changes", "declined"].includes(item.state)
+            {canAppeal
               ? t(
-                  "This version is closed. Any correction requires a new nomination and acceptance.",
-                  "Phiên bản này đã đóng. Nếu sửa, cần đề cử và xác nhận lại.",
+                  "A review keeps the linked content unchanged. Correcting it requires a new nomination.",
+                  "Xem lại giữ nguyên nội dung đã liên kết. Muốn sửa nội dung cần đề cử mới.",
                 )
-              : t(
-                  "Linked to a confirmed pair. A correction requires a new nomination.",
-                  "Đã liên kết với cặp nguồn. Nếu sửa, cần đề cử mới.",
-                )}
+              : ["expired", "changes", "declined"].includes(item.state)
+                ? t(
+                    "This version is closed. Any correction requires a new nomination and acceptance.",
+                    "Phiên bản này đã đóng. Nếu sửa, cần đề cử và xác nhận lại.",
+                  )
+                : t(
+                    "Linked to a confirmed pair. A correction requires a new nomination.",
+                    "Đã liên kết với cặp nguồn. Nếu sửa, cần đề cử mới.",
+                  )}
           </p>
         )}
         {authorLeft && item.state !== "expired" && (
@@ -1135,7 +1252,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             key={base.revision}
             vi={vi}
             item={item}
-            editable={owner && pending && !authorLeft && !item.assignedReviewer}
+            editable={
+              owner &&
+              pending &&
+              !appeal &&
+              !authorLeft &&
+              !item.assignedReviewer
+            }
             send={request}
           />
         )}
@@ -1333,7 +1456,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           {item.history.map((event, i) => (
             <p className="ws-event" key={i}>
               {time(event.at)} · {event.actor} · {labels[event.action]} · v
-              {event.version} {event.note}
+              {event.version}{" "}
+              {event.action === "appeal"
+                ? reasonLabel(event.note, vi)
+                : event.note}
             </p>
           ))}
         </details>
@@ -1342,55 +1468,63 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             {item.reviewer} · {item.note}
           </p>
         )}
-        {reviewer && (pending || verified) && (
-          <form
-            className="ws-stack"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!safeToSend(e.currentTarget)) return;
-              const button = (e.nativeEvent as SubmitEvent).submitter;
-              if (button instanceof HTMLButtonElement)
-                void request(button.value, {
-                  ...base,
-                  note: new FormData(e.currentTarget).get("note"),
-                });
-            }}
-          >
-            <PrivacyField
-              vi={vi}
-              label={t(
-                "Reason for changes or decline",
-                "Lý do yêu cầu sửa hoặc từ chối",
-              )}
-              name="note"
-              maxLength={600}
-              preventEnter
-            />
-            <div className="ws-row">
-              {pending && (
-                <button
-                  type="button"
-                  className="btn primary"
-                  onClick={() => request("verify", base)}
-                >
-                  {labels.verify}
-                </button>
-              )}
-              <button className="btn" value="changes">
-                {labels.changes}
-              </button>
-              {pending && (
-                <button
-                  className="btn ws-danger"
-                  value="decline"
-                  formNoValidate
-                >
-                  {labels.decline}
-                </button>
-              )}
-            </div>
-          </form>
+        {canAppeal && (
+          <AppealForm
+            key={"appeal-" + base.revision}
+            vi={vi}
+            send={(reason) => void request("appeal", { ...base, reason })}
+          />
         )}
+        {reviewer &&
+          (pending || (verified && item.appealExcluded !== data?.actor.id)) && (
+            <form
+              className="ws-stack"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!safeToSend(e.currentTarget)) return;
+                const button = (e.nativeEvent as SubmitEvent).submitter;
+                if (button instanceof HTMLButtonElement)
+                  void request(button.value, {
+                    ...base,
+                    note: new FormData(e.currentTarget).get("note"),
+                  });
+              }}
+            >
+              <PrivacyField
+                vi={vi}
+                label={t(
+                  "Reason for changes or decline",
+                  "Lý do yêu cầu sửa hoặc từ chối",
+                )}
+                name="note"
+                maxLength={600}
+                preventEnter
+              />
+              <div className="ws-row">
+                {pending && (
+                  <button
+                    type="button"
+                    className="btn primary"
+                    onClick={() => request("verify", base)}
+                  >
+                    {labels.verify}
+                  </button>
+                )}
+                <button className="btn" value="changes">
+                  {labels.changes}
+                </button>
+                {pending && (
+                  <button
+                    className="btn ws-danger"
+                    value="decline"
+                    formNoValidate
+                  >
+                    {labels.decline}
+                  </button>
+                )}
+              </div>
+            </form>
+          )}
         {verified && (
           <>
             <small>

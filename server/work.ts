@@ -1,6 +1,7 @@
 import { checkPublication, pilot } from './pilot.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
+import { reopenNomination } from './appealSource.js'
 import {
   effectiveScopes,
   projectChoice,
@@ -197,14 +198,68 @@ function accessible(db: DatabaseSync, actor: Actor, id: string): RecordData {
   return item
 }
 const independent = ['verify', 'changes', 'decline', 'grant', 'revoke']
-const own = ['revise', 'confirm', 'withdraw', 'share', 'unshare', 'export']
+const own = [
+  'revise',
+  'appeal',
+  'confirm',
+  'withdraw',
+  'share',
+  'unshare',
+  'export',
+]
 function resetPermissions(item: RecordData) {
   item.granted = false
   item.shared = false
   item.confirmed = false
 }
 
+function appeal(db: DatabaseSync, item: RecordData, input: Input) {
+  const { reason, revision } = input
+  if (reason !== 'role' && reason !== 'evidence' && reason !== 'procedure')
+    fail('INVALID_INPUT')
+  // Revision counts the entire history. Eligibility and the decision maker
+  // belong only to this version, even if the same display name is reused.
+  const history = db
+    .prepare(
+      `SELECT count(*) AS revision,
+    count(*) FILTER (WHERE json_extract(event,'$.version')=? AND json_extract(event,'$.action')='appeal') AS appeals
+    FROM work_history WHERE item=?`,
+    )
+    .get(item.version, item.id)!
+  if (history.revision !== revision) fail('STALE_VERSION')
+  if (
+    history.appeals !== 0 ||
+    (item.state !== 'declined' && item.state !== 'changes')
+  )
+    fail('INVALID_STATE')
+  const prior = db
+    .prepare(
+      `SELECT actor FROM work_history
+    WHERE item=? AND json_extract(event,'$.version')=?
+      AND json_extract(event,'$.action') IN ('decline','changes')
+    ORDER BY seq DESC LIMIT 1`,
+    )
+    .get(item.id, item.version)
+  if (typeof prior?.actor !== 'string' || !prior.actor) fail('INVALID_STATE')
+  item.appeal = { priorReviewerId: prior.actor, reason }
+  item.state = 'pending'
+  item.reviewer = ''
+  item.note = ''
+  delete item.assignedReviewer
+  resetPermissions(item)
+  return reason
+}
+
+function checkAppealReviewer(item: RecordData, actor: Actor, action: string) {
+  if (
+    item.appeal?.priorReviewerId === actor.id ||
+    (action === 'changes' && item.appealExcluded === actor.id)
+  )
+    fail('FORBIDDEN')
+}
+
 function apply(
+  db: DatabaseSync,
   item: RecordData,
   actor: Actor,
   action: WorkAction,
@@ -213,15 +268,19 @@ function apply(
   if (independent.includes(action)) {
     if (!canReview(actor)) fail('FORBIDDEN')
     if (item.authorId === actor.id) fail('SELF_REVIEW')
+    checkAppealReviewer(item, actor, action)
   } else if (item.authorId !== actor.id) fail('FORBIDDEN')
   if (input.version !== item.version) fail('STALE_VERSION')
   if (item.state === 'expired') fail('INVALID_STATE')
+  if (action === 'appeal') return appeal(db, item, input)
   if (action === 'revise') {
     if (item.linked) fail('INVALID_STATE')
     if (String(input.source).trim().startsWith('evidence:'))
       fail('INVALID_INPUT')
     Object.assign(item, manualFields(input))
     delete item.assignedReviewer
+    delete item.appeal
+    delete item.appealExcluded
     delete item.amount
     item.version++
     item.state = 'pending'
@@ -241,6 +300,8 @@ function apply(
         ? text(input.note, 600)
         : ''
     if (item.note) assertPublicText(item.note)
+    if (item.appeal) item.appealExcluded = item.appeal.priorReviewerId
+    delete item.appeal
     item.reviewer = actor.name
     item.state =
       action === 'verify'
@@ -345,8 +406,13 @@ export function work(
     if (entry) {
       const current = accessible(db, actor, String(entry.item))
       if (entry.fingerprint !== fingerprint) fail('CONFLICT')
-      if (independent.includes(action) && current.version !== entry.version)
+      if (
+        (independent.includes(action) || action === 'appeal') &&
+        current.version !== entry.version
+      )
         fail('STALE_VERSION')
+      if (independent.includes(action))
+        checkAppealReviewer(current, actor, action)
       const result: WorkResult = {
         id: String(entry.item),
         version: Number(entry.version),
@@ -354,7 +420,7 @@ export function work(
       if (action === 'share') assertPublicText(current.author)
       // Never cache or replay a revoked credential. Reauthorize against the current row.
       if (action === 'export') {
-        apply(current, actor, 'export', input)
+        apply(db, current, actor, 'export', input)
         result.credential = privateCredential(current)
       }
       return result
@@ -395,8 +461,9 @@ export function work(
       requireMember(db, item.authorId, item.projectId)
     const role = projectRole(db, actor, item.projectId)
     if (!role || role === 'viewer') fail('NOT_FOUND')
-    note = apply(item, { ...actor, role }, action as WorkAction, input)
+    note = apply(db, item, { ...actor, role }, action as WorkAction, input)
     item.updated = at
+    if (action === 'appeal' && item.linked) reopenNomination(db, item)
   }
   if (action === 'create' || action === 'revise') {
     const match = db
@@ -541,6 +608,8 @@ export function invalidateEvidence(
   if (item.state === 'expired') return
   item.state = 'expired'
   delete item.assignedReviewer
+  delete item.appeal
+  delete item.appealExcluded
   item.version++
   item.updated = new Date().toISOString()
   item.note = ''

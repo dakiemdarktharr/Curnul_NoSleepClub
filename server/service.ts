@@ -9,6 +9,7 @@ import {
 import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
+import { projectAppeals } from "./appealSource.js";
 import {
   checkInbox,
   checkPull,
@@ -208,6 +209,7 @@ function view(
 ): WorkspaceData {
   const admin = actor.role === "owner";
   const visible = snapshot(db, actor);
+  projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
   const recoveryExpires = recoveryExpiry(db, actor.id);
   return {
@@ -839,6 +841,7 @@ export async function execute(
           ![
             "create",
             "revise",
+            "appeal",
             "verify",
             "changes",
             "decline",
@@ -852,6 +855,7 @@ export async function execute(
           ].includes(a)
         )
           fail("INVALID_INPUT");
+        let replay = false;
         if (a !== "create") {
           // Bind a decision to the entire visible history, not just the content version.
           const retry =
@@ -861,7 +865,8 @@ export async function execute(
                 "SELECT 1 FROM work_retries WHERE actor=? AND request_id=?",
               )
               .get(user.id, input.requestId);
-          if (!retry) {
+          replay = !!retry;
+          if (!replay) {
             const item = snapshot(db, user).items.find(
               (row) => row.id === input.id,
             );
@@ -870,7 +875,7 @@ export async function execute(
           }
         }
         const record = work(db, user, a, input);
-        if (a === "changes" || a === "decline")
+        if (!replay && (a === "changes" || a === "decline"))
           closeForCorrection(db, record.id);
         credential = record.credential;
       }

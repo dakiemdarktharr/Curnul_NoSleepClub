@@ -368,3 +368,106 @@ it('binds a withdrawal file to the reviewed inbox, even for a new ID with no rev
     { source: 'ticket', id: ids.ticket, version: 3 },
   ])
 })
+
+async function rejectedPair() {
+  const author = await member()
+  await owner.pull(1, 0, 0)
+  const linkId = (await owner.call('link', { ...ids, revision: 0 })).workspace
+    .inbox!.links[0].linkId
+  const offer = {
+    linkId,
+    uid: author.actor.id,
+    role: 'write',
+    title: 'Synthetic review note',
+  }
+  const id = (await owner.call('nominate', offer)).workspace.nominations[0].id
+  const record = (await author.call('acceptNomination', { id })).workspace
+    .items[0]
+  const decision = {
+    id: record.id,
+    version: 1,
+    revision: 1,
+    requestId: randomUUID(),
+  }
+  await owner.call('decline', decision)
+  const appeal = {
+    id: record.id,
+    version: 1,
+    revision: 2,
+    reason: 'role',
+    requestId: randomUUID(),
+  }
+  return { author, offer, decision, appeal }
+}
+it('reopens only the original linked nomination and expires the appeal when the source is withdrawn', async () => {
+  const { author, decision, appeal } = await rejectedPair()
+  await expect(
+    author.call('appeal', { ...appeal, revision: 1 }),
+  ).rejects.toThrow('STALE_VERSION')
+  expect((await author.state()).items[0].appealSourceCurrent).toBe(true)
+  const reopened = (await author.call('appeal', appeal)).workspace
+  expect(reopened.items[0].appeal?.priorReviewerId).toBeUndefined()
+  expect(reopened.nominations[0].state).toBe('accepted')
+  expect(reopened.items[0]).toMatchObject({
+    state: 'pending',
+    version: 1,
+    appeal: { reason: 'role' },
+  })
+  expect(JSON.stringify(reopened)).not.toContain(ids.ticket)
+  const replay = await author.call('appeal', appeal)
+  expect(replay.workspace.items).toEqual(reopened.items)
+  await expect(
+    owner.call('verify', { id: decision.id, version: 1, revision: 3 }),
+  ).rejects.toThrow('FORBIDDEN')
+  const retired = await owner.pull(3, 1, 2)
+  expect(retired.nominations[0].state).toBe('expired')
+  expect(retired.items[0].state).toBe('expired')
+  expect(retired.items[0].appeal).toBeUndefined()
+}, 15000)
+
+it('preserves the appeal result after the owner retries the original declined decision', async () => {
+  const { author, decision, appeal } = await rejectedPair()
+  const reviewer = await client({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+    name: 'Second reviewer',
+  })
+  await author.call('appeal', appeal)
+  const ref = { id: decision.id, version: 1 }
+  await owner.call('assignReviewer', {
+    ...ref,
+    reviewer: reviewer.actor.id,
+    revision: 3,
+  })
+  await reviewer.call('verify', { ...ref, revision: 4 })
+  const prior = (await owner.state()).items
+  expect(prior[0].state).toBe('verified')
+  await owner.call('decline', decision)
+  const after = await owner.state()
+  expect(after.nominations[0].state).toBe('accepted')
+  expect(after.items).toEqual(prior)
+  expect((await owner.pull(3, 1, 2)).items[0].state).toBe('expired')
+}, 15000)
+
+it.each(['withdrawn', 'replaced', 'relinked'])(
+  'rejects a linked appeal when the original evidence is %s',
+  async (mode) => {
+    const { author, offer, appeal } = await rejectedPair()
+    if (mode === 'withdrawn') await owner.pull(3, 1, 2)
+    else if (mode === 'replaced') await owner.call('nominate', offer)
+    else {
+      await owner.call('unlink', {
+        ...ids,
+        linkId: offer.linkId,
+        revision: 1,
+        reason: 'other',
+      })
+      await owner.call('link', { ...ids, revision: 2 })
+    }
+    const before = await author.state()
+    expect(before.items[0].appealSourceCurrent).toBe(false)
+    await expect(author.call('appeal', appeal)).rejects.toThrow('APPEAL_SOURCE')
+    expect(await author.state()).toEqual(before)
+  },
+  15000,
+)

@@ -8,6 +8,7 @@ export type WorkRole = 'detect' | 'write' | 'test' | 'approve'
 export type WorkAction =
   | 'create'
   | 'revise'
+  | 'appeal'
   | 'verify'
   | 'changes'
   | 'decline'
@@ -44,6 +45,12 @@ export interface Item {
   version: number
   amount?: number
   assignedReviewer?: string
+  appealSourceCurrent?: boolean
+  appealExcluded?: string
+  appeal?: {
+    priorReviewerId?: string
+    reason: 'role' | 'evidence' | 'procedure'
+  }
   projectId?: string
   linked?: boolean
   state: 'pending' | 'changes' | 'verified' | 'declined' | 'expired'

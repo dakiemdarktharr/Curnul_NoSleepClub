@@ -119,3 +119,7 @@ Máy chủ trả tiêu đề HTTP X-Curnul-Snapshot-At theo mili giây cùng cá
 ### Rút nguồn có phiên bản
 
 Chỉ chấp nhận cờ withdrawn bằng true với mã và phiên bản hợp lệ. SQLite dành riêng title rỗng cho mã đã rút. Mã này vẫn tính vào giới hạn 200 và số lượng kiểm tra khi đồng bộ. Thống kê added tính mã mới kể cả khi nhận lệnh rút trước bản đầu. updated tính phiên bản mới hơn. Các bản ghi đang rút nằm riêng trong inbox.withdrawn của chủ nhóm. Cùng phiên bản khác nội dung làm hủy cả giao dịch. Phiên bản mới hơn có tiêu đề hợp lệ mở lại bản ghi chờ, cần xác nhận cặp mới và không tự cấp lại quyền. Lịch sử vẫn giữ tiêu đề cũ. Rút nguồn không phải xóa dữ liệu theo yêu cầu.
+
+### Kháng nghị theo phiên bản
+
+Dùng work_history để lấy tài khoản đã từ chối hoặc yêu cầu sửa gần nhất trên đúng phiên bản và kiểm tra yêu cầu trùng. Bản chiếu của tác giả chỉ nhận cờ đủ điều kiện cho nguồn liên kết và mã lý do khi chờ. Chủ nhóm có ID để lọc phân công. Máy chủ kiểm tra riêng tại bước ghi. Người ra quyết định ban đầu không thể tự xử lý kháng nghị, kể cả chủ nhóm. Sau khi xác minh lại, tài khoản đó không thể yêu cầu sửa cùng phiên bản nhưng vẫn có thể thu hồi quyền xuất nếu được phép. Hoàn nguyên đề cử đã đóng và mở phiếu trong cùng giao dịch. Không chạy lại tác dụng phụ đóng đề cử khi phát lại quyết định cũ.
