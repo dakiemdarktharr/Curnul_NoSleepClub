@@ -127,6 +127,57 @@
   font-weight: 600;
   color: #193d32;
 }
+.trial-scores {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(255px, 100%), 1fr));
+}
+.trial-scores .assessment-score dl {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 39%);
+}
+.trial-mean {
+  padding: 16px;
+  color: #141414;
+  font-size: 12px;
+  font-weight: 510;
+  background: #ff743e;
+}
+.trial-scores [data-method="text"] .trial-mean {
+  background: #b6a4ff;
+}
+.trial-scores [data-method="rules"] .trial-mean {
+  background: #f6eada;
+}
+.trial-mean-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.trial-mean-title b {
+  font-size: 14px;
+  letter-spacing: -0.025em;
+}
+.trial-mean-time {
+  display: block;
+  margin: 15px 0 2px;
+  font-size: clamp(26px, 3vw, 34px);
+  line-height: 1.15;
+  letter-spacing: -0.055em;
+  font-weight: 480;
+}
+.trial-bar {
+  height: 7px;
+  background: rgb(20 20 20 / 14%);
+  border-radius: 9px;
+  margin-top: 12px;
+}
+.trial-bar > div {
+  height: 100%;
+  border-radius: inherit;
+  background: currentColor;
+}
 @media (max-width: 700px) {
   .assessment-pair {
     grid-template-columns: minmax(0, 1fr);

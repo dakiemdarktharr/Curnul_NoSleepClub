@@ -93,3 +93,7 @@ K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cù
 ## Mốc 5 · Điều kiện trước khi chạy song song
 
 Đã có khóa chia sẻ và tải chứng nhận theo nhóm. Chủ nhóm phải bật trước khi bắt đầu và kiểm tra bằng tài khoản người xem. Bản demo mặc định mở, chỉ cho phép dữ liệu giả lập. Cần đơn vị thí điểm, quy trình phê duyệt việc mở khóa, đối chứng thủ công và kết quả đo độc lập trước khi nghiệm thu mốc này.
+
+## Mốc 4 · Diễn tập ba phương pháp
+
+Đã có 30 ca công khai × 3 phương pháp gồm thủ công, gợi ý so văn bản và gợi ý theo luật. Tách 10 ca phát triển với 20 ca đánh giá. Nhãn được khóa trước khi chạy. Mỗi phương pháp cần người chưa ghi nhãn hoặc nhận cùng ca. Các tài khoản vẫn có thể đọc trước nội dung công khai, nên không suy ra hiệu quả triển khai hoặc mức tiết kiệm. Còn thiếu bộ kín độc lập, thời điểm vào hàng chờ trước khi nhận, đơn giá thực, môi trường VNPT được cấp phép và kết quả có AI.

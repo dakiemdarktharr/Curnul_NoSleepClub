@@ -343,6 +343,11 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
   const { owner, file, auth, backup, restore, replacement } = await setup()
   const invite = (await owner.call('invite', { role: 'reviewer' })).invite
   const peer = await auth({ action: 'join', invite, name: 'Demo peer' })
+  const operator = await auth({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+    name: 'Demo operator',
+  })
   const db = new DatabaseSync(file())
   let scores
   try {
@@ -359,13 +364,20 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
           clause: 1,
         })
     scores = review(db, actor, { action: 'lockCases', caseRevision }).scores
-    for (let i = 2; i < 50; i++)
+    for (let i = 3; i < 50; i++)
       db.prepare(
         "INSERT INTO accounts(id,name,normalized,role,salt,secret) SELECT ?,?,?,'member',salt,secret FROM accounts WHERE id=?",
       ).run(randomUUID(), 'Sample ' + i, 'sample ' + i, peer.w.actor.id)
   } finally {
     db.close()
   }
+  await operator.call('trialState')
+  await operator.call('startTrial', {
+    trialRevision: operator.w.trial!.revision,
+    sequence: operator.w.trial!.sequence,
+  })
+  const originalToken = operator.w.trial!.task!.token
+  expect(originalToken).toBeTruthy()
   backup()
   const code = restore()
   const live = await auth({
@@ -376,6 +388,10 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
   })
   await live.call('assessment')
   expect(live.w.assessment!.scores).toEqual(scores)
+  await live.call('trialState')
+  expect(live.w.trial).toMatchObject({ completed: 0, pending: 0, waiting: 0 })
+  await operator.call('trialState')
+  expect(operator.w.trial?.task?.token).toBe(originalToken)
   const token = (await live.call('invite', { role: 'member' })).invite
   const member = await auth({
     action: 'join',

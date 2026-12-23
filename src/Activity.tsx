@@ -199,21 +199,24 @@ export default function Activity({
             </button>
           </div>
         </div>
-        <small>
-          {verifiedOnly
-            ? t(
-                "Shows your contributions whose current version is verified, accepted by you and approved for export.",
-                "Chỉ hiện đóng góp của bạn có phiên bản hiện tại đã xác minh, được bạn nhận ghi công và được phép xuất.",
-              )
-            : t(
-                "Includes your reviews and actions on your contributions.",
-                "Gồm các lượt bạn duyệt và hoạt động trên đóng góp của bạn.",
-              )}{" "}
-          {t(
-            "Each outcome counts once per day and once per year. Dates use Vietnam time.",
-            "Mỗi kết quả chỉ tính một lần trong ngày và một lần trong năm, theo giờ Việt Nam.",
-          )}
-        </small>
+        <details className="scope-info">
+          <summary>{t("Counting rules", "Cách tính")}</summary>
+          <small>
+            {verifiedOnly
+              ? t(
+                  "Shows your contributions whose current version is verified, accepted by you and approved for export.",
+                  "Chỉ hiện đóng góp của bạn có phiên bản hiện tại đã xác minh, được bạn nhận ghi công và được phép xuất.",
+                )
+              : t(
+                  "Includes your reviews and actions on your contributions.",
+                  "Gồm các lượt bạn duyệt và hoạt động trên đóng góp của bạn.",
+                )}{" "}
+            {t(
+              "Each outcome counts once per day and once per year. Dates use Vietnam time.",
+              "Mỗi kết quả chỉ tính một lần trong ngày và một lần trong năm, theo giờ Việt Nam.",
+            )}
+          </small>
+        </details>
         <div className="pa-calendar">
           <div aria-hidden="true" className="pa-days">
             {(vi ? ["T2", "T4", "T6", "CN"] : ["Mon", "Wed", "Fri", "Sun"]).map(

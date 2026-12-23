@@ -37,6 +37,8 @@ const known: Record<string, string> = {
   assessment_vote_archive:
     'revision case_id actor slot decision clause created invalidated departing',
   assessment_scores: 'revision at results manifest',
+  trial_claims:
+    'revision case_id arm actor token stage state started claimed submitted decision clause',
 }
 
 function invalid(): never {
@@ -261,7 +263,8 @@ export async function resetForRestore(
     const newSalt = randomBytes(16).toString('hex')
     const digest = await derive(password, newSalt)
     const at = new Date().toISOString()
-    if (tables.has('federated_accounts')) db.exec('DELETE FROM federated_accounts')
+    if (tables.has('federated_accounts'))
+      db.exec('DELETE FROM federated_accounts')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')
     db.exec(`
@@ -291,6 +294,9 @@ export async function resetForRestore(
         UPDATE nominations SET state='expired' WHERE state='accepted'
       `)
     }
+    // The replacement group has different identities and a different clock.
+    // Keep the source history in the sealed archive, never mix timing cohorts.
+    if (tables.has('trial_claims')) db.exec('DELETE FROM trial_claims')
     if (tables.has('assessment_votes')) retireVotes(db, at)
     expireWork(db, id, name, at)
     db.prepare('UPDATE meta SET workspace_code=?').run(destination)

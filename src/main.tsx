@@ -4,6 +4,8 @@ import Workspace from "./Workspace";
 import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
+  Box,
+  Grid3X3,
   LayoutDashboard,
   Activity,
   Layers3,
@@ -51,6 +53,8 @@ import { people, type Person } from "./engine";
 import { Avatar, Spark, Heat } from "./Visuals";
 import Labs from "./Labs";
 import "./style.css";
+import { WorkMix, Volume, Bars, TeamBars, palette } from "./Dashboard";
+import "./dashboard.css";
 
 const tabs = [
   "home",
@@ -318,28 +322,24 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
       name: t("Contributions", "Đóng góp"),
       items: metricRows,
       icon: Layers3,
-      color: "#008860",
       action: () => go("activity", "", "", "active"),
     },
     {
       name: t("Verified", "Đã xác minh"),
       items: rows.filter((r) => r.state === "verified"),
       icon: CheckCircle2,
-      color: "#4577cf",
       action: () => go("activity", "", "", "verified"),
     },
     {
       name: t("In review", "Chờ duyệt"),
       items: pending,
       icon: Clock3,
-      color: "#d38922",
       action: () => go("reviews"),
     },
     {
       name: t("Contributors", "Thành viên"),
       items: metricRows,
       icon: Users,
-      color: "#8862cf",
       action: () => go("team"),
     },
   ];
@@ -354,8 +354,9 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
   const [reviewer, setReviewer] = useState("");
   const [search, setSearch] = useState("");
   const isHome = tab === "home";
+  const [mode, setMode] = useState<"3d" | "2d">("3d");
   return (
-    <div className="shell">
+    <div className="shell" data-tab={tab}>
       {menu && (
         <button
           className="overlay"
@@ -419,6 +420,14 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           >
             <Menu />
           </button>
+          <button
+            className="mobile-logo"
+            aria-label="Curnul"
+            onClick={() => go("home")}
+          >
+            <img src="/mark.svg" width="27" alt="" />
+            Curnul
+          </button>
           <div className="crumb">
             <span>{t("Workspace", "Không gian")}</span>
             <ChevronRight size={14} />
@@ -449,54 +458,18 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
         </header>
         <div className="content">
           <div className="between pagehead">
-            <div>
+            <div className="title-line">
               <h1>
                 {isHome
                   ? t("Team overview", "Tổng quan nhóm")
                   : titles[tabs.indexOf(tab)]}
               </h1>
-              <p className="muted">
-                {
-                  [
-                    t(
-                      "Track contributions and review progress across your team.",
-                      "Theo dõi đóng góp và tiến độ duyệt của nhóm.",
-                    ),
-                    t(
-                      "Browse individual records and their sources.",
-                      "Xem bản ghi và nguồn đóng góp.",
-                    ),
-                    t(
-                      "Review roles and supporting records in this simulation.",
-                      "Kiểm tra vai trò và nguồn trong mô phỏng.",
-                    ),
-                    t(
-                      "Explore work history by contributor.",
-                      "Xem lịch sử theo từng thành viên.",
-                    ),
-                    t(
-                      "Compare procedure versions and revisit affected approvals.",
-                      "So sánh phiên bản và các phê duyệt bị ảnh hưởng.",
-                    ),
-                    t(
-                      "Trace one outcome across tickets, revisions and people.",
-                      "Truy vết kết quả qua ticket, phiên bản và người thực hiện.",
-                    ),
-                    t(
-                      "Test who can keep a process running during an absence.",
-                      "Kiểm tra người đủ điều kiện khi có nhân sự vắng mặt.",
-                    ),
-                    t(
-                      "Trace the cause of a stalled case and assign an eligible reviewer.",
-                      "Tìm nguyên nhân hồ sơ bị chặn và giao cho người đủ quyền.",
-                    ),
-                    t(
-                      "This simulation only uses data in this browser.",
-                      "Mô phỏng chỉ sử dụng dữ liệu trong trình duyệt này.",
-                    ),
-                  ][tabs.indexOf(tab)]
-                }
-              </p>
+              {isHome && (
+                <span className="year">
+                  <CalendarDays size={15} />
+                  2026
+                </span>
+              )}
             </div>
             {(isHome || tab === "activity") && (
               <button className="btn primary" onClick={() => setModal("add")}>
@@ -516,13 +489,12 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           {isHome && (
             <>
               <div className="stats">
-                {stats.map(({ name, items, icon: Icon, color, action }, i) => (
+                {stats.map(({ name, items, icon: Icon, action }, i) => (
                   <button className="panel stat" key={name} onClick={action}>
                     <div>
-                      <span style={{ background: color + "13", color }}>
-                        <Icon size={18} />
-                      </span>
+                      <Icon size={17} />
                       {name}
+                      <ArrowUpRight className="open-stat" size={17} />
                     </div>
                     <div>
                       <b>
@@ -531,52 +503,87 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                           : items.length
                         ).toLocaleString(vi ? "vi" : "en")}
                       </b>
-                      <span
-                        title={t(
-                          "Daily counts · Dec 11–24",
-                          "Theo ngày · 11–24/12",
-                        )}
-                      >
-                        <Spark values={series(items, i)} color={color} />
-                      </span>
+                      {i === 3 ? (
+                        <div className="faces">
+                          {people
+                            .filter((p) => items.some((r) => r.person === p))
+                            .map((p) => (
+                              <Avatar key={p} person={p} size={34} />
+                            ))}
+                        </div>
+                      ) : (
+                        <span
+                          title={t(
+                            "Daily counts · Dec 11–24",
+                            "Theo ngày · 11–24/12",
+                          )}
+                        >
+                          {i === 1 ? (
+                            <Spark values={series(items, i)} color="#19151c" />
+                          ) : (
+                            <Bars values={series(items, i)} dots={i === 2} />
+                          )}
+                        </span>
+                      )}
                     </div>
                   </button>
                 ))}
               </div>
-              <section className="panel heatcard">
-                <div className="between">
-                  <h2>{t("Contribution activity", "Hoạt động đóng góp")}</h2>
-                  <div className="tools">
-                    <select
-                      aria-label="Contributor"
-                      value={person}
-                      onChange={(e) => setPerson(e.target.value)}
-                    >
-                      <option value="">
-                        {t("All members", "Tất cả thành viên")}
-                      </option>
-                      {people.map((p) => (
-                        <option key={p} value={p}>
-                          {team[p][0]}
+              <div className="dash-grid">
+                <section className="panel heatcard">
+                  <div className="between">
+                    <h2>{t("Contribution activity", "Hoạt động đóng góp")}</h2>
+                    <div className="tools">
+                      <select
+                        aria-label="Contributor"
+                        value={person}
+                        onChange={(e) => setPerson(e.target.value)}
+                      >
+                        <option value="">
+                          {t("All members", "Tất cả thành viên")}
                         </option>
-                      ))}
-                    </select>
-                    <span className="year">
-                      <CalendarDays size={15} />
-                      2026
-                    </span>
+                        {people.map((p) => (
+                          <option key={p} value={p}>
+                            {team[p][0]}
+                          </option>
+                        ))}
+                      </select>
+                      <div
+                        className="view-switch"
+                        role="group"
+                        aria-label={t("Calendar view", "Kiểu lịch")}
+                      >
+                        {(["2d", "3d"] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            aria-label={m.toUpperCase()}
+                            aria-pressed={mode === m}
+                            onClick={() => setMode(m)}
+                          >
+                            {m === "2d" ? (
+                              <Grid3X3 size={15} />
+                            ) : (
+                              <Box size={16} />
+                            )}
+                            {m.toUpperCase()}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <Heat
-                  rows={metricRows.filter(
-                    (r) => !person || person === r.person,
-                  )}
-                  vi={vi}
-                  pick={(d) => go("activity", person, d, "active")}
-                />
-              </section>
-              <div className="cols">
-                <section className="panel">
+                  <Heat
+                    mode={mode}
+                    rows={metricRows.filter(
+                      (r) => !person || person === r.person,
+                    )}
+                    vi={vi}
+                    pick={(d) => go("activity", person, d, "active")}
+                  />
+                </section>
+                <WorkMix rows={metricRows} vi={vi} />
+                <Volume rows={metricRows} vi={vi} />
+                <section className="panel feed-panel">
                   <div className="between padd">
                     <h2>{t("Recent activity", "Hoạt động gần đây")}</h2>
                     <button className="link" onClick={() => go("activity")}>
@@ -584,9 +591,54 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                       <ArrowRight size={15} />
                     </button>
                   </div>
-                  {list(rows.slice(0, 5))}
+                  <table
+                    className="recent-table"
+                    aria-label={t("Recent activity", "Hoạt động gần đây")}
+                  >
+                    <thead>
+                      <tr>
+                        {[
+                          t("Contribution", "Đóng góp"),
+                          t("Member", "Thành viên"),
+                          t("Workstream", "Nghiệp vụ"),
+                          t("Date", "Ngày"),
+                          t("Status", "Trạng thái"),
+                        ].map((col) => (
+                          <th key={col} scope="col">
+                            {col}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {rows.slice(0, 5).map((r) => (
+                        <tr key={r.id}>
+                          <td>
+                            <button onClick={() => setModal(r.id)}>
+                              {label(r)}
+                              <ArrowUpRight size={14} />
+                            </button>
+                          </td>
+                          <td>
+                            <span>
+                              <Avatar person={r.person} size={25} />
+                              {team[r.person][0]}
+                            </span>
+                          </td>
+                          <td>
+                            <span>
+                              <i style={{ background: palette[r.stream] }} />
+                              {streams[r.stream][lang]}
+                            </span>
+                          </td>
+                          <td>{date(r.day)}</td>
+                          <td>{badge(r.state)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </section>
-                <section className="panel">
+                <section className="panel queue-panel">
                   <div className="between padd">
                     <h2>
                       {t("Review queue", "Hàng đợi duyệt")}{" "}
@@ -707,6 +759,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                         ].join(" · ")}
                       </small>
                     </div>
+                    <TeamBars rows={work} vi={vi} />
                     <span>
                       {work.length} {states.verified}
                     </span>

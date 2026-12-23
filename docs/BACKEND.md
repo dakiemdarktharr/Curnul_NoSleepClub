@@ -249,3 +249,12 @@ Chủ nhóm mở **Thành viên → Khóa chia sẻ và tải xuống** và xác
 - Khóa thu hồi mọi quyền xuất và chia sẻ, giữ xác nhận và phiên bản nội dung. Nhật ký ghi thao tác và số phiếu bị ảnh hưởng. Yêu cầu `grant`, `share`, `export`, `wallet` trả 403 PILOT_LOCKED khi khóa. Sau lần đổi chính sách đầu tiên, bốn thao tác này phải kèm `pilotRevision` hiện hành. Khi mở lại, người duyệt cấp quyền mới rồi tác giả tự quyết định có chia sẻ lại hay không.
 - Bật khóa được dùng dung lượng dự phòng. Mở khóa phải còn dung lượng thông thường, nên có thể bị từ chối sau khi khóa thành công nếu tệp đã vượt 3584 KiB. Nếu nhận CAPACITY, kiểm tra trạng thái từ máy chủ. Khi không ghi được giao dịch, quyền cũ có thể vẫn còn. Dừng thử nghiệm và xử lý dung lượng. Bản sao lưu có khóa giữ khóa sau khi khôi phục sang nhóm mới. Việc khôi phục vẫn vô hiệu hóa xác nhận và quyền cũ theo chính sách phục hồi.
 - Không thể thu hồi bản sao đã nhận hoặc xóa từ xa dữ liệu đã hiện trên thiết bị. Không dùng khóa như cơ chế chặn ảnh chụp màn hình. Quyền mở khóa của chủ nhóm cần được quản lý theo quy trình của đơn vị.
+
+## Diễn tập so sánh SOP
+
+Chủ nhóm hoặc người duyệt vào **Đánh giá SOP → So sánh có tính giờ** sau khi khóa nhãn. Luồng đơn giản cần hai người gán nhãn trùng khớp và ba người khác thực hiện. Nếu hai nhãn bất đồng cần người phân xử và nếu chuyển ca cần thêm người đủ điều kiện. Người đã ghi nhãn hoặc nhận cùng ca không được đo lại ca đó, kể cả khi mất rồi được cấp quyền lại.
+
+- Gọi `trialState` để xem. `startTrial` nhận ca, `takeTrial` nhận ca được chuyển. Cả hai cần `trialRevision` và `sequence` từ phản hồi gần nhất của chính người dùng. Chỉ có một ca hoạt động cho mỗi tài khoản. Mở lại không đặt lại giờ.
+- `submitTrial` nhận phiên bản, token, quyết định và điều 1–3. Người đầu có thể chọn `defer:true` thay quyết định. Người nhận phải kết luận, kể cả chọn chưa đủ cơ sở. Gửi lại cùng kết quả không tạo bản ghi thứ hai. Xung đột cần đọc lại trạng thái.
+- Sau 24 giờ từ khi nhận hoặc khi mất quyền duyệt, người khác đủ điều kiện có thể nhận lại. Lượt được thay giữ giờ bắt đầu gốc. Token cũ bị từ chối sau khi chuyển người. Số ca chuyển chỉ đếm chuyển chủ động.
+- Trung vị lấy trung bình hai giá trị giữa khi số mẫu chẵn. P90 lấy hạng làm tròn lên. Chi phí quy đổi mỗi ca dùng thời gian trung bình nhân đơn giá giả định tại trình duyệt. Đồng hồ gồm thời gian rời trang và chờ chuyển người, chưa gồm thời gian trước lần nhận đầu. Không dùng số này để tính tiền lương, chi phí API hay xếp hạng cá nhân.

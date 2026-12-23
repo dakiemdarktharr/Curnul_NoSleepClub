@@ -908,11 +908,6 @@ export default function Labs({
 }: Props & { tab: 'change' | 'lineage' | 'coverage' | 'blockers' }) {
   return (
     <div className="labs">
-      <small>
-        {vi
-          ? 'Mô phỏng cục bộ · Dữ liệu giả lập'
-          : 'Local simulation · Synthetic data'}
-      </small>
       {tab === 'change' ? (
         <Change vi={vi} />
       ) : tab === 'lineage' ? (

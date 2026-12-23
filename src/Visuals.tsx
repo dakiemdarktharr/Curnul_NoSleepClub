@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "./terrain.css";
 import { team, makeCalendar, today, type Row } from "./data";
 import { people, type Person } from "./engine";
 export function Avatar({
@@ -91,110 +92,173 @@ export function Spark({ values, color }: { values: number[]; color: string }) {
     </svg>
   );
 }
+const shades = [
+  ["#46464b", "#37373c", "#2b2b2f"],
+  ["#ffedcd", "#f0cda1", "#b78e6d"],
+  ["#ffd295", "#f6ad6d", "#ba724b"],
+  ["#ffaf64", "#f58a44", "#ba522b"],
+  ["#ff8d48", "#f46b2e", "#b0411a"],
+  ["#ff6b30", "#e84d18", "#a12d10"],
+];
+const geometry = {
+  width: 999,
+  height: 236,
+  weekX: 17,
+  weekY: 1.8,
+  dayX: 14,
+  dayY: 11,
+  base: 60,
+};
+function position(week: number, weekday: number, z = 0) {
+  const { width, height, weekX, weekY, dayX, dayY, base } = geometry;
+  return {
+    left: ((week * weekX + (6 - weekday) * dayX) / width) * 100 + "%",
+    top: ((base + week * weekY + weekday * dayY - z) / height) * 100 + "%",
+  };
+}
+function Block({ level, h }: { level: number; h: number }) {
+  const [top, left, right] = shades[level];
+  return (
+    <svg
+      width="100%"
+      height="100%"
+      aria-hidden="true"
+      viewBox={`0 0 31 ${h + 13}`}
+      preserveAspectRatio="none"
+    >
+      <path fill={left} d={`M1 10L16.5 11.65v${h}L1 ${h + 10}Z`} />
+      <path fill={right} d={`M16.5 11.65L29 1.65v${h}L16.5 ${h + 11.65}Z`} />
+      <path fill={top} d="M1 10L13.5 0L29 1.65L16.5 11.65Z" />
+    </svg>
+  );
+}
 export function Heat({
   rows,
   vi,
   pick,
+  mode = "3d",
 }: {
   rows: Row[];
   vi: boolean;
   pick: (day: string) => void;
+  mode?: "2d" | "3d";
 }) {
   const cal = makeCalendar(rows);
-  const [tip, setTip] = useState("");
-  const [focus, setFocus] = useState(357);
+  const last = cal.findIndex((c) => c.day === today);
+  const [focus, setFocus] = useState(last);
+  const [hover, setHover] = useState<number>();
+  const [focused, setFocused] = useState(false);
+  const active = hover ?? (focused ? focus : undefined);
+  const current = cal[active ?? last];
+  const date = new Intl.DateTimeFormat(vi ? "vi-VN" : "en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(current.day));
   const months = vi
     ? "Th1 Th2 Th3 Th4 Th5 Th6 Th7 Th8 Th9 Th10 Th11 Th12"
     : "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec";
+  const spatial = mode === "3d";
+  const { width, height } = geometry;
   return (
-    <>
-      <div className="heat-scroll">
-        <div className="heat">
-          <div className="weekdays">
-            {(vi ? ["T2", "T4", "T6", "CN"] : ["Mon", "Wed", "Fri", "Sun"]).map(
-              (x) => (
-                <span key={x}>{x}</span>
-              ),
-            )}
-          </div>
-          <div className="gridyear">
-            {months.split(" ").map((m, i) => (
-              <span
-                key={m}
-                style={{
-                  gridRow: 1,
-                  gridColumn:
-                    Math.round(
-                      (Date.UTC(2026, i, 1) - Date.UTC(2026, 0, 1)) / 604800000,
-                    ) +
-                    1 +
-                    " / span 3",
-                }}
-              >
-                {m}
-              </span>
-            ))}
-            {cal.map(({ count, day }, i) => {
-              const n = i + 3,
-                label = day + " · " + count + (vi ? " kết quả" : " outcomes");
-              return (
-                <button
-                  key={day}
-                  disabled={day > today}
-                  tabIndex={i === focus ? 0 : -1}
-                  aria-label={label}
-                  onKeyDown={(e) => {
-                    let d = (
-                      {
-                        ArrowLeft: -7,
-                        ArrowRight: 7,
-                        ArrowUp: -1,
-                        ArrowDown: 1,
-                      } as Record<string, number>
-                    )[e.key];
-                    if (d) {
-                      e.preventDefault();
-                      const j = Math.min(357, Math.max(0, i + d));
-                      setFocus(j);
-                      e.currentTarget
-                        .parentElement!.querySelectorAll("button")
-                        [j].focus();
+    <div className={`terrain terrain-${mode}`}>
+      <div className="terrain-chart">
+        {months.split(" ").map((m, i) => {
+          const week = Math.round(
+            (Date.UTC(2026, i, 1) - Date.UTC(2026, 0, 1)) / 604800000,
+          );
+          return (
+            <span
+              className="terrain-month"
+              key={m}
+              style={
+                spatial
+                  ? position(week + 1, 7, -4)
+                  : { gridColumn: week + 1 + " / span 3", gridRow: 8 }
+              }
+            >
+              {m}
+            </span>
+          );
+        })}
+        {cal.map(({ count, day }, i) => {
+          const n = i + 3,
+            week = Math.floor(n / 7),
+            weekday = n % 7;
+          const h = 3 + Math.min(8, count) * 7;
+          const level = Math.min(5, Math.ceil(count * 0.72));
+          return (
+            <button
+              key={day}
+              type="button"
+              aria-label={day + " · " + count + (vi ? " kết quả" : " outcomes")}
+              disabled={day > today}
+              className={"terrain-date" + (active === i ? " is-active" : "")}
+              tabIndex={i === focus ? 0 : -1}
+              onKeyDown={(e) => {
+                const offset = (
+                  {
+                    ArrowLeft: -7,
+                    ArrowRight: 7,
+                    ArrowUp: -1,
+                    ArrowDown: 1,
+                  } as Record<string, number>
+                )[e.key];
+                if (offset) {
+                  e.preventDefault();
+                  const next = Math.max(0, Math.min(last, i + offset));
+                  setHover(undefined);
+                  e.currentTarget
+                    .parentElement!.querySelectorAll("button")
+                    [next].focus();
+                }
+              }}
+              onFocus={() => {
+                setFocus(i);
+                setFocused(true);
+              }}
+              onBlur={() => setFocused(false)}
+              onMouseEnter={() => day <= today && setHover(i)}
+              onMouseLeave={() => setHover(undefined)}
+              onClick={() => pick(day)}
+              style={
+                spatial
+                  ? {
+                      ...position(week, weekday, h),
+                      width: (31 / width) * 100 + "%",
+                      height: ((h + 13) / height) * 100 + "%",
+                      zIndex: active === i ? 70 : week + weekday,
+                      animationDelay: week * 2 + weekday * 3 + "ms",
                     }
-                  }}
-                  onFocus={() => {
-                    setFocus(i);
-                    setTip(label);
-                  }}
-                  onBlur={() => setTip("")}
-                  onMouseEnter={() => setTip(label)}
-                  onMouseLeave={() => setTip("")}
-                  onClick={() => pick(day)}
-                  className={"cell l" + Math.min(5, Math.ceil(count * 0.72))}
-                  style={{
-                    gridRow: (n % 7) + 2,
-                    gridColumn: Math.floor(n / 7) + 1,
-                  }}
-                />
-              );
-            })}
-          </div>
-        </div>
+                  : {
+                      gridColumn: week + 1,
+                      gridRow: weekday + 1,
+                      background: shades[level][0],
+                    }
+              }
+            >
+              {spatial && <Block level={level} h={h} />}
+            </button>
+          );
+        })}
       </div>
-      <div className="legend">
+      <div className="terrain-footer">
         <span>
-          {tip ||
-            (vi
-              ? "Chọn một ngày để xem chi tiết"
-              : "Select a day to see its activity")}
+          {date} ·{" "}
+          <strong>
+            {current.count}{" "}
+            {vi ? "kết quả" : current.count === 1 ? "outcome" : "outcomes"}
+          </strong>
         </span>
-        <div>
+        <span className="terrain-scale">
           {vi ? "Ít" : "Less"}
-          {[0, 1, 2, 3, 4, 5].map((l) => (
-            <i key={l} className={"cell l" + l} />
+          {shades.map(([color]) => (
+            <i key={color} style={{ background: color }} />
           ))}
           {vi ? "Nhiều" : "More"}
-        </div>
+        </span>
       </div>
-    </>
+    </div>
   );
 }

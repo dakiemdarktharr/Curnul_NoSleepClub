@@ -31,6 +31,7 @@ import { RecoverForm } from "./Recovery";
 import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
+import WorkspaceStats from "./WorkspaceStats";
 import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
@@ -69,6 +70,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [panel, setPanel] = useState<Panel>("items");
   const activePanel = useRef<Panel>("items");
   activePanel.current = panel;
+  const comparisonOpen = useRef(false);
+  comparisonOpen.current = panel === "assessment" && !!data?.trial;
   const [loading, setLoading] = useState(true);
   const organization = useOrganizationLogin(
     !loading && !data && mode === "login",
@@ -99,6 +102,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    TRIAL_CHANGED: t(
+      "The comparison changed. Check the refreshed case before answering.",
+      "Bài so sánh đã thay đổi. Hãy kiểm tra lại tình huống vừa tải trước khi trả lời.",
+    ),
+    TRIAL_UNCONFIRMED: t(
+      "The result of your action is unknown. Check the current case before trying again.",
+      "Chưa xác nhận được kết quả. Hãy kiểm tra tình huống hiện tại trước khi thử lại.",
+    ),
     PILOT_LOCKED: t(
       "The pilot lock blocked this action. Check the current workspace settings.",
       "Khóa thử nghiệm đã chặn thao tác này. Hãy kiểm tra cài đặt hiện tại của không gian.",
@@ -249,6 +260,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const issuedAt = recoveryEpoch.current;
       const requestedPolicy = pilotEpoch.current;
       const refreshing = action === "state";
+      const trialWrite = ["startTrial", "takeTrial", "submitTrial"].includes(
+        action,
+      );
       const backupLogin = action === "login" && !!input.recoveryCode;
       const totpAction = ["beginTotp", "confirmTotp", "disableTotp"].includes(
         action,
@@ -273,7 +287,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         (activePanel.current === "profile" ||
           activePanel.current === "assessment")
       )
-        action = activePanel.current;
+        action = comparisonOpen.current ? "trialState" : activePanel.current;
       lock.current = true;
       setBusy(true);
       setError("");
@@ -340,7 +354,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             action === "analyze" || action === "pullFeeds" ? 60000 : 30000,
           ),
         });
-        if ((accountMutation || action === "setPilot") && res.status >= 500)
+        if (
+          (accountMutation || action === "setPilot" || trialWrite) &&
+          res.status >= 500
+        )
           throw Error("UNAVAILABLE");
         const result: ResponseData = await res.json();
         if (!mounted.current || location.hash !== "#workspace") return false;
@@ -363,6 +380,26 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (!result.ok) {
           if (refreshing) {
+            clear();
+            setError(result.error || "UNAVAILABLE");
+            return false;
+          }
+          if (
+            trialWrite &&
+            current &&
+            ["STALE_VERSION", "CONFLICT", "INVALID_STATE"].includes(
+              result.error,
+            )
+          ) {
+            missingRecord = "TRIAL_CHANGED";
+            return false;
+          }
+          if (
+            action === "trialState" &&
+            comparisonOpen.current &&
+            result.error !== "FORBIDDEN" &&
+            result.error !== "UNAUTHORIZED"
+          ) {
             clear();
             setError(result.error || "UNAVAILABLE");
             return false;
@@ -517,7 +554,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           }
         }
         if (action === "profile" && next) setPanel("profile");
-        if (action === "assessment" && next) setPanel("assessment");
+        if ((action === "assessment" || action === "trialState") && next)
+          setPanel("assessment");
         if (action === "setPilot") channel.current?.postMessage("pilot");
         if (result.wallet) {
           const a = document.createElement("a");
@@ -546,6 +584,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (trialWrite && current) {
+          missingRecord = "TRIAL_UNCONFIRMED";
+          return false;
+        }
         if (action === "setPilot" && current) {
           channel.current?.postMessage("pilot");
           missingRecord = "PILOT_UNCONFIRMED";
@@ -579,7 +621,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           missingRecord = "UNAVAILABLE";
           return false;
         }
-        if (refreshing || action === "profile" || action === "assessment")
+        if (
+          refreshing ||
+          action === "profile" ||
+          action === "assessment" ||
+          action === "trialState"
+        )
           clear();
         setError(action === "logout" ? "LOGOUT_FAILED" : "UNAVAILABLE");
         return false;
@@ -1567,14 +1614,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     )}
                   </p>
                 )}
-                <div className="ws-hint">
-                  {t(
-                    "Save this code for your next sign-in",
-                    "Lưu mã này để đăng nhập lần sau",
-                  )}{" "}
+                <div className="workspace-code">
+                  {t("Workspace code", "Mã không gian")}{" "}
                   <code>{data.code}</code>
                 </div>
-                <div className="ws-row">
+                <div className="ws-row workspace-tabs">
                   {(Object.keys(sections) as Panel[])
                     .filter(
                       (key) =>
@@ -1652,12 +1696,26 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     key={data.sessionTag}
                     vi={vi}
                     data={data.assessment}
+                    trial={data.trial}
                     send={request}
                     busy={busy}
                   />
                 )}
                 {panel === "items" && (
                   <>
+                    {data.actor.role !== "viewer" && (
+                      <WorkspaceStats
+                        vi={vi}
+                        items={visibleItems.filter((item) =>
+                          canContribute(
+                            item.projectId
+                              ? projects.find((p) => p.id === item.projectId)
+                                  ?.role
+                              : data.actor.role,
+                          ),
+                        )}
+                      />
+                    )}
                     {!owner && projects.length > 0 && (
                       <section className="panel ws-box ws-stack">
                         <h2>
@@ -1858,11 +1916,30 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 {owner && panel === "audit" && (
                   <section className="panel ws-box">
                     <h2>{sections.audit}</h2>
-                    {data.audit.map((e, i) => (
-                      <p className="ws-event" key={i}>
-                        {time(e.at)} · {e.actor} · {e.action} · {e.target}
-                      </p>
-                    ))}
+                    <table className="audit-grid">
+                      <thead>
+                        <tr>
+                          <th>{t("Time", "Thời gian")}</th>
+                          <th>{t("Actor", "Người thực hiện")}</th>
+                          <th>{t("Action", "Thao tác")}</th>
+                          <th>{t("Target", "Đối tượng")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.audit.map((e, i) => (
+                          <tr key={i}>
+                            <td>
+                              <time dateTime={e.at}>{time(e.at)}</time>
+                            </td>
+                            <td>{e.actor}</td>
+                            <td>
+                              <span>{e.action}</span>
+                            </td>
+                            <td>{e.target}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </section>
                 )}
                 {owner && panel === "vnpt" && (

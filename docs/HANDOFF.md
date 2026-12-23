@@ -87,3 +87,7 @@ Tạo phiếu bằng dữ liệu giả. Thử nhập demo@example.invalid vào b
 ## Trước khi mời người thử
 
 Bật khóa trong Thành viên, kiểm tra lại trạng thái bằng phiên khác và giữ một bản ghi kiểm tra. Xem [hợp đồng API và giới hạn](BACKEND.md#khóa-chia-sẻ-khi-chạy-thử). Khi cấp quyền hoặc tải tệp phải gửi phiên bản chính sách từ phản hồi đang hiển thị. Nếu phiên bản cũ, đọc lại và yêu cầu quyết định mới. Không tự gửi lại với phiên bản mới. Chạy kiểm thử pilot, phục hồi và kịch bản workspace trước khi phát hành.
+
+## Kiểm tra giao diện và thử tính giờ
+
+Trang gốc dùng lịch 3D, nút 2D và phím mũi tên cho các ngày bị che. Đổi nhóm trên biểu đồ tròn, đổi tuần và tháng ở biểu đồ cột. Các số trong demo đến từ dữ liệu trình duyệt. Vào `/#workspace` để kiểm tra dữ liệu theo quyền máy chủ. Xem [quy trình tính giờ](BACKEND.md#diễn-tập-so-sánh-sop) và [QA](QA.md) trước khi sửa phương pháp, gợi ý, cách tính thời gian hoặc cơ chế chuyển ca.

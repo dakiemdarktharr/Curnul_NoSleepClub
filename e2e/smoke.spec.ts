@@ -70,8 +70,9 @@ test('Sensitive input, independent review, persistence, minimal export and reset
   await note.clear()
   await verify.click()
   await page.reload()
-  await expect(row).toContainText('Verified')
-  await row.click()
+  const saved = page.getByRole('row').filter({ hasText: marker })
+  await expect(saved).toContainText('Verified')
+  await saved.getByRole('button', { name: marker, exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText(
     'Simulated reviewer · Duy',
   )
@@ -181,7 +182,9 @@ test('J01: reserve reviewer restores coverage', async ({ page }) => {
   await expect(page.getByText(/Short by one person/)).toBeVisible()
 })
 
-test('K: distinguish missing reviewers from incomplete data', async ({ page }) => {
+test('K: distinguish missing reviewers from incomplete data', async ({
+  page,
+}) => {
   await button(page, 'Coverage simulator').click()
   const scenario = page.getByLabel('Capacity scenario')
   await expect(page.getByText('Uncovered slots · 1')).toBeVisible()
@@ -248,3 +251,51 @@ for (const [width, height] of [
     }
   })
 }
+
+test('Dashboard reconciles visible chart totals and lets readers inspect time, group and day', async ({
+  page,
+}) => {
+  const charts = page.locator('.dash-grid')
+  const totals = async () =>
+    (await charts.locator('.mix-legend strong').allTextContents()).reduce(
+      (n, v) => n + Number(v),
+      0,
+    )
+  expect(await totals()).toBe(895)
+  await page.getByLabel('Group by', { exact: true }).selectOption('1')
+  expect(await totals()).toBe(895)
+  await expect(charts.locator('.mix-legend button')).toHaveCount(5)
+  await expect(charts.locator('.volume-plot button')).toHaveCount(53)
+  await button(page, 'Monthly').click()
+  const bars = charts.locator('.volume-plot button')
+  await expect(bars).toHaveCount(12)
+  expect(
+    await bars.evaluateAll((nodes) =>
+      nodes.reduce(
+        (sum, n) => sum + Number(n.getAttribute('aria-label')!.split(' · ')[1]),
+        0,
+      ),
+    ),
+  ).toBe(895)
+  await bars.first().focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(bars.nth(1)).toBeFocused()
+  await expect(charts.locator('.volume-plot output')).toContainText('Feb')
+  await expect(charts.locator('.recent-table tbody tr')).toHaveCount(5)
+  for (const width of [1440, 1024, 768, 375, 320]) {
+    await page.setViewportSize({ width, height: 780 })
+    for (const mode of ['2D', '3D']) {
+      await button(page, mode).click()
+      await expect(button(page, mode)).toHaveAttribute('aria-pressed', 'true')
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+    }
+  }
+  await button(page, '2D').click()
+  await page.getByRole('button', { name: /^2026-12-23/ }).press('ArrowDown')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.record')).toHaveCount(6)
+})

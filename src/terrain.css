@@ -1,0 +1,117 @@
+.terrain {
+  container-type: inline-size;
+  min-width: 0;
+  color: #b3b3ba;
+  font-size: 12px;
+  width: 100%;
+}
+.terrain .terrain-chart {
+  margin: 12px 0;
+  position: relative;
+  height: clamp(162px, 29cqw, 218px);
+  isolation: isolate;
+}
+.terrain .terrain-month {
+  font-size: 11px;
+  color: #a5a5aa;
+  pointer-events: none;
+}
+.terrain-3d .terrain-month,
+.terrain-3d .terrain-date {
+  position: absolute;
+}
+.terrain-3d .terrain-date {
+  pointer-events: none;
+  transform-origin: 50% 100%;
+  line-height: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+.terrain-3d .terrain-date:enabled path {
+  pointer-events: visiblePainted;
+}
+.terrain-3d .terrain-date svg {
+  overflow: visible;
+}
+.terrain-3d .terrain-date.is-active {
+  filter: brightness(1.15) drop-shadow(0 2px 3px #0009);
+  outline: none;
+}
+.terrain-3d .terrain-date.is-active path {
+  stroke: white;
+  stroke-width: 1.5px;
+  vector-effect: non-scaling-stroke;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .terrain-3d .terrain-date {
+    animation: terrain-rise 0.38s cubic-bezier(0.22, 0.76, 0.36, 1) backwards;
+  }
+}
+@keyframes terrain-rise {
+  from {
+    transform: scaleY(0.38);
+    opacity: 0.55;
+  }
+}
+.terrain-2d .terrain-chart {
+  display: grid;
+  grid-template-columns: repeat(53, minmax(0, 1fr));
+  grid-template-rows: repeat(7, clamp(8px, 1.85cqw, 23px)) 14px;
+  align-content: center;
+  gap: clamp(1px, 0.31cqw, 4px);
+}
+.terrain-2d .terrain-date {
+  min-width: 0;
+  min-height: 0;
+  border-radius: clamp(1px, 0.3cqw, 4px);
+  padding: 0;
+}
+.terrain-2d .terrain-date.is-active {
+  outline: 2px solid white;
+  outline-offset: 1px;
+}
+.terrain-footer,
+.terrain-scale {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.terrain-footer {
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.terrain-footer strong {
+  font-weight: 550;
+  color: #f4f4f6;
+}
+.terrain-scale i {
+  height: 10px;
+  width: 10px;
+  border-radius: 2px;
+}
+.terrain-scale i:first-child {
+  margin-left: 4px;
+}
+.terrain-scale i:last-child {
+  margin-right: 4px;
+}
+@container (max-width:485px) {
+  .terrain .terrain-month:nth-child(even) {
+    display: none;
+  }
+  .terrain .terrain-month {
+    font-size: 10px;
+  }
+  .terrain-footer {
+    font-size: 11px;
+  }
+  .terrain-scale {
+    gap: 2px;
+  }
+  .terrain-scale i {
+    width: 8px;
+    height: 8px;
+  }
+}

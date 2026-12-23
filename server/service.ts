@@ -32,6 +32,7 @@ import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
 import { issueReceipt, signingRequired } from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
 import { review } from "./review.js";
+import { trials, invalidateTrialClaims } from "./trials.js";
 import { activity } from "./activity.js";
 import { wallet } from "./wallet.js";
 import { parseSample, type ImportStats } from "../shared/import.js";
@@ -449,6 +450,17 @@ export async function execute(
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
       checkPublication(db, a, input.pilotRevision);
+      if (["trialState", "startTrial", "submitTrial", "takeTrial"].includes(a)) {
+        if (user.role !== "owner" && user.role !== "reviewer")
+          return fail("FORBIDDEN");
+        const assessment = review(db, user, { action: "assessment" });
+        if (!assessment.locked) return fail("INVALID_STATE");
+        const trial = trials(db, user, input);
+        const workspace = view(db, user, code, cookie);
+        workspace.assessment = assessment;
+        workspace.trial = trial;
+        return { body: { ok: true, workspace } };
+      }
       if (["assessment", "labelCase", "resolveCase", "lockCases"].includes(a)) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
@@ -756,6 +768,7 @@ export async function execute(
           removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
             invalidateVotes(db, id);
+            invalidateTrialClaims(db, id);
             clearAssignments(db, user, id);
           }
           cancelReservations(db, id);

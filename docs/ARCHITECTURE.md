@@ -101,3 +101,9 @@ Chính sách tùy chọn nằm trên dự án. Bảng project_authorities gắn 
 ## Đồng bộ hai nguồn mẫu qua GitHub
 
 Hai tệp JSON công khai theo từng bản phát hành mô phỏng hệ thống phiếu và kho SOP. Đọc ngoài giao dịch SQLite để thao tác đăng xuất, đổi quyền hoặc sửa dữ liệu không phải chờ mạng. Sau kiểm tra lại phiên và dữ liệu nguồn, nhập cả hai, đối chiếu liên kết và ghi nhật ký trong cùng giao dịch. Chỉ giữ lần thành công gần nhất trên giao diện. Mỗi yêu cầu thành công có một dòng lịch sử riêng kể cả khi không đổi nội dung. Hai tệp dùng chung GitHub, chưa kiểm chứng khả năng vận hành của hai nhà cung cấp độc lập.
+
+## Bảng dữ liệu và thử SOP có tính giờ
+
+Màn hình chính dùng bản ghi giả trong trình duyệt. Các biểu đồ cơ cấu và khối lượng loại bản ghi bị từ chối. Bộ chọn thành viên chỉ lọc lịch ngày. Phiên máy chủ có thẻ thống kê riêng theo dự án và vai trò hiện hành. Thẻ lấy dữ liệu từ cùng danh sách được phép hiển thị. Không gửi định danh hay số liệu của nhóm về demo.
+
+Bảng SQLite `trial_claims` giữ từng lần giao việc, thời điểm nhận và kết thúc. Phiên bản phụ thuộc vào danh mục ca và gợi ý. Chỉ trả ca đang làm và thống kê chung, không trả đáp án chuẩn. Đối chiếu theo cặp chỉ xuất hiện khi cả ba phương pháp đủ cùng 30 ca. Khi phục hồi sang nhóm mới, giữ điểm thuật toán đã khóa và xóa lượt bấm giờ để không trộn hai nhóm người dùng.

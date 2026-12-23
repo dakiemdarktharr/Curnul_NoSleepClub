@@ -1,0 +1,39 @@
+import type { Case, Label } from './assessment'
+
+export type TrialMethod = 'manual' | 'text' | 'rules'
+export type TrialTask = Omit<Case, 'split'> & {
+  token: string
+  method: TrialMethod
+  startedAt: number
+  handoff: boolean
+  hint?: Label | null
+}
+export type TrialScore = {
+  method: TrialMethod
+  split: Case['split']
+  total: number
+  completed: number
+  important: number
+  detected: number
+  missed: number
+  falseAlarms: number
+  citations: number
+  correctCitations: number
+  unsafe: number
+  handoffs: number
+  meanMs: number | null
+  medianMs: number | null
+  p90Ms: number | null
+}
+export type TrialReport = {
+  sequence: number
+  revision: string
+  canStart: boolean
+  canTake: boolean
+  pending: number
+  waiting: number
+  completed: number
+  total: number
+  task?: TrialTask
+  scores: TrialScore[]
+}

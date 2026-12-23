@@ -1,11 +1,15 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, EyeOff, LockKeyhole } from "lucide-react";
-import type { Assessment, Decision, Score } from "../shared/assessment";
+import { decisionsFor, SopCase, DecisionFields } from "./SopCase";
+import TrialComparison from "./TrialComparison";
+import type { TrialReport } from "../shared/trials";
+import type { Assessment, Score } from "../shared/assessment";
 import "./assessment.css";
 
 type Props = {
   vi: boolean;
   data: Assessment;
+  trial?: TrialReport;
   send: (action: string, fields: Record<string, unknown>) => void;
   busy: boolean;
 };
@@ -106,7 +110,13 @@ function Results({ vi, scores }: { vi: boolean; scores: Score[] }) {
   );
 }
 
-export default function AssessmentPanel({ vi, data, send, busy }: Props) {
+export default function AssessmentPanel({
+  vi,
+  data,
+  send,
+  busy,
+  trial,
+}: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const { cases, locked, caseRevision } = data;
   const [selected, setSelected] = useState("");
@@ -127,11 +137,7 @@ export default function AssessmentPanel({ vi, data, send, busy }: Props) {
     disputed: t("Needs a third review", "Cần người thứ ba"),
     resolved: t("Resolved", "Đã chốt"),
   };
-  const decisions: Record<Decision, string> = {
-    changed: t("Requirement changed", "Thay đổi yêu cầu"),
-    same: t("Requirement unchanged", "Giữ nguyên yêu cầu"),
-    uncertain: t("Cannot determine", "Chưa đủ căn cứ"),
-  };
+  const decisions = decisionsFor(vi);
   const canResolve =
     !locked && current?.canResolve && current.status === "disputed";
   const canLabel = !locked && current?.canLabel && current.status === "open";
@@ -141,6 +147,8 @@ export default function AssessmentPanel({ vi, data, send, busy }: Props) {
       (c) => c.canResolve || c.canLabel,
     );
 
+  if (locked && trial)
+    return <TrialComparison vi={vi} report={trial} send={send} busy={busy} />;
   return (
     <div className="assessment ws-stack" aria-busy={busy}>
       <section className="panel ws-box ws-stack">
@@ -203,6 +211,24 @@ export default function AssessmentPanel({ vi, data, send, busy }: Props) {
             max={collecting ? total * 2 : total || 1}
           />
         </div>
+        {locked && (
+          <div className="ws-row">
+            <button
+              type="button"
+              className="btn primary"
+              disabled={busy}
+              onClick={() => send("trialState", {})}
+            >
+              {t("Timed comparison", "So sánh có tính giờ")}
+            </button>
+            <small>
+              {t(
+                "Opening the comparison does not start a case.",
+                "Mở phần so sánh chưa bắt đầu tính giờ cho ca mới.",
+              )}
+            </small>
+          </div>
+        )}
         {!total && (
           <p className="ws-hint">
             {t("No cases available.", "Chưa có tình huống.")}
@@ -313,28 +339,7 @@ export default function AssessmentPanel({ vi, data, send, busy }: Props) {
                 : status[current.status]}
             </span>
           </div>
-          <p>
-            {t(
-              "For this amount, does the new procedure change whether a second approver is required?",
-              "Với số tiền này, quy trình mới có thay đổi yêu cầu về người duyệt thứ hai không?",
-            )}
-          </p>
-          <div className="assessment-pair">
-            {[current.before, current.after].map((text, i) => (
-              <article key={i} className="assessment-document">
-                <h3>
-                  {i === 0
-                    ? t("Before", "Quy trình trước")
-                    : t("After", "Quy trình sau")}
-                </h3>
-                {text.split(/\r?\n/).map((line, n) => (
-                  <p key={n} lang="vi">
-                    {line}
-                  </p>
-                ))}
-              </article>
-            ))}
-          </div>
+          <SopCase vi={vi} current={current} />
           {current.own && (
             <p className="ws-hint">
               {t("Your decision", "Nhận định của bạn")} ·{" "}
@@ -365,52 +370,7 @@ export default function AssessmentPanel({ vi, data, send, busy }: Props) {
                 });
               }}
             >
-              <small>
-                {t(
-                  "Select the relevant clause even if the requirement is unchanged or unclear.",
-                  "Chọn điều khoản liên quan kể cả khi yêu cầu không đổi hoặc chưa đủ căn cứ.",
-                )}
-              </small>
-              <div className="ws-grid">
-                <label>
-                  {t("Decision", "Quyết định")}
-                  <select
-                    name="decision"
-                    required
-                    disabled={busy}
-                    defaultValue=""
-                    aria-label={t("Decision", "Quyết định")}
-                  >
-                    <option value="">
-                      {t("Choose a decision", "Chọn nhận định")}
-                    </option>
-                    {Object.entries(decisions).map(([value, name]) => (
-                      <option value={value} key={value}>
-                        {name}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label>
-                  {t("Clause", "Điều khoản")}
-                  <select
-                    name="clause"
-                    required
-                    disabled={busy}
-                    defaultValue=""
-                    aria-label={t("Clause", "Điều khoản")}
-                  >
-                    <option value="">
-                      {t("Choose a clause", "Chọn điều khoản")}
-                    </option>
-                    {[1, 2, 3].map((n) => (
-                      <option value={n} key={n}>
-                        §{n}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
+              <DecisionFields vi={vi} busy={busy} />
               <button type="submit" className="btn primary" disabled={busy}>
                 {canResolve
                   ? t("Resolve case", "Chốt nhận định")

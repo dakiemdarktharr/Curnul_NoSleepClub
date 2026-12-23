@@ -35,6 +35,7 @@ export interface WorkspaceData extends WorkSnapshot {
     memberIds?: string[];
   }[];
   assessment?: import("./assessment").Assessment;
+  trial?: import("./trials").TrialReport;
   activity?: ActivityEvent[];
   nominations: {
     id: string;

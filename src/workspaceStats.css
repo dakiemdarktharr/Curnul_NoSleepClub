@@ -1,0 +1,119 @@
+.ws .ws-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 1.3vw, 16px);
+  margin: 0;
+  color: #141414;
+  font-variant-numeric: tabular-nums;
+}
+.ws-stat-card {
+  position: relative;
+  border-radius: 18px;
+  padding: clamp(16px, 2vw, 22px);
+  min-width: 0;
+  container-type: inline-size;
+}
+.ws-stat-total {
+  background: #ff743e;
+}
+.ws-stat-pending {
+  background: #b6a4ff;
+}
+.ws-stat-verified {
+  background: #f6eada;
+}
+.ws .ws-stat-card dt {
+  font-size: 14px;
+  font-weight: 620;
+  letter-spacing: -0.02em;
+}
+.ws .ws-stat-card dd {
+  margin: 14px 0 0;
+}
+.ws-stat-value {
+  display: block;
+  max-width: 65%;
+  font-size: clamp(38px, 24cqw, 62px);
+  line-height: 1.04;
+  font-weight: 465;
+  letter-spacing: -0.065em;
+}
+.ws-stat-caption {
+  display: block;
+  margin-top: 12px;
+  font-weight: 510;
+  font-size: 12px;
+  letter-spacing: -0.015em;
+}
+.ws-stat-graphic {
+  position: absolute;
+  top: 50%;
+  right: clamp(16px, 2vw, 22px);
+  width: 33cqw;
+  max-width: 84px;
+  transform: translateY(-50%);
+}
+.ws-stat-total svg {
+  fill: currentColor;
+}
+.ws-stat-stripes {
+  height: min(21cqw, 54px);
+  mask-image: repeating-linear-gradient(
+    108deg,
+    black 0 5px,
+    transparent 5px 9px
+  );
+  background: rgb(20 20 20 / 16%);
+}
+.ws-stat-stripes > div {
+  height: 100%;
+  background: currentColor;
+}
+.ws-stat-verified svg {
+  max-width: 70px;
+}
+@media (max-width: 680px) {
+  .ws .ws-stats {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .ws-stat-card {
+    padding: 14px 16px;
+    border-radius: 14px;
+    display: grid;
+    grid-template-columns: 26% minmax(0, 1fr) 20%;
+    align-items: center;
+    column-gap: 8px;
+  }
+  .ws .ws-stat-card dd {
+    display: contents;
+  }
+  .ws .ws-stat-card dt {
+    grid-area: 1 / 2;
+    align-self: end;
+  }
+  .ws-stat-value {
+    grid-area: 1 / 1 / 3 / 2;
+    max-width: 100%;
+    font-size: clamp(32px, 12cqw, 44px);
+  }
+  .ws-stat-caption {
+    grid-area: 2 / 2;
+    align-self: start;
+    margin-top: 1px;
+    line-height: 1.35;
+  }
+  .ws-stat-graphic {
+    grid-area: 1 / 3 / 3 / 4;
+    position: static;
+    width: 100%;
+    transform: none;
+    justify-self: end;
+  }
+  .ws-stat-verified svg {
+    max-width: 44px;
+  }
+  .ws-stat-stripes {
+    height: 35px;
+  }
+}

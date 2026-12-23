@@ -83,17 +83,20 @@ export default function Nominations({ vi, data, send, busy }: Props) {
           ? t("Nominations", "Đề cử đóng góp")
           : t("Your nominations", "Đề cử của bạn")}
       </h2>
-      <small>
-        {data.pilot?.locked
-          ? t(
-              "Accepting submits the summary and role for internal review. The owner and assigned reviewer can see it.",
-              "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò để xét duyệt nội bộ.",
-            )
-          : t(
-              "Accepting submits the summary and role for review. The owner and assigned reviewer can see it. Sharing requires verification, separate contributor consent and an export grant.",
-              "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
-            )}
-      </small>
+      <details className="scope-info">
+        <summary>{t("Visibility", "Quyền xem")}</summary>
+        <small>
+          {data.pilot?.locked
+            ? t(
+                "Accepting submits the summary and role for internal review. The owner and assigned reviewer can see it.",
+                "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò để xét duyệt nội bộ.",
+              )
+            : t(
+                "Accepting submits the summary and role for review. The owner and assigned reviewer can see it. Sharing requires verification, separate contributor consent and an export grant.",
+                "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
+              )}
+        </small>
+      </details>
       {owner &&
         (!links.length || !members.length ? (
           <p className="ws-hint">
