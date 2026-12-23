@@ -31,3 +31,7 @@ Xem [phạm vi](BACKEND.md). Các phiếu cũ mặc định chưa giao. Chủ nh
 ## Kiểm thử tải trước khi tăng số nhóm
 
 Chạy `npm run load:local` riêng sau các kiểm thử chức năng trên Node 24. Tiến trình tạo và dọn thư mục SQLite tạm, không cần khóa và không gửi dữ liệu đến Vercel. Đọc phạm vi trong [QA](QA.md). Không suy ra số người dùng triển khai từ tốc độ cục bộ. Khi sửa lớp lưu trữ, kiểm tra lại cả bản sao phục hồi và các yêu cầu bị thu hồi quyền giữa chừng.
+
+## Khi nâng cấp nhóm có dữ liệu cũ
+
+Đọc [phân quyền dự án](BACKEND.md#dự-án-riêng-trong-một-nhóm). Kiểm tra bản sao trước khi đổi lược đồ. Khi tạo dự án đầu tiên, server/projectPolicy.ts đổi khóa duy nhất để cùng tác giả dùng một mã nguồn và vai trò ở các dự án khác nhau. Phải giữ khóa ngoại, lịch sử, mã yêu cầu và lịch đã đặt trong giao dịch. Nếu thêm bảng trỏ đến work_items, cập nhật bước chuyển đổi cùng server/restore.ts. Chạy tests/projectFlow.test.ts, tests/projects.test.ts, tests/dr.test.ts và e2e/projects.spec.ts trước khi bàn giao.

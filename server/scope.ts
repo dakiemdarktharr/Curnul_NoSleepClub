@@ -1,3 +1,4 @@
+import { requireMember } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
 import { persistEvent } from './work.js'
@@ -77,6 +78,10 @@ export function assignReviewer(
         .get(reviewer)
     ) {
       throw Error('FORBIDDEN')
+    }
+    if (reviewer) {
+      requireMember(db, reviewer, item.projectId)
+      requireMember(db, item.authorId, item.projectId)
     }
     update(db, actor, item, reviewer)
   })

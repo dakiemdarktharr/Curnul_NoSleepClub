@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { WorkRole } from "../shared/work";
+import { ProjectSelect, projectValue, ScopeName } from "./Projects";
 
 type Props = {
   vi: boolean;
@@ -13,6 +14,8 @@ export default function Nominations({ vi, data, send, busy }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const helpId = useId();
   const [summary, setSummary] = useState("");
+  const projects = data.projects ?? [];
+  const [scope, setScope] = useState(projects.length ? "" : "workspace");
   if (data.actor.role === "viewer") return null;
   const owner = data.actor.role === "owner";
   const nominations = data.nominations.filter(
@@ -24,6 +27,11 @@ export default function Nominations({ vi, data, send, busy }: Props) {
   const members = owner
     ? data.members.filter((m) => m.role === "member" || m.role === "reviewer")
     : [];
+  const projectId = projectValue(scope, projects);
+  const project = projects.find((p) => p.id === projectId);
+  const eligible = members.filter(
+    (m) => projectId === "" || project?.memberIds?.includes(m.id),
+  );
   const roles: Record<WorkRole, string> = {
     detect: t("Detected", "Phát hiện"),
     write: t("Wrote", "Viết"),
@@ -63,8 +71,8 @@ export default function Nominations({ vi, data, send, busy }: Props) {
       </h2>
       <small>
         {t(
-          "Accepting sends the summary and role to independent reviewers as a pending contribution. Sharing requires verification, separate contributor consent and an export grant.",
-          "Khi bạn nhận đề cử, người duyệt độc lập sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
+          "Accepting submits the summary and role for review. The owner and assigned reviewer can see it. Sharing requires verification, separate contributor consent and an export grant.",
+          "Khi bạn nhận đề cử, chủ sở hữu và người duyệt được chỉ định sẽ thấy tóm tắt và vai trò trong bản ghi chờ duyệt. Chỉ có thể chia sẻ sau khi xác minh, có sự đồng ý riêng của người đóng góp và được cấp quyền xuất.",
         )}
       </small>
       {owner &&
@@ -89,15 +97,31 @@ export default function Nominations({ vi, data, send, busy }: Props) {
                 busy ||
                 !valid ||
                 !links.some((l) => l.linkId === linkId) ||
-                !members.some((m) => m.id === uid) ||
+                projectId === undefined ||
+                form.get("projectId") !== scope ||
+                !eligible.some((m) => m.id === uid) ||
                 typeof role !== "string" ||
                 !Object.hasOwn(roles, role)
               )
                 return;
-              send("nominate", { linkId, uid, role, title });
+              send("nominate", { linkId, uid, role, title, projectId });
             }}
           >
             <fieldset className="ws-stack" disabled={busy}>
+              <ProjectSelect
+                vi={vi}
+                projects={projects}
+                label={t("Nomination project", "Dự án đề cử")}
+                onSelect={setScope}
+              />
+              {project && !eligible.length && (
+                <p className="ws-hint">
+                  {t(
+                    "Add a member or reviewer to this project in Projects first.",
+                    "Hãy thêm thành viên hoặc người duyệt vào dự án ở mục Dự án trước.",
+                  )}
+                </p>
+              )}
               <label>
                 {t("Confirmed pair", "Cặp đã xác nhận")}
                 <select required name="linkId" defaultValue="">
@@ -112,11 +136,17 @@ export default function Nominations({ vi, data, send, busy }: Props) {
               <div className="ws-grid">
                 <label>
                   {t("Nominee", "Người được đề cử")}
-                  <select required name="uid" defaultValue="">
+                  <select
+                    key={scope}
+                    disabled={!eligible.length}
+                    required
+                    name="uid"
+                    defaultValue=""
+                  >
                     <option value="">
                       {t("Choose a person", "Chọn người")}
                     </option>
-                    {members.map((m) => (
+                    {eligible.map((m) => (
                       <option key={m.id} value={m.id}>
                         {m.name}
                       </option>
@@ -167,7 +197,11 @@ export default function Nominations({ vi, data, send, busy }: Props) {
                   )}
                 </p>
               )}
-              <button className="btn primary" type="submit" disabled={!valid}>
+              <button
+                className="btn primary"
+                type="submit"
+                disabled={!valid || !eligible.length}
+              >
                 {t("Send nomination", "Gửi đề cử")}
               </button>
             </fieldset>
@@ -182,6 +216,7 @@ export default function Nominations({ vi, data, send, busy }: Props) {
           <article className="ws-event ws-stack" key={n.id}>
             <div className="ws-row">
               <b>{n.title}</b>
+              <ScopeName vi={vi} projects={projects} projectId={n.projectId} />
               <span>
                 {roles[n.role]} · {states[n.state]}
               </span>

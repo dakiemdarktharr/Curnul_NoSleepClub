@@ -9,12 +9,14 @@ const required = {
   sessions: 'digest uid expiry',
   invites: 'digest role expiry',
   auth_log: 'at actor action target',
-  work_items: 'id data author source contribution_role',
+  work_items: 'id data author source contribution_role project_scope?',
   work_history: 'seq item actor actor_role event revision',
   work_retries: 'actor request_id fingerprint item version',
 }
 const known: Record<string, string> = {
   ...required,
+  projects: 'id name revision',
+  project_members: 'project_id uid',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
   intake_links:
@@ -24,7 +26,7 @@ const known: Record<string, string> = {
   intake_changes:
     'revision source id before after version at actor link_id ticket sop confirmed_by confirmed_at',
   nominations:
-    'id uid link_id ticket sop role title owner_id created state reason item_id',
+    'id uid link_id ticket sop role title owner_id created state reason item_id project_id?',
   assessment_votes: 'revision case_id actor slot decision clause created',
   assessment_locks: 'revision labels actor created',
   assessment_vote_archive:
@@ -81,6 +83,7 @@ function schema(db: DatabaseSync) {
   }
   if (Object.keys(required).some((name) => !tables.has(name))) invalid()
   if (
+    tables.has('projects') !== tables.has('project_members') ||
     tables.has('assessment_votes') !== tables.has('assessment_locks') ||
     (tables.has('assessment_scores') && !tables.has('assessment_locks'))
   )
@@ -265,6 +268,10 @@ export async function resetForRestore(
         .run(newSalt, digest.toString('hex'), id).changes !== 1
     )
       invalid()
+    if (tables.has('projects'))
+      db.exec(
+        'DELETE FROM project_members; UPDATE projects SET revision=revision+1',
+      )
     if (tables.has('review_slots')) db.exec('DELETE FROM review_slots')
     if (tables.has('nominations')) {
       db.exec(`

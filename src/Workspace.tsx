@@ -27,8 +27,16 @@ import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
+import Projects, { ProjectSelect, projectValue, ScopeName } from "./Projects";
 type Panel =
-  "assessment" | "profile" | "intake" | "items" | "members" | "audit" | "vnpt";
+  | "assessment"
+  | "profile"
+  | "intake"
+  | "items"
+  | "members"
+  | "projects"
+  | "audit"
+  | "vnpt";
 
 export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
@@ -141,7 +149,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         retry.current = null;
       };
       const current = identity.current;
-      let missingRecord = false;
+      let missingRecord = "";
       if (action === "logout") {
         if (current) logoutIdentity.current = current;
         clear();
@@ -198,13 +206,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (workAction) retry.current = null;
         if (!result.ok) {
           if (
-            result.error === "NOT_FOUND" &&
+            (result.error === "NOT_FOUND" || result.error === "FORBIDDEN") &&
             current &&
             action !== "state" &&
             action !== "logout"
           ) {
             clear();
-            missingRecord = true;
+            missingRecord = result.error;
             return false;
           }
           if (
@@ -272,7 +280,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               mounted.current &&
               current?.sessionTag === identity.current?.sessionTag
             )
-              setError("NOT_FOUND");
+              setError(missingRecord);
           });
         }
       }
@@ -319,12 +327,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const timer = window.setTimeout(() => setFeedback(""), 2800);
     return () => window.clearTimeout(timer);
   }, [feedback]);
+  const projects = data?.projects ?? [];
+  // Drop drafts if their scope disappears instead of falling back to the workspace.
+  const scopeKey = JSON.stringify(projects.map((p) => p.id).sort());
   const submit =
     (action: string, extra: Record<string, unknown> = {}) =>
     async (e: FormEvent<HTMLFormElement>) => {
       e.preventDefault();
       const form = e.currentTarget;
       const values = Object.fromEntries(new FormData(form));
+      if (action === "create") {
+        const projectId = projectValue(values.projectId, projects);
+        if (projectId === undefined) return;
+        values.projectId = projectId;
+      }
       if (await request(action, { ...values, ...extra })) form.reset();
     };
   const auth = {
@@ -352,6 +368,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     verified: t("Verified", "Đã xác minh"),
   };
   const labels: Record<WorkAction, string> = {
+    projectAccess: t("Project access updated", "Cập nhật quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t(
       "Reviewer assignment updated",
@@ -377,6 +394,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     profile: t("My profile", "Hồ sơ của tôi"),
     intake: t("Import samples", "Nhập dữ liệu mẫu"),
     members: t("Members", "Thành viên"),
+    projects: t("Projects", "Dự án"),
     audit: t("Audit log", "Nhật ký"),
     vnpt: t("VNPT test", "Thử VNPT"),
   };
@@ -391,6 +409,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const editor = (item?: Item) => (
     <form
       className="ws-stack"
+      key={item?.id ?? scopeKey}
       onSubmit={submit(
         item ? "revise" : "create",
         item
@@ -402,6 +421,18 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           : {},
       )}
     >
+      {item ? (
+        <small>
+          {t("Fixed scope", "Phạm vi cố định")} ·{" "}
+          <ScopeName vi={vi} projects={projects} projectId={item.projectId} />
+        </small>
+      ) : (
+        <ProjectSelect
+          vi={vi}
+          projects={projects}
+          label={t("Contribution project", "Dự án đóng góp")}
+        />
+      )}
       <div className="ws-grid">
         <label>
           {t("Contribution title", "Tên đóng góp")}
@@ -450,16 +481,27 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   );
   function record(item: Item) {
     const slot = data?.slots?.find((row) => row.item === item.id);
+    const project = projects.find((p) => p.id === item.projectId);
     const reviewers =
       data?.members.filter(
-        (m) => m.role === "reviewer" && m.id !== item.authorId,
+        (m) =>
+          m.role === "reviewer" &&
+          m.id !== item.authorId &&
+          (!item.projectId || project?.memberIds?.includes(m.id)),
       ) ?? [];
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
     const candidates = reviewers.filter((m) => m.id !== item.assignedReviewer);
     const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
     const mine = item.authorId === data?.actor.id;
+    const authorLeft = !!(
+      owner &&
+      item.projectId &&
+      !mine &&
+      !project?.memberIds?.includes(item.authorId)
+    );
     const reviewer =
       !mine &&
+      !authorLeft &&
       (owner ||
         (data?.actor.role === "reviewer" &&
           item.assignedReviewer === data.actor.id));
@@ -482,6 +524,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       >
         <div className="ws-row">
           <h2>{item.title}</h2>
+          <ScopeName vi={vi} projects={projects} projectId={item.projectId} />
           <span className={"badge " + item.state}>{states[item.state]}</span>
         </div>
         <p>
@@ -501,7 +544,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
           </p>
         )}
-        {owner && item.state !== "expired" && (
+        {authorLeft && item.state !== "expired" && (
+          <p className="ws-hint">
+            {t(
+              "Author outside project. Restore their project access before assigning or verifying this contribution.",
+              "Tác giả đã rời dự án. Hãy cấp lại quyền dự án cho tác giả trước khi phân công hoặc xác minh đóng góp.",
+            )}
+          </p>
+        )}
+        {owner && !authorLeft && item.state !== "expired" && (
           <div className="ws-assignment ws-stack">
             <strong>
               {assigned
@@ -554,10 +605,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               ) : (
                 !assigned && (
                   <small>
-                    {t(
-                      "Invite an independent reviewer first.",
-                      "Hãy mời một người duyệt độc lập trước.",
-                    )}
+                    {item.projectId
+                      ? t(
+                          "Add an independent reviewer to this project in Projects.",
+                          "Thêm người duyệt độc lập vào dự án ở mục Dự án.",
+                        )
+                      : t(
+                          "Invite an independent reviewer first.",
+                          "Hãy mời một người duyệt độc lập trước.",
+                        )}
                   </small>
                 )
               )}
@@ -575,7 +631,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </form>
           </div>
         )}
-        {owner && pending && assigned && (
+        {owner && !authorLeft && pending && assigned && (
           <details key={assigned.id}>
             <summary>
               {t("Book a reviewer", "Giữ lịch người duyệt")}
@@ -744,10 +800,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               {mine && action(item.confirmed ? "withdraw" : "confirm")}
               {mine && item.confirmed && item.granted && (
                 <small>
-                  {t(
-                    "Sharing lets all workspace viewers see your name, role and version. You can download without sharing.",
-                    "Chia sẻ cho mọi người có vai trò xem biết tên, vai trò và phiên bản. Bạn có thể tải riêng.",
-                  )}
+                  {item.projectId
+                    ? t(
+                        "Only viewers in this project will see your name, role and version when you share. You can download without sharing.",
+                        "Khi chia sẻ, chỉ người có vai trò xem trong dự án này thấy tên, vai trò và phiên bản. Bạn có thể tải riêng.",
+                      )
+                    : t(
+                        "Sharing lets all workspace viewers see your name, role and version. You can download without sharing.",
+                        "Chia sẻ cho mọi người có vai trò xem biết tên, vai trò và phiên bản. Bạn có thể tải riêng.",
+                      )}
                 </small>
               )}
               {mine &&
@@ -972,8 +1033,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   data.activity &&
                   data.actor.role !== "viewer" && (
                     <>
-                      <Activity vi={vi} events={data.activity} />
+                      <Activity
+                        vi={vi}
+                        events={data.activity}
+                        items={data.items}
+                        projects={projects}
+                      />
                       <WalletExport
+                        projects={projects}
                         signing={data.signing}
                         vi={vi}
                         items={data.items}
@@ -998,7 +1065,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <>
                     {data.actor.role !== "viewer" && (
                       <Nominations
-                        key={data.sessionTag}
+                        key={
+                          data.sessionTag + scopeKey + data.nominations.length
+                        }
                         vi={vi}
                         data={data}
                         send={request}
@@ -1041,6 +1110,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     send={request}
                   />
                 )}
+                {owner && panel === "projects" && (
+                  <Projects vi={vi} data={data} busy={busy} send={request} />
+                )}
                 {owner && panel === "members" && (
                   <>
                     <section className="panel ws-box ws-stack">
@@ -1067,6 +1139,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         </div>
                       )}
                     </section>
+                    {projects.length > 0 && (
+                      <p className="ws-hint">
+                        {t(
+                          "Changing a workspace role removes that person from every project. Reassign project access in Projects. Previous sharing and export grants stay revoked.",
+                          "Đổi vai trò trong không gian sẽ gỡ người đó khỏi mọi dự án. Bạn có thể thêm lại ở mục Dự án. Quyền chia sẻ và xuất cũ vẫn bị thu hồi.",
+                        )}
+                      </p>
+                    )}
                     {data.members.map((m) => (
                       <div className="panel ws-box ws-row" key={m.id}>
                         <b>{m.name}</b> · {roles[m.role]}

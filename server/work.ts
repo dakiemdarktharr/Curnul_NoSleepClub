@@ -1,3 +1,5 @@
+import { scopes, projectChoice, requireMember } from './projectPolicy.js'
+import { projectVisible } from './projects.js'
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
@@ -22,7 +24,8 @@ export function initWork(db: DatabaseSync) {
       author TEXT GENERATED ALWAYS AS (json_extract(data,'$.authorId')) STORED,
       source TEXT GENERATED ALWAYS AS (json_extract(data,'$.source')) STORED,
       contribution_role TEXT GENERATED ALWAYS AS (json_extract(data,'$.role')) STORED,
-      UNIQUE(author,source,contribution_role)
+      project_scope TEXT GENERATED ALWAYS AS (coalesce(json_extract(data,'$.projectId'),'')) STORED,
+      UNIQUE(author,source,contribution_role,project_scope)
     ) STRICT;
     CREATE TABLE IF NOT EXISTS work_history (
       seq INTEGER PRIMARY KEY,
@@ -103,6 +106,7 @@ function privateCredential(item: RecordData): Credential | undefined {
 export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   const result: WorkSnapshot = { items: [], credentials: [] }
   if (!active(db, actor)) return result
+  const allowed = scopes(db, actor)
   if (actor.role === 'viewer') {
     // Project only the approved credential fields. Never return source IDs or audit counts.
     const rows = db
@@ -110,12 +114,13 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
         `
       SELECT json_extract(data,'$.author') AS name, contribution_role AS role,
              json_extract(data,'$.version') AS version
-      FROM work_items WHERE json_extract(data,'$.state')='verified'
+      FROM work_items WHERE coalesce(json_extract(data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
+        AND json_extract(data,'$.state')='verified'
         AND json_extract(data,'$.confirmed')=1 AND json_extract(data,'$.granted')=1
         AND json_extract(data,'$.shared')=1 ORDER BY name, role, version
     `,
       )
-      .all()
+      .all(allowed)
     result.credentials = rows.map((row) => ({
       name: String(row.name),
       role: row.role as WorkRole,
@@ -125,11 +130,14 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
   }
   if (!canReview(actor) && actor.role !== 'member') fail('FORBIDDEN')
   const items = new Map<string, Item>()
-  const scope = visibility(actor)
+  const scope = [...visibility(actor), allowed]
+  const filtered =
+    visible +
+    " AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))"
   const rows = db
     .prepare(
       `
-    SELECT w.id,w.data FROM work_items w WHERE ${visible}
+    SELECT w.id,w.data FROM work_items w WHERE ${filtered}
     ORDER BY json_extract(data,'$.updated') DESC,id
   `,
     )
@@ -141,7 +149,7 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     .prepare(
       `
     SELECT h.item,h.event FROM work_history h JOIN work_items w ON h.item=w.id
-    WHERE ${visible} ORDER BY h.seq
+    WHERE ${filtered} ORDER BY h.seq
   `,
     )
     .iterate(...scope)
@@ -162,7 +170,9 @@ function accessible(db: DatabaseSync, actor: Actor, id: string): RecordData {
     .prepare(`SELECT w.data FROM work_items w WHERE w.id=? AND ${visible}`)
     .get(id, ...visibility(actor))
   if (!row) fail('NOT_FOUND')
-  return JSON.parse(String(row.data))
+  const item = JSON.parse(String(row.data))
+  if (!projectVisible(db, actor, item.projectId)) fail('NOT_FOUND')
+  return item
 }
 const independent = ['verify', 'changes', 'decline', 'grant', 'revoke']
 const own = ['revise', 'confirm', 'withdraw', 'share', 'unshare', 'export']
@@ -320,6 +330,7 @@ export function work(
   let item: RecordData
   let note = ''
   if (action === 'create') {
+    const projectId = projectChoice(db, actor, input.projectId)
     if (String(input.source).trim().startsWith('evidence:'))
       fail('INVALID_INPUT')
     item = {
@@ -327,6 +338,7 @@ export function work(
       authorId: actor.id,
       author: actor.name,
       ...fields(input),
+      ...(projectId ? { projectId } : {}),
       version: 1,
       state: 'pending',
       reviewer: '',
@@ -338,15 +350,23 @@ export function work(
     }
   } else {
     item = accessible(db, actor, text(input.id, 100))
+    if (
+      input.projectId !== undefined &&
+      input.projectId !== (item.projectId ?? '')
+    )
+      fail('INVALID_INPUT')
+    if (action === 'grant' || action === 'verify')
+      requireMember(db, item.authorId, item.projectId)
     note = apply(item, actor, action as WorkAction, input)
     item.updated = at
   }
   if (action === 'create' || action === 'revise') {
     const match = db
       .prepare(
-        'SELECT data FROM work_items WHERE author=? AND source=? AND contribution_role=? AND id<>?',
+        `SELECT data FROM work_items WHERE author=? AND source=? AND contribution_role=? AND id<>?
+          AND coalesce(json_extract(data,'$.projectId'),'')=?`,
       )
-      .get(item.authorId, item.source, item.role, item.id)
+      .get(item.authorId, item.source, item.role, item.id, item.projectId ?? '')
     if (match) {
       const existing: RecordData = JSON.parse(String(match.data))
       if (
@@ -434,10 +454,17 @@ export function unpublishDeparting(
 export function createFromEvidence(
   db: DatabaseSync,
   actor: Actor,
-  proposal: { title: string; role: WorkRole; nominationId: string },
+  proposal: {
+    title: string
+    role: WorkRole
+    nominationId: string
+    projectId?: string
+  },
 ): string {
   if (actor.role !== 'member' && actor.role !== 'reviewer') fail('FORBIDDEN')
+  if (!projectVisible(db, actor, proposal.projectId)) fail('FORBIDDEN')
   const item: RecordData = {
+    ...(proposal.projectId ? { projectId: proposal.projectId } : {}),
     id: randomUUID(),
     authorId: actor.id,
     author: actor.name,

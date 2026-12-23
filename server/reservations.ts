@@ -1,3 +1,4 @@
+import { requireMember } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work'
 
@@ -106,7 +107,7 @@ export function reserve(
   const item = db
     .prepare(
       `
-    SELECT author, json_extract(data,'$.assignedReviewer') AS assigned, json_extract(data,'$.state') AS state,
+    SELECT author,json_extract(data,'$.projectId') AS project, json_extract(data,'$.assignedReviewer') AS assigned, json_extract(data,'$.state') AS state,
       json_extract(data,'$.version') AS version,
       (SELECT COUNT(*) FROM work_history h WHERE h.item=w.id) AS revision
     FROM work_items w WHERE w.id=?
@@ -119,6 +120,10 @@ export function reserve(
     throw Error('STALE_VERSION')
   if (item.state !== 'pending') throw Error('INVALID_STATE')
   if (reviewer !== item.assigned) throw Error('FORBIDDEN')
+  if (item.project) {
+    requireMember(db, reviewer, String(item.project))
+    requireMember(db, String(item.author), String(item.project))
+  }
   if (
     !db
       .prepare(

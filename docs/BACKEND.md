@@ -138,3 +138,19 @@ Các tiến trình khác nhau không dùng chung hàng đợi. Với SQLite cụ
 Thử VNPT chạy ngoài giao dịch. Khi có phản hồi thành công, máy chủ đọc lại phiên và dữ liệu hiện hành trước khi trả kết quả. Trình duyệt dành tối đa 60 giây cho thao tác này. Chưa kiểm chứng độ trễ dịch vụ VNPT. Mọi thay đổi sau lần kiểm tra cuối vẫn cần thiết bị tải lại.
 
 Kênh nội bộ `curnul.storage` của Node diagnostics_channel chỉ phát số yêu cầu phía trước, thời gian chờ khi được nhận và số thứ tự lần thử lại. Không gắn mã nhóm, mã phiếu hay dữ liệu đăng nhập vào phép đo.
+
+## Dự án riêng trong một nhóm
+
+Chủ nhóm mở **Dự án**, tạo dự án bằng tên giả và chọn người được tham gia. Tên từ 1 đến 80 ký tự, không trùng tên phạm vi toàn không gian. Mỗi người giữ vai trò hiện tại của nhóm. Chủ nhóm luôn có quyền xem mọi dự án và là người duy nhất xem được danh sách thành viên. Kho nhập ticket và SOP do chủ nhóm dùng chung cho các dự án. Không có URL công khai.
+
+| Thao tác | Quyền và hành vi |
+|---|---|
+| Tạo đóng góp hoặc đề cử | Khi có dự án khả dụng, phải chọn rõ dự án hoặc toàn không gian. Không chuyển phiếu sang phạm vi khác bằng cách sửa nội dung. Phiếu cũ vẫn thuộc toàn không gian. |
+| Đề cử | Người nhận phải thuộc dự án. Khi nhận, phiếu kế thừa dự án từ đề cử. Việc từ chối cho cùng người, vai trò và cặp nguồn vẫn được tôn trọng trên toàn nhóm. |
+| Xem và duyệt | Thành viên đọc phiếu của mình, người duyệt đọc thêm phiếu được giao trong dự án. Chủ nhóm giữ quyền kiểm tra. Không tự duyệt. |
+| Chia sẻ và xuất | Người có vai trò xem chỉ thấy tên, vai trò và phiên bản được chia sẻ trong phạm vi của họ. Tệp tải về không ghi tên hay mã dự án. Tệp đã tải không thể thu hồi từ xa. |
+| Gỡ thành viên | Hủy đề cử đang chờ và phân công liên quan trong dự án đó. Thu hồi xác nhận, quyền xuất và chia sẻ trên phiếu của người rời dự án. Người đó không còn thấy phiếu, lịch hay lịch sử liên quan ở lần đọc tiếp theo. Việc thêm lại cho phép truy cập lịch sử nhưng không cấp lại quyền xuất, xác nhận hay công bố. Các dự án khác giữ nguyên. |
+| Đổi vai trò toàn nhóm | Gỡ khỏi mọi dự án, thu hồi phiên. Phải mời vào lại từng dự án. |
+| Phục hồi | Giữ định nghĩa dự án, xóa danh sách thành viên và tăng phiên bản. Công cụ sao lưu nhóm có mã hóa hỗ trợ lược đồ mới. Công cụ cách ly phiếu cũ từ chối tệp có phiếu riêng để tránh trộn dữ liệu. |
+
+Lệnh `createProject` nhận `name`. Lệnh `setProjectMember` nhận `projectId`, `uid`, `revision` và `enabled` kiểu boolean. Phiên bản cũ trả STALE_VERSION. Lệnh `create` và `nominate` nhận `projectId` hoặc chuỗi rỗng cho toàn không gian. API cũ bỏ qua trường này chỉ còn dùng được khi tài khoản không có dự án khả dụng. Không tự gán lại phạm vi dựa vào tên dự án. Lịch sử, hoạt động, lựa chọn xuất và yêu cầu phát lại đều kiểm tra phạm vi trên máy chủ.

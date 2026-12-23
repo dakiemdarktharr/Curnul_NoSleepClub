@@ -119,3 +119,9 @@ Lần chạy xác nhận có tối đa 19 yêu cầu phía trước trong mỗi 
 Phản chứng trên bản 4568e82 với ba lần đăng nhập và 17 lượt đọc đồng thời vào một nhóm cho 1 thành công và 19 CONFLICT. Bản có hàng đợi đạt 20 thành công. Kiểm thử riêng với hai kết nối SQLite giữ khóa rồi nhả, xác nhận hàm nghiệp vụ chỉ chạy một lần. Kiểm thử bằng kho giả thay phiên bản hoặc thu hồi phiên trước khi trả kết quả đọc. Kiểm thử nhà cung cấp giả hoàn tất sau khi đăng xuất phải không trả dữ liệu nhóm.
 
 Các phép đo chỉ phản ánh tải ngắn trong một tiến trình. Chưa tính HTTP, đường truyền, chi phí lưu trữ, nhiều vùng, lỗi mạng kéo dài hay lưu lượng thật. Chưa có bằng chứng về số người đồng thời trên Vercel. Đo riêng chi phí đọc lại toàn bộ tệp và số xung đột khi có nhiều tiến trình trước khi chuyển sang pilot.
+
+## Phân quyền theo dự án
+
+Tạo hai dự án và một phiếu toàn không gian cho cùng tác giả, nguồn và vai trò. Người xem chỉ thuộc A, người duyệt chỉ thuộc B. Kiểm tra danh sách, hoạt động, quyền duyệt và chứng nhận được chia sẻ theo từng người. Gỡ tác giả khỏi A khi có đề cử, gửi lại yêu cầu tạo và thử tải cùng lúc A với B. Không được xuất một phần hoặc ghi lịch sử xuất cho B khi lô thất bại. Chỉ B và toàn không gian còn hiện với tác giả. Thêm tác giả lại không khôi phục chia sẻ hoặc làm hợp lệ yêu cầu cũ. Đổi vai trò ở cấp nhóm phải thu hồi phiên và tư cách thành viên ở mọi dự án.
+
+Kiểm tra nâng cấp lược đồ cũ có phiếu, lịch sử, yêu cầu phát lại và lịch đã đặt. Thử phục hồi toàn nhóm có dự án cùng đề cử liên kết, xác nhận chỉ còn chủ nhóm, không có thành viên dự án. Trên hai trình duyệt độc lập ở 375 px, thử tạo, thêm, gửi phiếu, gỡ người và tải lại. Chủ nhóm thấy lịch sử nhưng không được phân công hoặc xác minh phiếu của người đã rời dự án.

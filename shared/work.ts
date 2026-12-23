@@ -18,6 +18,7 @@ export type WorkAction =
   | 'share'
   | 'unshare'
   | 'export'
+  | 'projectAccess'
   | 'restore'
   | 'assignReviewer'
   | 'expireEvidence'
@@ -40,6 +41,7 @@ export interface Item {
   evidence: string
   version: number
   assignedReviewer?: string
+  projectId?: string
   linked?: boolean
   state: 'pending' | 'changes' | 'verified' | 'declined' | 'expired'
   reviewer: string

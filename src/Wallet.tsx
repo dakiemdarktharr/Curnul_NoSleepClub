@@ -1,3 +1,5 @@
+import { ScopeName } from "./Projects";
+import type { WorkspaceData } from "../shared/session";
 import { useRef, useState } from "react";
 import { Download, FileCheck2 } from "lucide-react";
 import type { Credential, Item } from "../shared/work";
@@ -65,6 +67,7 @@ function Preview({ vi, rows }: { vi: boolean; rows: Credential[] }) {
   );
 }
 export function WalletExport({
+  projects,
   vi,
   items,
   uid,
@@ -73,6 +76,7 @@ export function WalletExport({
 }: {
   vi: boolean;
   items: Item[];
+  projects: WorkspaceData["projects"];
   uid: string;
   signing: boolean;
   send: (action: string, input: Record<string, unknown>) => void;
@@ -128,7 +132,12 @@ export function WalletExport({
                 }
               />
               <label htmlFor={"wallet-" + i.id}>
-                {i.title} · v{i.version}
+                {i.title} · v{i.version} ·{" "}
+                <ScopeName
+                  vi={vi}
+                  projects={projects}
+                  projectId={i.projectId}
+                />
               </label>
             </div>
           ))}

@@ -1,3 +1,5 @@
+import { projects, mutateProject, removeFromProjects } from "./projects.js";
+import { upgradeProjectScope } from "./projectPolicy.js";
 import { assignReviewer, clearAssignments } from "./scope.js";
 import { issueReceipt, signingRequired } from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
@@ -86,6 +88,7 @@ function view(
       db.prepare("SELECT organization FROM meta").get()!.organization,
     ),
     actor,
+    projects: projects(db, actor),
     inbox: admin ? inbox(db, actor) : null,
     nominations: nominations(db, actor),
     slots: admin ? reservations(db, actor) : [],
@@ -302,6 +305,20 @@ export async function execute(
             ? String(command.source)
             : String(input.ticket) + " / " + String(input.sop),
         );
+      } else if (a === "createProject" || a === "setProjectMember") {
+        if (user.role !== "owner") fail("FORBIDDEN");
+        if (a === "createProject") upgradeProjectScope(db);
+        const id = mutateProject(db, user, input);
+        log(
+          db,
+          user.name,
+          a === "createProject"
+            ? a
+            : input.enabled
+              ? "projectAdd"
+              : "projectRemove",
+          a === "createProject" ? id : id + " / " + String(input.uid),
+        );
       } else if (a === "assignReviewer") {
         assignReviewer(db, user, input);
         log(
@@ -370,6 +387,7 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
             invalidateVotes(db, id);
             clearAssignments(db, user, id);
@@ -461,7 +479,8 @@ export async function execute(
       "unshare",
       "revoke",
     ].includes(a) ||
-      (a === "assignReviewer" && input.reviewer === ""),
+      (a === "assignReviewer" && input.reviewer === "") ||
+      (a === "setProjectMember" && input.enabled === false),
     (a === "create" &&
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||

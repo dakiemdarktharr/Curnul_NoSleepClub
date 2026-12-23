@@ -103,6 +103,39 @@
   min-width: 0;
   width: 100%;
 }
+.ws-project-choice {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ws-project-choice select,
+.ws-project-create input,
+.ws-grid select {
+  min-width: 0;
+  width: 100%;
+}
+.ws-project-create label {
+  flex: 1 1 240px;
+}
+.ws-project-name {
+  display: inline-block;
+  border-radius: 7px;
+  padding: 4px 9px;
+  color: #215846;
+  background: #eaf5f0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ws-project-member {
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.ws-project-member > div {
+  flex: 1 1 120px;
+}
+.ws-project-member small {
+  display: block;
+}
 .ws-choice {
   padding: 9px 12px;
   font-size: 13px;
@@ -187,6 +220,9 @@
   color: #50605a;
 }
 @media (max-width: 620px) {
+  .ws-project-create .btn {
+    width: 100%;
+  }
   .ws-assignment :is(label, .btn) {
     flex-basis: 100%;
     white-space: normal;

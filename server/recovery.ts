@@ -88,6 +88,15 @@ export function archive(db: DatabaseSync, code: string): Buffer {
     db.prepare('SELECT workspace_code FROM meta').get()?.workspace_code !== code
   )
     throw Error('WORKSPACE_MISMATCH')
+  // This older format has no project column. Never silently flatten private projects.
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM work_items WHERE json_extract(data,'$.projectId') IS NOT NULL",
+      )
+      .get()
+  )
+    throw Error('PROJECT_ARCHIVE_REQUIRED')
   const items = db
     .prepare(
       `

@@ -1,3 +1,4 @@
+import { scopes } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
 import { maxWalletEntries, readWallet, type Wallet } from '../shared/wallet.js'
@@ -18,8 +19,10 @@ export function wallet(
   )
     throw Error('INVALID_INPUT')
   const seen = new Set<string>()
+  const allowed = scopes(db, actor)
   const target = db.prepare(
-    'SELECT (SELECT count(*) FROM work_history h WHERE h.item=w.id) AS revision FROM work_items w WHERE w.id=? AND w.author=?',
+    `SELECT (SELECT count(*) FROM work_history h WHERE h.item=w.id) AS revision FROM work_items w WHERE w.id=? AND w.author=?
+    AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))`,
   )
   const credentials = selection.map((ref) => {
     if (
@@ -31,7 +34,7 @@ export function wallet(
     )
       throw Error('INVALID_INPUT')
     seen.add(ref.id)
-    if (target.get(ref.id, actor.id)?.revision !== ref.revision)
+    if (target.get(ref.id, actor.id, allowed)?.revision !== ref.revision)
       throw Error('STALE_VERSION')
     const result = work(db, actor, 'export', {
       id: ref.id,

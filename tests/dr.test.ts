@@ -141,7 +141,15 @@ it('restores an isolated operational workspace, preserving history and retiring 
     invite: await invite('reviewer'),
   })
   const pendingInvite = await invite('member')
-  await owner.call('create', { ...sample, requestId: 'qa001' })
+  await owner.call('createProject', { name: 'Private mock' })
+  const projectId = owner.w.projects[0].id
+  await owner.call('setProjectMember', {
+    projectId,
+    uid: reviewer.w.actor.id,
+    revision: 1,
+    enabled: true,
+  })
+  await owner.call('create', { ...sample, projectId, requestId: 'qa001' })
   await owner.call('assignReviewer', {
     ...ref(owner.w),
     reviewer: reviewer.w.actor.id,
@@ -153,7 +161,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
   await owner.call('confirm', ref(owner.w))
   await owner.call('share', ref(owner.w))
   expect(owner.w.items[0].shared).toBe(true)
-  await owner.call('create', { ...sample, source: 'New pending' })
+  await owner.call('create', { ...sample, projectId, source: 'New pending' })
   const item = owner.w.items.find((i) => i.source === 'New pending')!
   await owner.call('assignReviewer', {
     id: item.id,
@@ -174,6 +182,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
   for (const role of ['detect', 'write'])
     await owner.call('nominate', {
       uid: reviewer.w.actor.id,
+      projectId,
       linkId,
       role,
       title: 'Reviewed settlement',
@@ -235,6 +244,10 @@ it('restores an isolated operational workspace, preserving history and retiring 
     password: replacement,
   })
   expect(live.w.members).toHaveLength(1)
+  expect(live.w.projects).toEqual([
+    { id: projectId, name: 'Private mock', revision: 3, memberIds: [] },
+  ])
+  expect(live.w.items.every((i) => i.projectId === projectId)).toBe(true)
   expect(live.w.inbox!.links[0].linkId).toBe(linkId)
   expect(live.w.nominations.map((n) => n.state).sort()).toEqual([
     'cancelled',
@@ -257,8 +270,10 @@ it('restores an isolated operational workspace, preserving history and retiring 
   }
   await live.call('assessment')
   expect(live.w.assessment!.cases[0].votes).toBe(0)
-  await expect(live.call('create', sample)).rejects.toThrow('CONFLICT')
-  await live.call('create', { ...sample, source: 'Fresh reference' })
+  await expect(live.call('create', { ...sample, projectId })).rejects.toThrow(
+    'CONFLICT',
+  )
+  await live.call('create', { ...sample, projectId, source: 'Fresh reference' })
   const viewer = await auth({
     action: 'join',
     name: 'Fresh viewer',

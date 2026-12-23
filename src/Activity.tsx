@@ -1,3 +1,5 @@
+import { ScopeName } from "./Projects";
+import type { WorkspaceData } from "../shared/session";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, LockKeyhole } from "lucide-react";
 import type { ActivityEvent } from "../shared/session";
@@ -25,11 +27,15 @@ function calendar(year: number) {
 }
 
 export default function Activity({
+  items,
+  projects,
   vi,
   events,
 }: {
   vi: boolean;
   events: ActivityEvent[];
+  projects: WorkspaceData["projects"];
+  items: WorkspaceData["items"];
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const locale = vi ? "vi-VN" : "en-US";
@@ -105,6 +111,7 @@ export default function Activity({
     share: t("Shared", "Đã chia sẻ"),
     unshare: t("Sharing stopped", "Ngừng chia sẻ"),
     export: t("Exported", "Đã xuất"),
+    projectAccess: t("Project access changed", "Thay đổi quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t("Review access changed", "Thay đổi quyền duyệt"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
@@ -341,7 +348,12 @@ export default function Activity({
           <article className="pa-event" key={i}>
             <time dateTime={event.at}>{time.format(new Date(event.at))}</time>
             <div>
-              <b>{event.title}</b>
+              <b>{event.title}</b> ·{" "}
+              <ScopeName
+                vi={vi}
+                projects={projects}
+                projectId={items.find((i) => i.id === event.itemId)?.projectId}
+              />
               <p>
                 {actions[event.action]} ·{" "}
                 {event.performed

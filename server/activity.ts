@@ -1,3 +1,4 @@
+import { scopes } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, WorkAction, WorkRole } from '../shared/work.js'
 
@@ -43,7 +44,7 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
   const rows = db
     .prepare(
       `
-    SELECT h.item,h.actor,w.author,w.source,w.contribution_role,
+    SELECT h.item,h.actor,w.author,w.source,w.contribution_role,json_extract(w.data,'$.projectId') AS project,
       json_extract(w.data,'$.title') AS title,
       json_extract(h.event,'$.at') AS at,
       json_extract(h.event,'$.action') AS action,
@@ -56,11 +57,19 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     ${join}
     WHERE (w.author=? OR (h.actor=? AND (?='owner' OR
         (?='reviewer' AND json_extract(w.data,'$.assignedReviewer')=?))))
-      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','restore')
+      AND coalesce(json_extract(w.data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
+      AND json_extract(h.event, '$.action') NOT IN ('export','assignReviewer','restore','projectAccess')
     ORDER BY at DESC,h.seq DESC
   `,
     )
-    .iterate(actor.id, actor.id, actor.role, actor.role, actor.id)
+    .iterate(
+      actor.id,
+      actor.id,
+      actor.role,
+      actor.role,
+      actor.id,
+      scopes(db, actor),
+    )
 
   const tokens = new Map<string, string>()
   const events: ActivityEvent[] = []
@@ -68,8 +77,8 @@ export function activity(db: DatabaseSync, actor: Actor): ActivityEvent[] {
     // These grouping keys never leave the server. Token values are local to this response.
     const key =
       row.ticket === null
-        ? JSON.stringify(['manual', row.source])
-        : JSON.stringify(['linked', row.ticket, row.sop])
+        ? JSON.stringify(['manual', row.project, row.source])
+        : JSON.stringify(['linked', row.project, row.ticket, row.sop])
     const outcome = tokens.get(key) ?? 'o' + (tokens.size + 1)
     tokens.set(key, outcome)
     const at = String(row.at)

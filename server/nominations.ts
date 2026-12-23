@@ -1,3 +1,4 @@
+import { scopes, projectChoice, requireMember } from './projectPolicy.js'
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, WorkRole } from '../shared/work.js'
@@ -12,6 +13,7 @@ export type Nomination = {
     'offered' | 'accepted' | 'declined' | 'inquiry' | 'cancelled' | 'expired'
   reason: string
   itemId: string
+  projectId?: string
   linkId?: string
 }
 
@@ -36,6 +38,18 @@ function init(db: DatabaseSync) {
     CREATE UNIQUE INDEX IF NOT EXISTS nomination_active
     ON nominations(link_id,uid,role) WHERE state IN ('offered','inquiry','accepted');
   `)
+  if (!hasScope(db))
+    db.exec(
+      "ALTER TABLE nominations ADD COLUMN project_id TEXT NOT NULL DEFAULT ''",
+    )
+}
+
+function hasScope(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('nominations') WHERE name='project_id'",
+    )
+    .get()
 }
 
 function active(db: DatabaseSync, actor: Actor) {
@@ -50,19 +64,31 @@ function active(db: DatabaseSync, actor: Actor) {
 // Select only the recipient's own fields, without joining or serializing source IDs.
 export function nominations(db: DatabaseSync, actor: Actor): Nomination[] {
   if (!initialized(db) || !active(db, actor)) return []
-  const columns = 'id,uid,role,title,state,reason,item_id AS itemId'
+  const scoped = hasScope(db)
+  const columns =
+    'id,uid,role,title,state,reason,item_id AS itemId' +
+    (scoped ? ',project_id AS projectId' : '')
+  const clean = (rows: unknown[]) =>
+    (rows as Nomination[]).map((n) => {
+      if (!n.projectId) delete n.projectId
+      return n
+    })
   if (actor.role === 'owner') {
-    return db
-      .prepare(
-        `SELECT ${columns},link_id AS linkId FROM nominations ORDER BY rowid DESC`,
-      )
-      .all() as Nomination[]
-  }
-  return db
-    .prepare(
-      `SELECT ${columns} FROM nominations WHERE uid=? ORDER BY rowid DESC`,
+    return clean(
+      db
+        .prepare(
+          `SELECT ${columns},link_id AS linkId FROM nominations ORDER BY rowid DESC`,
+        )
+        .all(),
     )
-    .all(actor.id) as Nomination[]
+  }
+  return clean(
+    db
+      .prepare(
+        `SELECT ${columns} FROM nominations WHERE uid=? ${scoped ? 'AND project_id IN (SELECT value FROM json_each(?))' : ''} ORDER BY rowid DESC`,
+      )
+      .all(actor.id, ...(scoped ? [scopes(db, actor)] : [])),
+  )
 }
 
 const normalize = (s: string) =>
@@ -118,6 +144,8 @@ function offer(db: DatabaseSync, actor: Actor, input: Record<string, unknown>) {
       .get()
   )
     throw Error('STALE_VERSION')
+  const projectId = projectChoice(db, actor, input.projectId)
+  requireMember(db, uid, projectId)
   const pair = db
     .prepare(
       `
@@ -147,8 +175,8 @@ function offer(db: DatabaseSync, actor: Actor, input: Record<string, unknown>) {
   if (prior) throw Error('CONFLICT')
   db.prepare(
     `
-    INSERT INTO nominations(id,uid,link_id,ticket,sop,role,title,owner_id,created)
-    VALUES(?,?,?,?,?,?,?,?,?)
+    INSERT INTO nominations(id,uid,link_id,ticket,sop,role,title,owner_id,created,project_id)
+    VALUES(?,?,?,?,?,?,?,?,?,?)
   `,
   ).run(
     randomUUID(),
@@ -160,6 +188,7 @@ function offer(db: DatabaseSync, actor: Actor, input: Record<string, unknown>) {
     title,
     actor.id,
     new Date().toISOString(),
+    projectId,
   )
 }
 
@@ -187,9 +216,15 @@ function change(
   if (cancelling !== (actor.role === 'owner')) throw Error('FORBIDDEN')
   if (!initialized(db)) throw Error('FORBIDDEN')
   const row = db
-    .prepare('SELECT uid,state,title,role,link_id FROM nominations WHERE id=?')
+    .prepare(
+      `SELECT uid,state,title,role,link_id${hasScope(db) ? ',project_id' : ''} FROM nominations WHERE id=?`,
+    )
     .get(id)
   if (!row || (!cancelling && row.uid !== actor.id)) throw Error('FORBIDDEN')
+  const projectId = String(row.project_id ?? '')
+  if (!cancelling) requireMember(db, actor.id, projectId)
+  if (input.projectId !== undefined && input.projectId !== projectId)
+    throw Error('INVALID_INPUT')
   if (
     row.state !== 'offered' &&
     !(row.state === 'inquiry' && (cancelling || action === 'declineNomination'))
@@ -218,6 +253,7 @@ function change(
       title: String(row.title),
       role: row.role as WorkRole,
       nominationId: id,
+      projectId,
     })
     db.prepare(
       "UPDATE nominations SET state='accepted',item_id=? WHERE id=?",
