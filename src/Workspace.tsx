@@ -382,6 +382,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     </form>
   );
   function record(item: Item) {
+    const slot = data?.slots?.find((row) => row.item === item.id);
+    const reviewers =
+      data?.members.filter(
+        (m) => m.role === "reviewer" && m.id !== item.authorId,
+      ) ?? [];
+    const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
     const mine = item.authorId === data?.actor.id;
     const reviewer = !mine && (owner || data?.actor.role === "reviewer");
     const verified = item.state === "verified";
@@ -409,6 +415,86 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           {item.author} · {work[item.role]} · v{item.version} ·{" "}
           {time(item.updated)}
         </p>
+        {owner && pending && (
+          <details>
+            <summary>
+              {t("Book a reviewer", "Giữ lịch người duyệt")}
+              {slot ? " · " + time(new Date(slot.start).toISOString()) : ""}
+            </summary>
+            {slot ? (
+              <div className="ws-row">
+                <strong>
+                  {reviewers.find((m) => m.id === slot.reviewer)?.name}
+                </strong>
+                <button
+                  className="btn"
+                  onClick={() =>
+                    request("release", {
+                      ...base,
+                      reviewer: slot.reviewer,
+                      start: slot.start,
+                    })
+                  }
+                >
+                  {t("Release slot", "Hủy giữ lịch")}
+                </button>
+              </div>
+            ) : reviewers.length === 0 ? (
+              <small>
+                {t(
+                  "Invite an independent reviewer first.",
+                  "Hãy mời một người duyệt độc lập trước.",
+                )}
+              </small>
+            ) : (
+              <form
+                className="ws-stack"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const fd = new FormData(e.currentTarget);
+                  void request("reserve", {
+                    ...base,
+                    reviewer: fd.get("reviewer"),
+                    start: Number(fd.get("start")),
+                  });
+                }}
+              >
+                <small>
+                  {t(
+                    "Internal calendar only. Choose a 30-minute slot in your local time. A new revision cancels the booking.",
+                    "Lịch nội bộ. Chọn 30 phút theo giờ máy. Gửi phiên bản mới sẽ hủy lịch.",
+                  )}
+                </small>
+                <label>
+                  {t("Reviewer", "Người duyệt")}
+                  <select name="reviewer">
+                    {reviewers.map((m) => (
+                      <option key={m.id} value={m.id}>
+                        {m.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  {t("Start time", "Bắt đầu")}
+                  <select name="start">
+                    {Array.from(
+                      { length: 96 },
+                      (_, i) => firstStart + i * 1800000,
+                    ).map((start) => (
+                      <option key={start} value={start}>
+                        {time(new Date(start).toISOString())}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button className="btn primary">
+                  {t("Reserve slot", "Giữ lịch")}
+                </button>
+              </form>
+            )}
+          </details>
+        )}
         <details>
           <summary>
             {t("Evidence and history", "Bằng chứng và lịch sử")}

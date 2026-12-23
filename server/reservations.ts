@@ -1,0 +1,158 @@
+import type { DatabaseSync } from 'node:sqlite'
+import type { Actor } from '../shared/work'
+
+export type Slot = { item: string; reviewer: string; start: number }
+
+const halfHour = 30 * 60 * 1000
+const horizon = 14 * 24 * 60 * 60 * 1000
+
+function owner(db: DatabaseSync, actor: Actor) {
+  return (
+    actor.role === 'owner' &&
+    !!db
+      .prepare(
+        "SELECT 1 FROM accounts WHERE id=? AND role='owner' AND enabled=1",
+      )
+      .get(actor.id)
+  )
+}
+
+// Existing workspace snapshots acquire the table on the first successful booking.
+function initialized(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_slots'",
+    )
+    .get()
+}
+
+// Use the same predicate for availability and cleanup. A decision can change
+// history without changing the document version, so both counters matter.
+const active = `
+  SELECT s.rowid FROM review_slots s
+  JOIN work_items w ON w.id=s.item
+  JOIN accounts a ON a.id=s.reviewer
+  WHERE s.start > ? AND a.enabled=1 AND a.role='reviewer'
+    AND a.id<>w.author AND json_extract(w.data,'$.state')='pending'
+    AND json_extract(w.data,'$.version')=s.version
+    AND s.revision=(SELECT COUNT(*) FROM work_history h WHERE h.item=s.item)
+`
+
+export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
+  if (!owner(db, actor) || !initialized(db)) return []
+  return db
+    .prepare(
+      `
+    SELECT item,reviewer,start FROM review_slots
+    WHERE rowid IN (${active}) ORDER BY start,item
+  `,
+    )
+    .all(Date.now() - halfHour)
+    .map((row) => ({
+      item: String(row.item),
+      reviewer: String(row.reviewer),
+      start: Number(row.start),
+    }))
+}
+
+// Call inside the transaction that changes or disables the account. A later
+// promotion must not bring back bookings made under an earlier authority.
+export function cancelReservations(db: DatabaseSync, userId: string): void {
+  if (initialized(db))
+    db.prepare('DELETE FROM review_slots WHERE reviewer=?').run(userId)
+}
+
+// Called inside access()'s write transaction, after validating the session.
+export function reserve(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+): void {
+  if (!owner(db, actor)) throw Error('FORBIDDEN')
+  const { action, id, reviewer, start, version, revision } = input
+  const now = Date.now()
+  if (
+    (action !== 'reserve' && action !== 'release') ||
+    typeof id !== 'string' ||
+    !id ||
+    typeof reviewer !== 'string' ||
+    !reviewer ||
+    typeof start !== 'number' ||
+    !Number.isSafeInteger(start) ||
+    start % halfHour !== 0 ||
+    start > now + horizon ||
+    start <= (action === 'release' ? now - halfHour : now) ||
+    typeof version !== 'number' ||
+    !Number.isSafeInteger(version) ||
+    typeof revision !== 'number' ||
+    !Number.isSafeInteger(revision)
+  )
+    throw Error('INVALID_INPUT')
+
+  const item = db
+    .prepare(
+      `
+    SELECT author, json_extract(data,'$.state') AS state,
+      json_extract(data,'$.version') AS version,
+      (SELECT COUNT(*) FROM work_history h WHERE h.item=w.id) AS revision
+    FROM work_items w WHERE w.id=?
+  `,
+    )
+    .get(id)
+  if (!item) throw Error('NOT_FOUND')
+  if (version !== item.version || revision !== item.revision)
+    throw Error('STALE_VERSION')
+  if (item.state !== 'pending') throw Error('INVALID_STATE')
+  if (reviewer === item.author) throw Error('SELF_REVIEW')
+  if (
+    !db
+      .prepare(
+        "SELECT 1 FROM accounts WHERE id=? AND role='reviewer' AND enabled=1",
+      )
+      .get(reviewer)
+  )
+    throw Error('FORBIDDEN')
+
+  if (action === 'release') {
+    if (initialized(db))
+      db.prepare(
+        `
+      DELETE FROM review_slots WHERE item=? AND reviewer=? AND start=? AND version=? AND revision=?
+    `,
+      ).run(id, reviewer, start, version, revision)
+    return
+  }
+
+  // Aligned intervals of fixed duration overlap exactly when their starts match.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS review_slots (
+      item TEXT NOT NULL REFERENCES work_items(id),
+      reviewer TEXT NOT NULL REFERENCES accounts(id),
+      start INTEGER NOT NULL,
+      version INTEGER NOT NULL,
+      revision INTEGER NOT NULL,
+      PRIMARY KEY(item),
+      UNIQUE(reviewer,start)
+    ) STRICT
+  `)
+  db.prepare(`DELETE FROM review_slots WHERE rowid NOT IN (${active})`).run(
+    now - halfHour,
+  )
+  const inserted = db
+    .prepare(
+      `
+    INSERT INTO review_slots(item,reviewer,start,version,revision)
+    VALUES (?,?,?,?,?) ON CONFLICT DO NOTHING
+  `,
+    )
+    .run(id, reviewer, start, version, revision)
+  if (
+    !inserted.changes &&
+    !db
+      .prepare(
+        'SELECT 1 FROM review_slots WHERE item=? AND reviewer=? AND start=?',
+      )
+      .get(id, reviewer, start)
+  )
+    throw Error('CONFLICT')
+}

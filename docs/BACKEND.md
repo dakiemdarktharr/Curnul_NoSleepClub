@@ -33,3 +33,9 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 Mức tối đa 50 tài khoản kể cả đã khóa, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Đọc lại cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Chưa có phục hồi tự động, MFA, SSO, kiểm toán bất biến, xác thực tổ chức, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
 
 Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu và quy trình đóng workspace, thử đồng thời, tách tài nguyên production khỏi preview, rà soát chi phí và chuyển sang cơ sở dữ liệu giao dịch quản lý nếu tải vượt giới hạn. K01–K08 đã duyệt hướng. Workspace bảo vệ dữ liệu đóng góp. Mô phỏng phân ca chưa đặt chỗ trong lịch doanh nghiệp.
+
+## Lịch duyệt nội bộ
+
+Chỉ chủ nhóm xem, đặt và hủy lịch. Gửi `reserve` hoặc `release` với `id`, `reviewer`, `start` (mili giây UTC chia hết cho 1.800.000), `version` và `revision` (độ dài lịch sử). Chọn khung 30 phút trong 14 ngày tới. Mỗi phiếu chờ có tối đa một lịch, mỗi người duyệt nhận tối đa một phiếu cùng giờ. Đặt lại y hệt trước giờ bắt đầu giữ nguyên lịch. Cùng giao dịch, máy chủ kiểm tra lại vai trò, tác giả, phiên bản, lịch sử và chỗ trống. Khi gặp 409 hãy tải lại trước khi chọn lịch khác.
+
+Thay đổi vai trò, rút quyền hoặc thay đổi lịch sử phiếu làm mất hiệu lực giữ chỗ. Nhật ký của chủ nhóm lưu mã lý do từ chối nghiệp vụ sau kiểm tra quyền. Lỗi ghi Blob xảy ra ngoài giao dịch nên không thể ghi vào cùng bản chụp. Lịch chỉ để điều phối nội bộ, không cấp quyền duyệt, không gửi thông báo hay đồng bộ lịch ngoài.

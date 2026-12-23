@@ -1,3 +1,4 @@
+import { reservations, reserve, cancelReservations } from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access } from "./storage.js";
@@ -70,6 +71,7 @@ function view(
       db.prepare("SELECT organization FROM meta").get()!.organization,
     ),
     actor,
+    slots: admin ? reservations(db, actor) : [],
     members: admin
       ? (db
           .prepare(
@@ -220,7 +222,30 @@ export async function execute(
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
       let invite: string | undefined, credential;
-      if (["invite", "remove", "setRole", "analyze"].includes(a)) {
+      if (a === "reserve" || a === "release") {
+        if (user.role !== "owner") fail("FORBIDDEN");
+        db.exec("SAVEPOINT booking");
+        try {
+          reserve(db, user, input);
+          db.exec("RELEASE booking");
+        } catch (error) {
+          db.exec("ROLLBACK TO booking; RELEASE booking");
+          if (
+            !(error instanceof Error) ||
+            ![
+              "CONFLICT",
+              "STALE_VERSION",
+              "INVALID_STATE",
+              "SELF_REVIEW",
+              "FORBIDDEN",
+            ].includes(error.message)
+          )
+            throw error;
+          log(db, user.name, a + "_denied", error.message);
+          return { body: { ok: false, error: error.message } };
+        }
+        log(db, user.name, a, String(input.id));
+      } else if (["invite", "remove", "setRole", "analyze"].includes(a)) {
         if (user.role !== "owner") fail("FORBIDDEN");
         const role = String(input.role);
         if (
@@ -250,10 +275,12 @@ export async function execute(
           const id = String(input.id);
           const target = db
             .prepare(
-              "SELECT name FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
+              "SELECT name,role FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
             )
             .get(id);
           if (!target) return fail("FORBIDDEN");
+          if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          cancelReservations(db, id);
           if (a === "remove" || role === "viewer")
             unpublishDeparting(db, user, id);
           if (a === "remove")
@@ -319,6 +346,7 @@ export async function execute(
     [
       "logout",
       "login",
+      "release",
       "remove",
       "setRole",
       "withdraw",

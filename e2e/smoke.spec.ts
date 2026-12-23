@@ -181,6 +181,18 @@ test('J01: reserve reviewer restores coverage', async ({ page }) => {
   await expect(page.getByText(/Short by one person/)).toBeVisible()
 })
 
+test('K: distinguish missing reviewers from incomplete data', async ({ page }) => {
+  await button(page, 'Coverage simulator').click()
+  const scenario = page.getByLabel('Capacity scenario')
+  await expect(page.getByText('Uncovered slots · 1')).toBeVisible()
+  for (const choice of ['missing', 'stale', 'cutoff']) {
+    await scenario.selectOption(choice)
+    await expect(page.getByText(/Cannot conclude/)).toBeVisible()
+  }
+  await scenario.selectOption('adjacent')
+  await expect(page.getByText('Both steps can be covered')).toBeVisible()
+})
+
 test('Blockers: old votes remain historical and a cycle stays blocked', async ({
   page,
 }) => {

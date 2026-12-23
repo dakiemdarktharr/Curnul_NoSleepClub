@@ -35,3 +35,7 @@ Dự trù 20–26 tuần từ lúc chốt phạm vi đến lần mở có giới
 ## Phiếu quyết định phát hành
 
 Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kết quả thực tế, bằng chứng, lỗi tồn đọng và quyết định mở hoặc hoãn. Tách rõ kết quả kiểm tra cục bộ, CI và đối chứng thị trường. Mục tiêu 5/11 nhiệm vụ khác biệt vẫn cần xác minh riêng. Không dùng số kiểm thử tự động để thay cho kết quả thị trường.
+
+## Tiến độ K
+
+Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Cần kiểm tra tranh chấp khi nhiều máy ghi, phục hồi sau sự cố, nhập hai nguồn chỉ đọc và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.

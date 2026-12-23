@@ -1,3 +1,4 @@
+import Capacity from './Capacity'
 import { useState } from 'react'
 import {
   assignCurrent,
@@ -919,7 +920,10 @@ export default function Labs({
       ) : tab === 'blockers' ? (
         <Blockers vi={vi} />
       ) : (
-        <Coverage vi={vi} />
+        <>
+          <Coverage vi={vi} />
+          <Capacity vi={vi} />
+        </>
       )}
     </div>
   )

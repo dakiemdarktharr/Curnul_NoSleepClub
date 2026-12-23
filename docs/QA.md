@@ -59,3 +59,9 @@ Chỉ dùng dữ liệu giả lập. Các kết quả dưới đây là **đáp 
 - **J08** — Theo dõi tỷ lệ tự nguyện nhận chứng nhận, khiếu nại và thời gian sửa theo vai trò. Số lượt xác nhận riêng lẻ chưa cho biết mức hài lòng.
 
 Kết quả demo nội bộ chưa chứng minh mức khác biệt 30% hay mức giảm thời gian 25%. Muốn đối chứng, khóa trước nhiệm vụ, dữ liệu, quyền, phiên bản và đáp án. Lưu bằng chứng từ cả hai bên. Thiếu quyền thử đối thủ thì ghi `UNKNOWN`.
+
+## Kiểm tra bổ sung sau bản e30e94d
+
+Trên Vercel, lần đăng xuất trước đây gặp 409. Bản e30e94d dùng ETag từ metadata Blob. Đã thử thành công đăng ký, đăng xuất, đăng nhập, mời, tham gia, gửi phiếu, duyệt, đọc lại và thu hồi phiên với dữ liệu giả.
+
+Vòng K tiếp theo chạy cục bộ đạt 60/60 Vitest và 14/14 Playwright. Đã đối chiếu bộ xếp lịch với liệt kê toàn bộ trên 1.536 trường hợp nhỏ. Kiểm tra HTTP gồm cách ly nhóm, phiên cũ, lưu lại vai trò cũ, thu hồi người duyệt và hai lần đặt cùng phiếu khác giờ. Chưa kiểm thử tải đồng thời nhiều vùng hay gọi VNPT thật.

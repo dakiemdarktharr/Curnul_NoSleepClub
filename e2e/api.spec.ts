@@ -1,0 +1,353 @@
+import {
+  expect,
+  test,
+  type APIRequestContext,
+  type APIResponse,
+} from '@playwright/test'
+import { randomUUID } from 'node:crypto'
+import type { ResponseData, WorkspaceData } from '../shared/session'
+
+// Synthetic HTTP contracts against the preview process started by Playwright.
+// Reject other base URLs before sending anything, including redirects.
+const origin = 'http://127.0.0.1:4173'
+const endpoint = origin + '/api/workspace'
+const headers = { Origin: origin, 'Content-Type': 'application/json' }
+const fields = {
+  title: 'Mock review',
+  role: 'write',
+  source: 'SYNTHETIC-SOURCE-04',
+  evidence: 'QA-PRIVATE-04',
+}
+
+test.use({ trace: 'off' })
+test.beforeEach(({ baseURL }) => {
+  expect(baseURL).toBe(origin)
+  expect(process.env.VERCEL).toBeFalsy()
+})
+
+async function check(response: APIResponse, status: number, error?: string) {
+  expect(response.status()).toBe(status)
+  expect(response.headers()['cache-control']).toContain('no-store')
+  const result: ResponseData = await response.json()
+  if (error) expect(result).toEqual({ ok: false, error })
+  else expect(result.ok).toBe(true)
+  return result
+}
+
+function post(
+  client: APIRequestContext,
+  data: object | string,
+  extra: Record<string, string> = {},
+) {
+  return client.post(endpoint, {
+    data,
+    headers: { ...headers, ...extra },
+    maxRedirects: 0,
+  })
+}
+
+async function success(client: APIRequestContext, data: object) {
+  const result = await check(await post(client, data), 200)
+  if (!result.ok || !result.workspace)
+    throw new Error('Expected a signed-in workspace')
+  return { ...result, workspace: result.workspace }
+}
+
+async function refused(
+  client: APIRequestContext,
+  data: object,
+  status: number,
+  error: string,
+) {
+  await check(await post(client, data), status, error)
+}
+
+function session(workspace: WorkspaceData) {
+  return { actorId: workspace.actor.id, sessionTag: workspace.sessionTag }
+}
+
+function decision(workspace: WorkspaceData) {
+  const [item] = workspace.items
+  return { id: item.id, version: item.version, revision: item.history.length }
+}
+
+test('HTTP contract: method, origin, JSON and anonymous state', async ({
+  request,
+}) => {
+  const read = await request.get(endpoint, { maxRedirects: 0 })
+  await check(read, 405, 'METHOD')
+  expect(read.headers().allow).toBe('POST')
+  const state = { action: 'state' }
+  await check(
+    await post(request, state, { Origin: 'http://localhost:4173' }),
+    403,
+    'FORBIDDEN',
+  )
+  await check(
+    await post(request, '{}', { 'Content-Type': 'text/plain' }),
+    403,
+    'FORBIDDEN',
+  )
+  await check(await post(request, '{'), 400, 'INVALID_INPUT')
+  expect(await check(await post(request, state), 200)).toEqual({
+    ok: true,
+    workspace: null,
+  })
+  await refused(request, { action: 'create', ...fields }, 401, 'UNAUTHORIZED')
+})
+
+test('Session policy: logout, stale tabs, independent approval and disabled VNPT', async ({
+  request,
+}) => {
+  const account = { name: 'Synthetic owner', password: randomUUID() }
+  const registration = await post(request, {
+    action: 'register',
+    organization: 'Synthetic policy group',
+    ...account,
+  })
+  const cookie = registration.headers()['set-cookie'] ?? ''
+  expect(
+    cookie.includes('HttpOnly') && cookie.includes('SameSite=Strict'),
+  ).toBe(true)
+  const first = await check(registration, 200)
+  if (!first.ok || !first.workspace)
+    throw new Error('Expected workspace after registration')
+  const old = session(first.workspace)
+  expect(first.workspace.vnptReady).toBe(false)
+  await refused(request, { ...old, action: 'analyze' }, 503, 'NOT_CONFIGURED')
+  await refused(
+    request,
+    { ...old, action: 'invite', role: 'owner' },
+    400,
+    'INVALID_INPUT',
+  )
+  await refused(
+    request,
+    { ...old, action: 'remove', id: old.actorId },
+    403,
+    'FORBIDDEN',
+  )
+  const draft = { action: 'create', ...old, ...fields, requestId: randomUUID() }
+  const { workspace } = await success(request, draft)
+  const replay = await success(request, draft)
+  expect(replay.workspace.items).toHaveLength(1)
+  expect(replay.workspace.items[0].history).toHaveLength(1)
+  await refused(
+    request,
+    { ...draft, title: 'Different request' },
+    409,
+    'CONFLICT',
+  )
+  await refused(
+    request,
+    { ...old, action: 'verify', ...decision(workspace) },
+    403,
+    'SELF_REVIEW',
+  )
+  expect(
+    await check(await post(request, { ...old, action: 'logout' }), 200),
+  ).toEqual({ ok: true, workspace: null })
+  await refused(request, draft, 401, 'UNAUTHORIZED')
+  const fresh = await success(request, {
+    action: 'login',
+    code: workspace.code,
+    ...account,
+  })
+  expect(fresh.workspace.actor.id).toBe(old.actorId)
+  expect(fresh.workspace.sessionTag).not.toBe(old.sessionTag)
+  await refused(request, { ...old, action: 'logout' }, 401, 'UNAUTHORIZED')
+  await refused(
+    request,
+    { ...old, action: 'invite', role: 'member' },
+    401,
+    'UNAUTHORIZED',
+  )
+  await success(request, { action: 'state' })
+})
+
+test('Evidence stays in one workspace. Export, sharing and role revocation are independent', async ({
+  playwright,
+  request,
+}) => {
+  test.setTimeout(60_000)
+  const member = await playwright.request.newContext()
+  const viewer = await playwright.request.newContext()
+  const other = await playwright.request.newContext()
+  const reviewer = await playwright.request.newContext()
+  try {
+    const register = {
+      action: 'register',
+      name: 'Synthetic owner',
+      password: randomUUID(),
+      organization: 'Synthetic audit team',
+    }
+    const owner = session((await success(request, register)).workspace)
+    const second = session(
+      (await success(other, { ...register, password: randomUUID() })).workspace,
+    )
+    const join = async (
+      client: APIRequestContext,
+      role: 'member' | 'viewer' | 'reviewer',
+    ) => {
+      const { invite } = await success(request, {
+        ...owner,
+        action: 'invite',
+        role,
+      })
+      const joined = await success(client, {
+        action: 'join',
+        invite,
+        name: 'Synthetic ' + role,
+        password: randomUUID(),
+      })
+      expect(joined.workspace.actor.role).toBe(role)
+      return session(joined.workspace)
+    }
+    const author = await join(member, 'member')
+    const reader = await join(viewer, 'viewer')
+    await refused(
+      member,
+      { ...author, action: 'invite', role: 'viewer' },
+      403,
+      'FORBIDDEN',
+    )
+    await refused(
+      viewer,
+      { ...reader, action: 'create', ...fields },
+      403,
+      'FORBIDDEN',
+    )
+    const { workspace } = await success(member, {
+      ...author,
+      action: 'create',
+      ...fields,
+    })
+    const initial = decision(workspace)
+    const checker = await join(reviewer, 'reviewer')
+    const halfHour = 30 * 60 * 1000
+    const start = (Math.ceil(Date.now() / halfHour) + 2) * halfHour
+    const booking = {
+      ...initial,
+      action: 'reserve',
+      reviewer: checker.actorId,
+      start,
+    }
+    await refused(member, { ...booking, ...author }, 403, 'FORBIDDEN')
+    const booked = await success(request, { ...booking, ...owner })
+    expect(booked.workspace.slots).toEqual([
+      { item: initial.id, reviewer: checker.actorId, start },
+    ])
+    await refused(
+      request,
+      { ...owner, action: 'setRole', id: checker.actorId, role: 'reviewer' },
+      409,
+      'INVALID_STATE',
+    )
+    await refused(
+      request,
+      { ...booking, ...owner, start: start + halfHour },
+      409,
+      'CONFLICT',
+    )
+    expect(
+      (await success(request, { action: 'state' })).workspace.slots,
+    ).toEqual(booked.workspace.slots)
+    // The authority changed after selection. The old choice must now fail.
+    const removed = await success(request, {
+      ...owner,
+      action: 'remove',
+      id: checker.actorId,
+    })
+    expect(removed.workspace.slots).toEqual([])
+    await refused(request, { ...booking, ...owner }, 403, 'FORBIDDEN')
+    const checkVisibility = async (shared: boolean) => {
+      for (const client of [viewer, other]) {
+        const result = await success(client, { action: 'state' })
+        expect(result.workspace.items).toEqual([])
+        expect(result.workspace.slots).toEqual([])
+        expect(JSON.stringify(result)).not.toContain(fields.evidence)
+        expect(JSON.stringify(result)).not.toContain(fields.source)
+        expect(result.workspace.credentials).toEqual(
+          client === viewer && shared
+            ? [{ name: 'Synthetic member', role: 'write', version: 1 }]
+            : [],
+        )
+        if (client === viewer) {
+          expect(result.workspace.members).toEqual([])
+          expect(result.workspace.audit).toEqual([])
+        }
+      }
+    }
+    await checkVisibility(false)
+    await refused(
+      other,
+      { ...second, action: 'verify', ...initial },
+      404,
+      'NOT_FOUND',
+    )
+    const approved = await success(request, {
+      ...owner,
+      action: 'verify',
+      ...initial,
+    })
+    await refused(
+      request,
+      { ...owner, action: 'grant', ...initial },
+      409,
+      'STALE_VERSION',
+    )
+    const granted = await success(request, {
+      ...owner,
+      action: 'grant',
+      ...decision(approved.workspace),
+    })
+    await refused(
+      member,
+      { ...author, action: 'export', ...decision(granted.workspace) },
+      409,
+      'INVALID_STATE',
+    )
+    const confirmed = await success(member, {
+      ...author,
+      action: 'confirm',
+      ...decision(granted.workspace),
+    })
+    const exported = await success(member, {
+      ...author,
+      action: 'export',
+      ...decision(confirmed.workspace),
+    })
+    expect(exported.credential).toEqual({
+      name: 'Synthetic member',
+      role: 'write',
+      version: 1,
+    })
+    await checkVisibility(false)
+    await success(member, {
+      ...author,
+      action: 'share',
+      ...decision(exported.workspace),
+    })
+    await checkVisibility(true)
+    await success(request, {
+      ...owner,
+      action: 'setRole',
+      id: author.actorId,
+      role: 'viewer',
+    })
+    await refused(
+      member,
+      { ...author, action: 'create', ...fields },
+      401,
+      'UNAUTHORIZED',
+    )
+    await checkVisibility(false)
+  } finally {
+    await Promise.all([
+      member.dispose(),
+      viewer.dispose(),
+      other.dispose(),
+      reviewer.dispose(),
+    ])
+  }
+})
