@@ -29,6 +29,9 @@ function checkBurst(req: IncomingMessage, action: unknown) {
       "changePassword",
       "issueRecovery",
       "recover",
+      "beginTotp",
+      "confirmTotp",
+      "disableTotp",
     ].includes(String(action))
   )
     return;

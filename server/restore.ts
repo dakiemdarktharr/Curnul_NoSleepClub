@@ -16,6 +16,7 @@ const required = {
 const known: Record<string, string> = {
   ...required,
   account_recovery: 'uid digest expiry',
+  account_totp: 'uid sealed active expires last_step session',
   projects: 'id name revision',
   project_members: 'project_id uid role?',
   review_slots: 'item reviewer start version revision booking?',
@@ -255,6 +256,7 @@ export async function resetForRestore(
     const newSalt = randomBytes(16).toString('hex')
     const digest = await derive(password, newSalt)
     const at = new Date().toISOString()
+    if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')
     db.exec(`
       DELETE FROM sessions;

@@ -1,4 +1,11 @@
 import {
+  beginTotp,
+  clearPending,
+  removeTotp,
+  totpState,
+  verifyTotp,
+} from "./mfa.js";
+import {
   consumeRecovery,
   usesActiveCode,
   issueRecovery,
@@ -89,6 +96,7 @@ async function replacePassword(
     "UPDATE accounts SET salt=?,secret=?,failures=0,blockedUntil=0 WHERE id=?",
   ).run(salt, secret.toString("hex"), uid);
   db.prepare("DELETE FROM sessions WHERE uid=?").run(uid);
+  clearPending(db, uid);
   revokeRecovery(db, uid);
 }
 function init(db: DatabaseSync, org: string, code: string) {
@@ -124,6 +132,7 @@ function view(
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
+    ...totpState(db, actor.id, hash("totp-session:" + sid)),
     ...(recoveryExpires === undefined ? {} : { recoveryExpires }),
     ...(admin
       ? {
@@ -251,6 +260,15 @@ export async function execute(
               failedPassword(db, String(user.id), Number(user.failures));
             return { body: { ok: false, error: "INVALID_LOGIN" } };
           }
+          const proof = verifyTotp(db, code, String(user.id), "login", input);
+          if (!proof) {
+            failedPassword(db, String(user.id), Number(user.failures));
+            return { body: { ok: false, error: "INVALID_LOGIN" } };
+          }
+          if (proof === "disabled") {
+            db.prepare("DELETE FROM sessions WHERE uid=?").run(user.id);
+            log(db, String(user.name), "disableTotp", "");
+          }
           actor = {
             id: String(user.id),
             name: String(user.name),
@@ -362,11 +380,19 @@ export async function execute(
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
       if (a === "revokeRecovery") {
+        if (totpState(db, user.id).totpEnabled) fail("INVALID_STATE");
+        clearPending(db, user.id);
         revokeRecovery(db, user.id);
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
-      if (a === "changePassword" || a === "issueRecovery") {
+      if (
+        a === "changePassword" ||
+        a === "issueRecovery" ||
+        a === "beginTotp" ||
+        a === "confirmTotp" ||
+        a === "disableTotp"
+      ) {
         const account = db
           .prepare(
             "SELECT salt,secret,failures,blockedUntil FROM accounts WHERE id=? AND enabled=1",
@@ -374,19 +400,55 @@ export async function execute(
           .get(user.id)!;
         if (Number(account.blockedUntil) > now) fail("RATE_LIMITED");
         const { currentPassword, newPassword } = input;
-        validatePassword(currentPassword);
-        if (a === "changePassword") {
-          validatePassword(newPassword);
-          if (Buffer.from(currentPassword).equals(Buffer.from(newPassword)))
-            fail("INVALID_INPUT");
-        }
-        const key = await derive(currentPassword, String(account.salt));
-        if (!timingSafeEqual(key, Buffer.from(String(account.secret), "hex"))) {
-          // Return a normal result to commit the failure counter before responding.
+        const denied = (): Result => {
+          // A normal response commits the shared failure count.
           failedPassword(db, user.id, Number(account.failures));
           return { body: { ok: false, error: "INVALID_LOGIN" } };
+        };
+        if (a !== "confirmTotp") {
+          validatePassword(currentPassword);
+          if (a === "changePassword") {
+            validatePassword(newPassword);
+            if (Buffer.from(currentPassword).equals(Buffer.from(newPassword)))
+              fail("INVALID_INPUT");
+          }
+          const key = await derive(currentPassword, String(account.salt));
+          if (!timingSafeEqual(key, Buffer.from(String(account.secret), "hex")))
+            return denied();
+        }
+        const session = hash("totp-session:" + cookie);
+        if (a === "beginTotp") {
+          const totpSecret = beginTotp(db, code, user.id, session);
+          db.prepare(
+            "UPDATE accounts SET failures=0,blockedUntil=0 WHERE id=?",
+          ).run(user.id);
+          log(db, user.name, a, "");
+          return {
+            body: {
+              ok: true,
+              workspace: view(db, user, code, cookie),
+              totpSecret,
+            },
+          };
+        }
+        const mode = a === "confirmTotp" || a === "disableTotp" ? a : "stepUp";
+        if (!verifyTotp(db, code, user.id, mode, input, session))
+          return denied();
+        if (a === "confirmTotp" || a === "disableTotp") {
+          db.prepare("DELETE FROM sessions WHERE uid=? AND digest<>?").run(
+            user.id,
+            hash(cookie),
+          );
+          db.prepare(
+            "UPDATE accounts SET failures=0,blockedUntil=0 WHERE id=?",
+          ).run(user.id);
+          log(db, user.name, a, "");
+          return {
+            body: { ok: true, workspace: view(db, user, code, cookie) },
+          };
         }
         if (a === "issueRecovery") {
+          clearPending(db, user.id);
           const recoveryCode = issueRecovery(db, user.id);
           db.prepare(
             "UPDATE accounts SET failures=0,blockedUntil=0 WHERE id=?",
@@ -549,6 +611,8 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          if (a === "remove") removeTotp(db, id);
+          else clearPending(db, id);
           revokeRecovery(db, id);
           removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
@@ -632,6 +696,8 @@ export async function execute(
     [
       "logout",
       "changePassword",
+      "confirmTotp",
+      "disableTotp",
       "recover",
       "revokeRecovery",
       "revokeOthers",

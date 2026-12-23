@@ -25,6 +25,7 @@ import type { ImportStats } from "../shared/import";
 import AssessmentPanel from "./Assessment";
 import Account from "./Account";
 import { RecoverForm } from "./Recovery";
+import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import Nominations from "./Nominations";
@@ -62,10 +63,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const [error, setError] = useState("");
   const [invite, setInvite] = useState("");
   const [recoveryCode, setRecoveryCode] = useState("");
+  const [totpSecret, setTotpSecret] = useState("");
   const recoveryEpoch = useRef(0);
   const hideRecovery = useCallback(() => {
     recoveryEpoch.current++;
     setRecoveryCode("");
+    setTotpSecret("");
   }, []);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -80,6 +83,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    TOTP_UNCONFIRMED: t(
+      "Two-step verification change unconfirmed. Check your account before retrying.",
+      "Chưa xác nhận được thay đổi xác thực hai bước. Hãy kiểm tra tài khoản trước khi thử lại.",
+    ),
+    TOTP_UNAVAILABLE: t(
+      "Two-step verification is unavailable on this server.",
+      "Máy chủ chưa hỗ trợ xác thực hai bước.",
+    ),
+    TOTP_SETUP: t(
+      "Check your recovery code expiry and restart setup in this session.",
+      "Kiểm tra hạn của mã khôi phục và thiết lập lại trong phiên này.",
+    ),
+    TOTP_INVALID: t(
+      "Check your password or enter a fresh code from the authenticator. Each code can be used only once.",
+      "Kiểm tra mật khẩu hoặc nhập mã mới từ ứng dụng xác thực. Mỗi mã chỉ dùng được một lần.",
+    ),
     RECOVERY_PASSWORD: t(
       "Choose a new password different from your old password and recovery code.",
       "Hãy chọn mật khẩu mới khác mật khẩu cũ và mã khôi phục.",
@@ -113,8 +132,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Kiểm tra các trường và chỉ dùng dữ liệu giả.",
     ),
     INVALID_LOGIN: t(
-      "Check the workspace code, name and password.",
-      "Kiểm tra mã không gian, tên và mật khẩu.",
+      "Check the workspace code, name, password and any verification code. Use a fresh code each time.",
+      "Kiểm tra mã không gian, tên, mật khẩu và mã xác thực nếu có. Dùng mã mới cho mỗi lần thử.",
     ),
     INVALID_INVITE: t(
       "The invitation is invalid or expired.",
@@ -177,17 +196,24 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       hideRecovery();
       const issuedAt = recoveryEpoch.current;
       const refreshing = action === "state";
+      const backupLogin = action === "login" && !!input.recoveryCode;
+      const totpAction = ["beginTotp", "confirmTotp", "disableTotp"].includes(
+        action,
+      );
       const checksPassword =
-        action === "changePassword" || action === "issueRecovery";
-      const accountMutation = [
-        "issueRecovery",
-        "revokeRecovery",
-        "recover",
-        "changePassword",
-        "revokeSession",
-        "revokeOthers",
-        "revokeInvites",
-      ].includes(action);
+        totpAction || action === "changePassword" || action === "issueRecovery";
+      const accountMutation =
+        totpAction ||
+        backupLogin ||
+        [
+          "issueRecovery",
+          "revokeRecovery",
+          "recover",
+          "changePassword",
+          "revokeSession",
+          "revokeOthers",
+          "revokeInvites",
+        ].includes(action);
       if (
         refreshing &&
         identity.current &&
@@ -288,6 +314,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           }
           if (result.error === "UNAUTHORIZED" || result.error === "FORBIDDEN")
             clear();
+          if (
+            result.error === "NOT_CONFIGURED" &&
+            (checksPassword || action === "login")
+          ) {
+            setError("TOTP_UNAVAILABLE");
+            return false;
+          }
+          if (totpAction && result.error === "INVALID_STATE") {
+            setError("TOTP_SETUP");
+            return false;
+          }
+          if (checksPassword && input.otp && result.error === "INVALID_LOGIN") {
+            setError("TOTP_INVALID");
+            return false;
+          }
           setError(
             action === "logout" && result.error !== "UNAUTHORIZED"
               ? "LOGOUT_FAILED"
@@ -302,6 +343,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         const next = result.workspace;
+        if (
+          action === "beginTotp" &&
+          (!next ||
+            !result.totpSecret ||
+            !/^[A-Z2-7]{32}$/.test(result.totpSecret) ||
+            !next.totpPendingUntil)
+        )
+          throw Error("UNAVAILABLE");
         if (
           action === "issueRecovery" &&
           (!next ||
@@ -320,6 +369,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "register",
             "join",
             "changePassword",
+            "confirmTotp",
+            "disableTotp",
             "recover",
           ].includes(action)
         ) {
@@ -327,18 +378,24 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           channel.current?.postMessage("session");
         }
         if (action !== "logout") setData(next);
-        if (action === "issueRecovery" || action === "revokeRecovery") {
+        if (
+          action === "issueRecovery" ||
+          action === "revokeRecovery" ||
+          action === "beginTotp"
+        ) {
           channel.current?.postMessage("recovery");
           if (
-            action === "issueRecovery" &&
-            result.recoveryCode &&
             current &&
             current.sessionTag === next?.sessionTag &&
             activePanel.current === "account" &&
             issuedAt === recoveryEpoch.current &&
             !document.hidden
-          )
-            setRecoveryCode(result.recoveryCode);
+          ) {
+            if (action === "issueRecovery" && result.recoveryCode)
+              setRecoveryCode(result.recoveryCode);
+            if (action === "beginTotp" && result.totpSecret)
+              setTotpSecret(result.totpSecret);
+          }
         }
         if (action === "profile" && next) setPanel("profile");
         if (action === "assessment" && next) setPanel("assessment");
@@ -364,7 +421,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             encodeURIComponent(JSON.stringify(result.credential, null, 2));
           link.click();
         }
-        if (action !== "state") setFeedback(action);
+        if (action !== "state")
+          setFeedback(backupLogin ? "backupLogin" : action);
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
@@ -374,11 +432,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           clear();
           logoutIdentity.current = null;
           uncertain =
-            action === "issueRecovery"
-              ? "RECOVERY_UNCONFIRMED"
-              : action === "changePassword" || action === "recover"
-                ? "PASSWORD_UNCONFIRMED"
-                : "REVOCATION_UNCONFIRMED";
+            totpAction || backupLogin
+              ? "TOTP_UNCONFIRMED"
+              : action === "issueRecovery"
+                ? "RECOVERY_UNCONFIRMED"
+                : action === "changePassword" || action === "recover"
+                  ? "PASSWORD_UNCONFIRMED"
+                  : "REVOCATION_UNCONFIRMED";
           channel.current?.postMessage("session");
           return false;
         }
@@ -505,6 +565,23 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       e.preventDefault();
       const form = e.currentTarget;
       const values = Object.fromEntries(new FormData(form));
+      if (action === "login") {
+        if (!values.otp) delete values.otp;
+        if (
+          values.recoveryCode &&
+          !window.confirm(
+            t(
+              "Use this recovery code to disable two-step verification and sign out all other sessions?",
+              "Dùng mã khôi phục này để tắt xác thực hai bước và đăng xuất tất cả phiên khác?",
+            ),
+          )
+        )
+          return;
+        const factor = form.querySelector<HTMLInputElement>(
+          "[name=otp],[name=recoveryCode]",
+        );
+        if (factor) factor.value = "";
+      }
       if (action === "create") {
         const projectId = projectValue(values.projectId, projects);
         if (projectId === undefined) return;
@@ -1070,14 +1147,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ? t("Working…", "Đang xử lý…")
             : feedback === "logout"
               ? t("Signed out", "Đã đăng xuất")
-              : feedback === "changePassword" || feedback === "recover"
+              : feedback === "backupLogin"
                 ? t(
-                    "Password changed. Sign in again.",
-                    "Đã đổi mật khẩu. Vui lòng đăng nhập lại.",
+                    "Two-step verification disabled. Generate a new recovery code.",
+                    "Đã tắt xác thực hai bước. Hãy tạo mã khôi phục mới.",
                   )
-                : feedback
-                  ? t("Done", "Đã xong")
-                  : ""}
+                : feedback === "changePassword" || feedback === "recover"
+                  ? t(
+                      "Password changed. Sign in again.",
+                      "Đã đổi mật khẩu. Vui lòng đăng nhập lại.",
+                    )
+                  : feedback
+                    ? t("Done", "Đã xong")
+                    : ""}
         </div>
         {!loading && (
           <fieldset
@@ -1176,6 +1258,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         }
                       />
                     </label>
+                    {mode === "login" && <LoginFactor vi={vi} />}
                     <button className="btn primary">{auth[mode]}</button>
                   </form>
                 )}
@@ -1243,6 +1326,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     busy={busy}
                     send={request}
                     recoveryCode={recoveryCode}
+                    totpSecret={totpSecret}
                     hideRecovery={hideRecovery}
                   />
                 )}
@@ -1386,6 +1470,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         </div>
                       )}
                     </section>
+                    <p className="ws-hint">
+                      {t(
+                        "Changing a workspace role signs that person out and cancels their recovery code. If two-step verification is on, they need a fresh authenticator code to sign in. Ask them to generate a new recovery code afterwards.",
+                        "Đổi vai trò trong không gian sẽ đăng xuất người đó và hủy mã khôi phục của họ. Nếu đã bật xác thực hai bước, họ cần mã mới từ ứng dụng xác thực khi đăng nhập lại. Hãy nhắc họ tạo lại mã khôi phục sau đó.",
+                      )}
+                    </p>
                     {projects.length > 0 && (
                       <p className="ws-hint">
                         {t(

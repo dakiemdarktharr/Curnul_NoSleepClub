@@ -1,4 +1,4 @@
-import { expect, it, afterEach } from 'vitest'
+import { expect, it, afterEach, vi } from 'vitest'
 import { randomUUID } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
@@ -198,8 +198,18 @@ it('restores an isolated operational workspace, preserving history and retiring 
     decision: 'same',
     clause: 1,
   })
+  vi.stubEnv(
+    'CURNUL_TOTP_V1_KEY',
+    randomUUID().replaceAll('-', '') + randomUUID().replaceAll('-', ''),
+  )
   await owner.call('issueRecovery', { currentPassword: password })
   expect(owner.w.recoveryExpires).toBeGreaterThan(Date.now())
+  try {
+    const setup = await owner.call('beginTotp', { currentPassword: password })
+    expect(!!setup.totpSecret).toBe(true)
+  } finally {
+    vi.unstubAllEnvs()
+  }
   const before = readFileSync(file())
   backup()
   const fresh = restore()
@@ -207,6 +217,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
   const db = new DatabaseSync(file(fresh), { readOnly: true })
   try {
     for (const table of [
+      'account_totp',
       'account_recovery',
       'sessions',
       'invites',

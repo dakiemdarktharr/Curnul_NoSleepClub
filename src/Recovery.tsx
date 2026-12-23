@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { OtpField } from "./TwoStep";
 
 type Props = {
   vi: boolean;
@@ -17,7 +18,9 @@ export function RecoverySettings({
   expires,
   code,
   hide,
+  totpEnabled,
 }: Props & {
+  totpEnabled: boolean;
   expires?: number;
   code: string;
   hide: () => void;
@@ -29,9 +32,8 @@ export function RecoverySettings({
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const currentPassword = String(
-      new FormData(form).get("currentPassword") ?? "",
-    );
+    const values = new FormData(form);
+    const currentPassword = String(values.get("currentPassword") ?? "");
     if (busy) return;
     if (!valid(currentPassword)) return setInvalid(true);
     if (
@@ -45,7 +47,10 @@ export function RecoverySettings({
     )
       return;
     form.reset();
-    void send("issueRecovery", { currentPassword });
+    void send("issueRecovery", {
+      currentPassword,
+      ...(totpEnabled ? { otp: values.get("otp") } : {}),
+    });
   }
   return (
     <section className="panel ws-box ws-stack">
@@ -104,6 +109,14 @@ export function RecoverySettings({
               aria-invalid={invalid}
             />
           </label>
+          {totpEnabled && (
+            <OtpField
+              label={t(
+                "Recovery verification code",
+                "Mã xác thực để tạo mã khôi phục",
+              )}
+            />
+          )}
           {invalid && (
             <p role="alert" className="ws-error">
               {t(
@@ -117,7 +130,15 @@ export function RecoverySettings({
           </button>
         </form>
       )}
-      {active && (
+      {active && totpEnabled && (
+        <small>
+          {t(
+            "You can replace the code while two-step verification is on. To revoke it without a replacement, disable two-step verification first.",
+            "Bạn có thể thay mã khi xác thực hai bước đang bật. Để thu hồi mà không tạo mã mới, hãy tắt xác thực hai bước trước.",
+          )}
+        </small>
+      )}
+      {active && !totpEnabled && (
         <button
           className="btn ws-danger"
           type="button"
@@ -207,8 +228,8 @@ export function RecoverForm({ vi, busy, send }: Props) {
     >
       <p className="ws-hint">
         {t(
-          "Use a recovery code saved earlier. Resetting consumes the code and signs out every session. Sign in again with your new password.",
-          "Dùng mã khôi phục bạn đã lưu trước đó. Đặt lại mật khẩu sẽ vô hiệu hóa mã và đăng xuất mọi phiên. Hãy đăng nhập lại bằng mật khẩu mới.",
+          "Resetting uses your recovery code and signs out every session. If two-step verification is on, it stays on. Use a fresh authenticator code at your next sign-in. Generate a new recovery code afterwards.",
+          "Đặt lại mật khẩu sẽ dùng hết mã khôi phục và đăng xuất mọi phiên. Nếu đã bật xác thực hai bước, bạn vẫn cần mã mới từ ứng dụng xác thực khi đăng nhập lại. Sau đó hãy tạo lại mã khôi phục.",
         )}
       </p>
       <label>

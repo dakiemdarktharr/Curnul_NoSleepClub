@@ -20,9 +20,28 @@
   line-height: 1.7;
 }
 .ws-recover input,
+.ws-login-factor input:not([type="checkbox"]),
 .ws-account input {
   min-width: 0;
   width: 100%;
+}
+.ws .ws-login-factor {
+  gap: 7px;
+}
+.ws .ws-backup-toggle {
+  display: flex;
+  align-items: center;
+  min-height: 42px;
+  gap: 10px;
+  cursor: pointer;
+}
+.ws .ws-backup-toggle input {
+  accent-color: var(--green);
+  width: 18px;
+  flex: 0 0 18px;
+  min-height: 18px;
+  height: 18px;
+  margin: 0;
 }
 .ws-account .btn {
   white-space: normal;

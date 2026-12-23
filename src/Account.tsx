@@ -1,6 +1,7 @@
 import { useId, useState, type FormEvent } from "react";
 import type { WorkspaceData } from "../shared/session";
 import { RecoverySettings } from "./Recovery";
+import { TwoStep, OtpField } from "./TwoStep";
 import "./account.css";
 
 type Props = {
@@ -9,6 +10,7 @@ type Props = {
   busy: boolean;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
   recoveryCode: string;
+  totpSecret: string;
   hideRecovery: () => void;
 };
 
@@ -18,6 +20,7 @@ export default function Account({
   busy,
   send,
   recoveryCode,
+  totpSecret,
   hideRecovery,
 }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
@@ -29,8 +32,8 @@ export default function Account({
     timeStyle: "medium",
   });
   const signOut = t(
-    "Changing your password signs you out of every session, including this one. Save your workspace code before continuing.",
-    "Đổi mật khẩu sẽ đăng xuất mọi phiên, kể cả phiên này. Hãy lưu mã không gian trước khi tiếp tục.",
+    "Changing your password signs out every session and cancels your recovery code. Save your workspace code. If two-step verification is on, use a fresh authenticator code at your next sign-in. Generate a new recovery code afterwards.",
+    "Đổi mật khẩu sẽ đăng xuất mọi phiên và hủy mã khôi phục. Hãy lưu mã không gian. Nếu đã bật xác thực hai bước, bạn cần mã mới từ ứng dụng xác thực ở lần đăng nhập tiếp theo. Sau đó hãy tạo lại mã khôi phục.",
   );
   const lengthHint = t(
     "Use a unique demo password. Enter at least 12 characters excluding outer spaces and at most 128 characters in total.",
@@ -66,7 +69,11 @@ export default function Account({
     )
       return;
     form.reset();
-    void send("changePassword", { currentPassword, newPassword });
+    void send("changePassword", {
+      currentPassword,
+      newPassword,
+      ...(data.totpEnabled ? { otp: values.get("otp") } : {}),
+    });
   }
   return (
     <div className="ws-stack ws-account">
@@ -185,12 +192,22 @@ export default function Account({
         </section>
       )}
       <RecoverySettings
+        totpEnabled={data.totpEnabled}
         vi={vi}
         expires={data.recoveryExpires}
         busy={busy}
         send={send}
         code={recoveryCode}
         hide={hideRecovery}
+      />
+      <TwoStep
+        key={data.totpPendingUntil ?? 0}
+        vi={vi}
+        busy={busy}
+        data={data}
+        secret={totpSecret}
+        hide={hideRecovery}
+        send={send}
       />
       <section className="panel ws-box ws-stack">
         <h2>{t("Password settings", "Cài đặt mật khẩu")}</h2>
@@ -237,6 +254,14 @@ export default function Account({
               aria-invalid={issue === "match"}
             />
           </label>
+          {data.totpEnabled && (
+            <OtpField
+              label={t(
+                "Password change verification code",
+                "Mã xác thực để đổi mật khẩu",
+              )}
+            />
+          )}
           {issue && (
             <p className="ws-error" role="alert">
               {problems[issue]}

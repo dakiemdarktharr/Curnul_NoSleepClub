@@ -53,3 +53,11 @@ Chủ nhóm mở mục Lên lịch duyệt, chọn một ca 30 phút, các phi�
 Trong Tài khoản, nhập mật khẩu hiện tại để tạo mã trước khi mất quyền truy cập. Cất mã ở nơi riêng, tách khỏi mật khẩu và mã nhóm. Curnul chỉ hiển thị mã một lần. Lưu riêng tên hiển thị và mã nhóm. Khi cần, mở Khôi phục tài khoản, nhập ba thông tin này và đặt mật khẩu mới. Đăng nhập lại, tạo mã dự phòng mới và kiểm tra danh sách phiên. Chủ nhóm cần rà thêm lời mời chưa dùng và danh sách người tham gia nếu nghi tài khoản bị người khác sử dụng.
 
 Mã hết hạn sau 30 ngày. Mã cũ mất hiệu lực khi tạo mã khác, chủ động thu hồi, đổi hoặc đặt lại mật khẩu, thay đổi vai trò toàn nhóm hoặc bị gỡ khỏi nhóm. Nếu mất cả mật khẩu và mã, bản thử chưa có kênh xác minh khác. Không gửi mã cho người hỗ trợ.
+
+## Xác thực hai bước bằng ứng dụng
+
+Trong Tài khoản, tạo mã dự phòng trước. Nhập mật khẩu để lấy khóa thiết lập và nhập thủ công vào ứng dụng xác thực bằng chế độ TOTP, SHA-1, 6 chữ số, 30 giây. Dùng mã từ ứng dụng để xác nhận trong 10 phút trên cùng phiên. Chờ mã kế tiếp nếu mã vừa dùng. Bật hoặc tắt xác thực hai bước sẽ kết thúc các phiên khác.
+
+- Mất ứng dụng nhưng còn mật khẩu và mã dự phòng còn hạn, chọn dùng mã khôi phục khi đăng nhập. Cách này tiêu thụ mã, tắt xác thực hai bước và hủy các phiên khác. Sau đó tạo mã dự phòng mới và thiết lập lại ứng dụng.
+- Quên mật khẩu nhưng còn ứng dụng và mã dự phòng, chọn khôi phục tài khoản rồi đăng nhập bằng mật khẩu mới và mã từ ứng dụng. Đổi mật khẩu hoặc thay đổi vai trò toàn nhóm cũng làm mất hiệu lực mã dự phòng. Hãy tạo lại khi đăng nhập.
+- Mất cả hai yếu tố hoặc mất ứng dụng khi mã dự phòng đã hết hạn có thể khiến tài khoản không truy cập được. Chưa hỗ trợ xác minh thủ công. Chỉ dùng tài khoản giả. Không chia sẻ khóa thiết lập, mã dự phòng hoặc mã xác thực trong chat, tài liệu hay kho mã.

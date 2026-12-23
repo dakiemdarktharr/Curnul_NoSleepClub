@@ -69,3 +69,7 @@ Người dùng có thể xem và thu hồi phiên của mình, đổi mật kh�
 ## Mã khôi phục tài khoản
 
 Giai đoạn 2 đã có mã dự phòng do người dùng tạo trước khi mất mật khẩu. Chưa có bằng chứng xác minh lại danh tính khi mất cả hai, cảnh báo ngoài phiên hoặc đánh giá quy trình khôi phục của tổ chức. Cần thử cùng cơ chế xác thực nhiều yếu tố trước khi mở cho nhân viên thật.
+
+## Xác thực hai bước bằng ứng dụng
+
+Đã có TOTP tự nguyện cho tài khoản giả và đường dự phòng có mật khẩu. Cần thử bằng ứng dụng độc lập trên thiết bị thật, diễn tập xử lý mất yếu tố và thay khóa, xác minh nhà cung cấp danh tính doanh nghiệp và chính sách bắt buộc theo vai trò trước khi triển khai tại đơn vị.

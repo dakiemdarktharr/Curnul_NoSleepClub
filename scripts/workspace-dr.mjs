@@ -155,6 +155,14 @@ async function run(stage) {
       if (
         db
           .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='account_totp'",
+          )
+          .get()
+      )
+        db.exec('DELETE FROM account_totp')
+      if (
+        db
+          .prepare(
             "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='account_recovery'",
           )
           .get()

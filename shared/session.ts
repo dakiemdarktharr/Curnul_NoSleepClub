@@ -62,6 +62,9 @@ export interface WorkspaceData extends WorkSnapshot {
       at: string;
     }[];
   } | null;
+  totpPendingUntil?: number;
+  totpEnabled: boolean;
+  totpAvailable: boolean;
   recoveryExpires?: number;
   activeInviteCount?: number;
   sessions: { id: string; current: boolean; expires: number }[];
@@ -79,6 +82,7 @@ export type ResponseData =
       stats?: ImportStats;
       invite?: string;
       recoveryCode?: string;
+      totpSecret?: string;
       wallet?: import("./wallet").Wallet | import("./receipt").Receipt;
       credential?: Credential;
       ai?: string;
