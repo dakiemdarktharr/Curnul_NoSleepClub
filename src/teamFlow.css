@@ -1,0 +1,141 @@
+.shell .team-flow {
+  margin-bottom: 14px;
+  padding: clamp(12px, 2vw, 26px);
+}
+.flow-top,
+.flow-top h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.flow-top h2 {
+  margin-right: auto;
+  font-weight: 500;
+}
+.flow-top strong,
+.member-count {
+  font-weight: 500;
+  font-size: 28px;
+  letter-spacing: -0.05em;
+  font-variant-numeric: tabular-nums;
+}
+.flow-top strong {
+  color: var(--tangerine);
+  font-size: 42px;
+}
+.flow-top select {
+  background: #262628;
+  color: white;
+  border: 1px solid #474749;
+  padding: 7px;
+  border-radius: 30px;
+  font-size: 13px;
+}
+.flow-display {
+  display: grid;
+  grid-template-columns: minmax(80px, 17%) 1fr minmax(80px, 17%);
+  margin-top: 12px;
+}
+.flow-display svg {
+  width: 100%;
+  height: 300px;
+}
+.flow-side {
+  display: grid;
+  grid-auto-rows: 1fr;
+}
+.flow-side button {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.15;
+  padding: 0 6px;
+  border-radius: 10px;
+}
+.flow-side:last-child button {
+  align-items: flex-end;
+  text-align: right;
+}
+.flow-side b {
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-side button:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  background: #ffffff10;
+}
+.flow-display path:hover {
+  opacity: 1;
+}
+.flow-scroll {
+  overflow: auto;
+  margin-top: 18px;
+}
+.flow-scroll table {
+  width: 100%;
+  border-spacing: 4px;
+  text-align: center;
+}
+.flow-scroll th {
+  font-size: 13px;
+  font-weight: 500;
+  padding: 10px 6px;
+}
+.flow-scroll th:first-child {
+  text-align: left;
+}
+.flow-scroll td {
+  font-size: 21px;
+  border-radius: 9px;
+  padding: 14px 10px;
+  min-width: 60px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-scroll tbody tr:hover {
+  background: #ffffff12;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-display path,
+  .flow-side button {
+    transition: opacity 0.18s;
+  }
+}
+@media (max-width: 620px) {
+  .flow-side button {
+    font-size: 11px;
+    padding: 0 2px;
+  }
+  .flow-side b,
+  .member-count {
+    font-size: 19px;
+  }
+  .flow-top {
+    gap: 6px;
+  }
+  .flow-top h2 {
+    width: 100%;
+    font-size: 16px;
+  }
+  .flow-top strong {
+    font-size: 31px;
+  }
+  .flow-top select {
+    font-size: 11px;
+    margin-right: auto;
+    max-width: 48%;
+  }
+  .team-flow .view-switch button {
+    font-size: 11px;
+    padding: 6px 8px;
+  }
+  .flow-scroll th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--surface);
+  }
+}

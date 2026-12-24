@@ -1,5 +1,9 @@
 import { test, expect, type Page } from '@playwright/test'
 import { randomUUID } from 'node:crypto'
+import { cases } from '../server/cases'
+import { automationScores, providerScores } from '../server/evaluationScores'
+import type { Label } from '../shared/assessment'
+import type { AutomationRow } from '../shared/trials'
 import type { WorkspaceData } from '../shared/session'
 
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
@@ -63,7 +67,45 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
   }
   const btn = (p: Page, name: string) =>
     p.getByRole('button', { name, exact: true })
-  const label = { decision: 'uncertain', clause: 1 }
+  // Synthetic labels are identical for the two labelers and all human arms.
+  // Development has no positives, so its detection ratio has no denominator.
+  const changed = new Set([
+    'C03',
+    'C04',
+    'C07',
+    'C09',
+    'C11',
+    'C21',
+    'C22',
+    'C29',
+  ])
+  const uncertain = new Set(['C08', 'C17', 'C25', 'C30'])
+  const gold = new Map<string, Label>()
+  for (const { id, before } of cases) {
+    const clause =
+      before
+        .split('\n')
+        .findIndex((line) => line.includes('người duyệt thứ hai')) + 1
+    const decision = uncertain.has(id)
+      ? 'uncertain'
+      : changed.has(id)
+        ? 'changed'
+        : 'same'
+    gold.set(id, { decision, clause })
+  }
+  const answers = new Map<string, Label | null>(gold)
+  for (const id of ['C04', 'C08', 'C30']) answers.set(id, null)
+  answers.set('C02', { decision: 'changed', clause: 2 })
+  answers.set('C06', { decision: 'same', clause: 2 })
+  answers.set('C07', { decision: 'changed', clause: 2 })
+  answers.set('C12', { decision: 'changed', clause: 1 })
+  answers.set('C15', { decision: 'uncertain', clause: 2 })
+  const baseline = automationScores(gold)
+  const complete = automationScores(gold, answers)
+  expect(
+    complete.filter(({ method }) => method === 'text' || method === 'rules'),
+  ).toEqual(baseline)
+  const scores = providerScores(complete)
   try {
     const second = await invite('Demo labeler')
     const report = (await owner('assessment')).assessment!
@@ -71,7 +113,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     const caseRevision = report.caseRevision
     for (const { id } of report.cases) {
       for (const call of [owner, second.call])
-        await call('labelCase', { caseRevision, id, ...label })
+        await call('labelCase', { caseRevision, id, ...gold.get(id)! })
     }
     await owner('lockCases', { caseRevision })
     const initial = (await owner('trialState')).trial!
@@ -162,7 +204,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await other.call('submitTrial', {
       trialRevision,
       token: taken.token,
-      ...label,
+      ...gold.get(taken.id)!,
     })
     const people = [
       first,
@@ -189,7 +231,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
           await op.call('submitTrial', {
             trialRevision,
             token: t.token,
-            ...label,
+            ...gold.get(t.id)!,
           })
         ).trial!
       }
@@ -261,6 +303,35 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     const sendCase = btn(sibling, 'Send next synthetic case · 1/min')
     await expect(sendCase).toHaveCount(0)
     const simulated = await owner('trialState')
+    const chart = sibling.locator('.auto-compare')
+    await expect(mobile.locator('.auto-compare')).toHaveCount(0)
+    await expect(chart.locator('[data-auto]')).toHaveCount(2)
+    expect(simulated.trial!.automation).toEqual(baseline)
+    const checkRow = async (row: AutomationRow) => {
+      const choice = chart.locator('[data-auto="' + row.method + '"]')
+      await choice.focus()
+      await choice.press('Enter')
+      await expect(choice).toHaveAttribute('aria-pressed', 'true')
+      await expect(chart.locator('td')).toHaveText(
+        row.matrix.flat().map(String),
+      )
+      const totals = [0, 1, 2].map((column) =>
+        row.matrix.reduce((sum, cells) => sum + cells[column], 0),
+      )
+      expect(totals.reduce((a, b) => a + b)).toBe(row.total)
+      await expect(choice.locator('.auto-values span')).toHaveText(
+        totals.map(String),
+      )
+      await expect(chart.locator('dd')).toHaveText([
+        row.important ? row.detected + '/' + row.important : '—',
+        row.citations ? row.correctCitations + '/' + row.citations : '—',
+        String(row.important - row.detected),
+        String(row.falseAlarms),
+        String(row.unsafe),
+      ])
+    }
+    for (const row of baseline.filter((r) => r.split === 'evaluation'))
+      await checkRow(row)
     let calls = 0
     let invoices = 0
     await sibling.route('**/api/workspace', async (route) => {
@@ -327,24 +398,9 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
         total: 30,
         failed: calls ? 3 : 0,
         pending: false,
-        scores: calls
-          ? (['dev', 'evaluation'] as const).flatMap((split) =>
-              (['vnpt', 'hybrid'] as const).map((method) => ({
-                split,
-                method,
-                total: split === 'dev' ? 10 : 20,
-                important: 5,
-                detected: 4,
-                missed: 1,
-                falseAlarms: 0,
-                deferred: split === 'dev' ? 1 : 3,
-                citations: split === 'dev' ? 9 : 17,
-                correctCitations: split === 'dev' ? 8 : 16,
-                unsafe: 0,
-              })),
-            )
-          : [],
+        scores: calls ? scores : [],
       }
+      simulated.trial!.automation = calls ? complete : baseline
       await route.fulfill({ json: { ok: true, workspace: simulated } })
     })
     await btn(sibling, 'Refresh comparison').click()
@@ -358,6 +414,29 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     ).toBeVisible()
     expect(calls).toBe(1)
     await expect(sendCase).toHaveCount(0)
+    await sibling.setViewportSize({ width: 375, height: 812 })
+    await expect(chart.locator('[data-auto]')).toHaveCount(4)
+    const evaluated = complete.filter((r) => r.split === 'evaluation')
+    expect(new Set(evaluated.map((r) => JSON.stringify(r.matrix))).size).toBe(4)
+    for (const row of evaluated) {
+      if (row.method !== 'rules') {
+        const transposed = row.matrix.map((_, i) =>
+          row.matrix.map((line) => line[i]),
+        )
+        expect(row.matrix).not.toEqual(transposed)
+      }
+      await checkRow(row)
+    }
+    for (const width of [320, 375, 1220]) {
+      await sibling.setViewportSize({ width, height: 850 })
+      expect(
+        await chart.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().right <= innerWidth,
+        ),
+      ).toBe(true)
+    }
     await sibling.setViewportSize({ width: 375, height: 812 })
     const bill = sibling.locator('.provider-bill')
     const times = sibling.locator('.provider-time')
@@ -395,6 +474,12 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       true,
     )
     await btn(sibling, 'Development cases').click()
+    for (const row of complete.filter((r) => r.split === 'dev')) {
+      expect(row.important).toBe(0)
+      await checkRow(row)
+      await expect(chart.locator('dd').first()).toHaveText('—')
+    }
+    expect(calls).toBe(1)
     await expect(times.locator('dd')).toHaveText(['—', '—'])
     await expect(bill.getByRole('status')).toHaveText('12,000 VND')
     await sibling.unroute('**/api/workspace')

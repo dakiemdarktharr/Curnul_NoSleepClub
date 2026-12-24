@@ -77,3 +77,7 @@ Chỉ chủ nhóm xem số đo và nhập tổng phí khi đủ 30 lượt đã 
 - Tính trung vị và P90 theo thứ hạng làm tròn lên trên các lượt có số đo, bao gồm lỗi đã ghi nhận. Lượt mất kết quả trước khi ghi và dữ liệu cũ thiếu thời gian được đếm riêng. Không có số đo thì hiện gạch ngang.
 - Đối chiếu hóa đơn cho đúng lô, loại trừ câu hỏi mẫu, thuế hoặc dịch vụ khác nếu không thuộc lô. Chỉ nhập số lượt tính phí và tổng số đồng. Nếu hợp đồng tính theo token hoặc gộp nhiều dịch vụ mà không thể tách riêng số lượt và tổng tiền, để trạng thái chưa đối soát. Không tải tệp hóa đơn lên.
 - Cả hai nhánh dùng lại cùng phản hồi. Chi phí mỗi hồ sơ bằng tổng phí chia 30. Chi phí mỗi lượt tính phí dùng mẫu số chủ nhóm khai báo, nếu bằng 0 thì để trống. Đổi bộ đánh giá không đổi tổng phí. Đây là dữ liệu do chủ nhóm nhập, chưa đối chiếu tự động với nhà cung cấp.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Bảng đối chiếu dùng chung 30 hồ sơ giả lập đã khóa nhãn. So văn bản và luật chạy độc lập. Chỉ thêm VNPT và phương án đồng thuận với luật khi hoàn tất cả lô với cấu hình khớp. Mô phỏng kiểm tra cách tính. Chưa có hợp đồng API của đội hay kết quả đo chất lượng dịch vụ thật.

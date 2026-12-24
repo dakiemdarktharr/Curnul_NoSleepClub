@@ -209,3 +209,7 @@ Trước khi thu hồi quyền, nếu chính sách cho phép, nhân viên có th
 ## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
 
 Trước khi triển khai, cập nhật các ứng dụng gọi setRole và remove theo [hợp đồng API](BACKEND.md). Bản cũ không gửi đủ expectedRole và expectedAccess sẽ nhận HTTP 409. Khi hai tab quản trị thay đổi cùng thành viên, kiểm tra lại trạng thái thực tế trước khi xác nhận. Không dùng thao tác tải lại để tự động phát lại yêu cầu.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Mở Thành viên trong demo để chọn nghiệp vụ, vai trò hoặc lọc một người. Bảng dùng cùng dữ liệu đã xác minh với biểu đồ. Trong Đánh giá SOP, chủ tổ chức mở phần so sánh có tính giờ sau 90 quyết định để xem ma trận tự động. Hàng là luật, cột là phương pháp đã chọn. Hai tập phát triển và đánh giá hiển thị riêng.

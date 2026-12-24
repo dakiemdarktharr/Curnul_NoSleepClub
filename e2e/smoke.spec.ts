@@ -302,3 +302,34 @@ test('Dashboard reconciles visible chart totals and lets readers inspect time, g
   await page.keyboard.press('Enter')
   await expect(page.locator('.record')).toHaveCount(6)
 })
+
+test('Team flow and matrix reconcile with verified records', async ({
+  page,
+}) => {
+  await page.locator('.stats button').last().click()
+  const chart = page.locator('.team-flow')
+  const side = chart.locator('.flow-side')
+  const values = async (i: number) =>
+    (await side.nth(i).locator('b').allTextContents()).map(Number)
+  const sum = (ns: number[]) => ns.reduce((a, b) => a + b, 0)
+  expect(sum(await values(0))).toBe(892)
+  expect(sum(await values(1))).toBe(892)
+  await side.first().locator('button').first().press('Enter')
+  const split = await values(1)
+  expect(sum(split)).toBe(229)
+  await button(page, 'Table').click()
+  await expect(chart.locator('tbody tr').first().locator('td')).toHaveText(
+    [...split, 229].map(String),
+  )
+  await chart.locator('select').selectOption('An')
+  await expect(chart.locator('tfoot td').last()).toHaveText('169')
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+  await button(page, 'Flow').click()
+  expect(sum(await values(1))).toBe(169)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+})

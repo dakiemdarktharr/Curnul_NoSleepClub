@@ -334,3 +334,7 @@ Chạy tests/offboarding.test.ts, tests/availability.test.ts và e2e/offboarding
 ## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
 
 Kiểm tra e2e/api.spec.ts với cả sáu tổ hợp thiếu dữ liệu đối chiếu khi xóa và đổi vai trò. Trong e2e/offboarding.spec.ts, cắt phản hồi sau khi máy chủ ghi thành công, kiểm tra danh sách tải lại và đếm đúng một lệnh ghi. Trong tests/replicas.test.ts, thử thêm phiếu đồng thời với thay đổi thành viên. Kiểm tra xung đột lưu trữ và từ chối lệnh cũ khi gửi lại.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Bài smoke kiểm tra tổng luồng, từng ô hàng đầu, lọc thành viên và màn hình 320 px. Bài trials so khớp ma trận bất đối xứng với kết quả từng ca giả lập, kiểm tra mẫu số 0 hiển thị dấu gạch ngang và giữ nguyên mốc so sánh khi thêm bot. Bài dr kiểm tra khôi phục lịch sử có câu trả lời thiếu an toàn.

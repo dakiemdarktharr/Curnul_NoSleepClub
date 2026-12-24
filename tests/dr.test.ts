@@ -22,6 +22,7 @@ import { execute, federatedLogin } from '../server/service'
 import { resetForRestore } from '../server/restore'
 import { issueStatus } from '../server/statusPass'
 import { review } from '../server/review'
+import { trials } from '../server/trials'
 import type { WorkspaceData } from '../shared/session'
 
 const dirs: string[] = []
@@ -812,6 +813,92 @@ it('retains private numeric scenarios across an isolated restore without exposin
   const member = await auth({ action: 'join', name: 'Demo writer', invite })
   await expect(member.call('costs')).rejects.toThrow('FORBIDDEN')
 }, 45000)
+
+it.each([
+  ['changed', 'same', true],
+  ['uncertain', 'changed', true],
+  ['changed', 'changed', false],
+] as const)(
+  'checks a legacy provider answer on restore (gold %s, answer %s)',
+  async (decision, answer, unsafe) => {
+    const { owner, code, file, replacement } = await setup()
+    const destination = 'd'.repeat(20)
+    writeFileSync(file(destination), readFileSync(file()), { flag: 'wx' })
+    const db = new DatabaseSync(file(destination))
+    try {
+      const admin = owner.w.actor
+      const people = ['labeler', 'first', 'second', 'third'].map((id) => {
+        db.prepare(
+          "INSERT INTO accounts(id,name,role,salt,secret) VALUES(?,?,'reviewer','','')",
+        ).run(id, id)
+        return { id, name: id, role: 'reviewer' as const }
+      })
+      const { cases, caseRevision } = review(db, admin, {
+        action: 'assessment',
+      })
+      for (const { id } of cases)
+        for (const actor of [admin, people[0]])
+          review(db, actor, {
+            action: 'labelCase',
+            caseRevision,
+            id,
+            decision,
+            clause: 1,
+          })
+      review(db, admin, { action: 'lockCases', caseRevision })
+      const state = () => trials(db, admin, { action: 'trialState' })
+      const trialRevision = state().revision
+      const { releasedAt } = trials(db, admin, {
+        action: 'releaseTrials',
+        trialRevision,
+      })
+      for (const actor of people.slice(1))
+        for (let sequence = 0; sequence < cases.length; sequence++) {
+          const { task } = trials(db, actor, {
+            action: 'startTrial',
+            trialRevision,
+            releasedAt,
+            sequence,
+          })
+          trials(db, actor, {
+            action: 'submitTrial',
+            trialRevision,
+            token: task!.token,
+            decision,
+            clause: 1,
+          })
+        }
+      expect(state().completed).toBe(90)
+      // No intervening state read may create a stop marker before recovery.
+      db.exec(
+        'CREATE TABLE vnpt_evaluation(revision TEXT,case_id TEXT,started INTEGER,decision TEXT,clause INTEGER,config TEXT) STRICT',
+      )
+      const put = db.prepare(
+        "INSERT INTO vnpt_evaluation VALUES (?,?,10,?,?,'legacy')",
+      )
+      put.run(trialRevision, cases[0].id, answer, 1)
+      put.run(trialRevision, cases[1].id, 'failed', null)
+      put.run(trialRevision, cases[2].id, 'pending', null)
+      put.run('another-cohort', cases[0].id, 'same', 1)
+
+      await resetForRestore(db, code, destination, replacement)
+      expect(db.prepare('SELECT 1 FROM vnpt_evaluation').get()).toBeUndefined()
+      expect(db.prepare('SELECT 1 FROM trial_claims').get()).toBeUndefined()
+      const restored = state()
+      expect(restored.completed).toBe(unsafe ? 90 : 0)
+      expect(restored.canRelease).toBe(!unsafe)
+      expect(restored.stopped?.reason).toBe(unsafe ? 'unsafe' : undefined)
+      expect(restored.automation).toBeUndefined()
+      expect(restored.scores).toEqual([])
+      expect(
+        db.prepare("SELECT 1 FROM auth_log WHERE action='stopTrials'").all(),
+      ).toHaveLength(unsafe ? 1 : 0)
+    } finally {
+      db.close()
+    }
+  },
+  15000,
+)
 
 it('drops provider timing and reconciled charges with the original evaluation cohort', async () => {
   const { file, backup, restore } = await setup()

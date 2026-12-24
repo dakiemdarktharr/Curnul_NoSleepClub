@@ -207,3 +207,7 @@ Máy chủ đối chiếu các ca trước và sau thao tác trong cùng giao d�
 ## J05 · Thu hồi quyền khi rời nhóm
 
 Giao diện chủ nhóm gửi expectedRole và expectedAccess khi gọi setRole hoặc remove. Khi trạng thái được kiểm tra đã thay đổi, giao diện tải lại danh sách trước khi chủ nhóm quyết định lần nữa. Máy chủ bắt buộc cả hai trường trong mọi yêu cầu, kể cả từ bản ứng dụng cũ. Mã đối chiếu do máy chủ tạo dựa trên tên, vai trò, số lần đổi quyền và dữ liệu liên quan đến thành viên. Giá trị này giúp phát hiện thay đổi kể cả khi vai trò đã trở về giá trị trước đó. Quyền thao tác luôn được kiểm tra bằng phiên máy chủ. Sự kiện workspaceAccess không được tính vào đóng góp cá nhân. Mã yêu cầu cũ bị vô hiệu hóa để không phát lại lần xuất trước khi quyền thay đổi.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Mỗi hồ sơ đóng góp một ô cho từng cặp luật và phương pháp. Đúng đòi hỏi khớp cả quyết định lẫn điều khoản. Kết luận thiếu căn cứ hoặc sai điều khoản tính là sai. Lỗi gọi hoặc không kết luận tính là chuyển người duyệt. Số thay đổi bỏ sót gồm cả thay đổi chuyển người duyệt. Điểm tự động được tách khỏi thời gian và quyết định của người dùng.

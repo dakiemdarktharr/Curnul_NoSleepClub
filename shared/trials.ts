@@ -62,7 +62,22 @@ export type EvaluationTiming = {
   p90Ms: number | null
   failedMeasured: number
 }
+// Rows are rules outcomes, columns are method outcomes. Both axes use
+// exact decision + clause, incorrect definitive answer, deferred to a person.
+export type AutomationRow = {
+  split: Case['split']
+  method: 'text' | 'rules' | 'vnpt' | 'hybrid'
+  total: number
+  important: number
+  detected: number
+  citations: number
+  correctCitations: number
+  falseAlarms: number
+  unsafe: number
+  matrix: number[][]
+}
 export type TrialReport = {
+  automation?: AutomationRow[]
   evaluation?: {
     timing?: EvaluationTiming[]
     invoice?: { revision: number; totalVnd: number; billed: number; at: number }

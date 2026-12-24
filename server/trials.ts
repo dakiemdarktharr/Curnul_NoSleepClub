@@ -12,6 +12,7 @@ import { lockedLabels } from './assessment.js'
 import { cases, caseRevision } from './cases.js'
 import { predict } from './scoring.js'
 import { trialScores } from './trialMetrics.js'
+import { automationScores } from './evaluationScores.js'
 
 const arms: TrialMethod[] = ['manual', 'text', 'rules']
 const revision = createHash('sha256')
@@ -118,19 +119,42 @@ function unsafe(
   )
 }
 
-function unsafeHistory(rows: Claim[], labels: Map<string, Label>) {
-  return rows.some(
-    (r) =>
-      r.state === 'closed' &&
-      unsafe(labels.get(r.case_id)?.decision, r.decision),
+function unsafeHistory(
+  db: DatabaseSync,
+  rows: Claim[],
+  labels: Map<string, Label>,
+) {
+  if (
+    rows.some(
+      (r) =>
+        r.state === 'closed' &&
+        unsafe(labels.get(r.case_id)?.decision, r.decision),
+    )
   )
+    return true
+  // A legacy provider result can predate the stop marker. Never publish a
+  // retired cohort even when the provider has subsequently been disabled.
+  if (!exists(db, 'vnpt_evaluation')) return false
+  for (const row of db
+    .prepare(
+      "SELECT case_id,decision FROM vnpt_evaluation WHERE revision=? AND decision IN ('same','changed')",
+    )
+    .iterate(revision))
+    if (
+      unsafe(
+        labels.get(String(row.case_id))?.decision,
+        row.decision as Label['decision'],
+      )
+    )
+      return true
+  return false
 }
 
 export function trialStopped(db: DatabaseSync): boolean {
   if (readStop(db)) return true
   if (!exists(db, 'trial_claims')) return false
   const labels = lockedLabels(db)
-  return !!labels && unsafeHistory(readClaims(db), labels)
+  return !!labels && unsafeHistory(db, readClaims(db), labels)
 }
 
 // A provider suggestion can retire the same cohort but never change a vote.
@@ -466,7 +490,7 @@ function execute(
   // Import the safety rule for decisions that predate enforcement. No
   // state-changing request continues once this transition is recorded.
   if (!Number.isSafeInteger(now) || now < 0) throw Error('CONFLICT')
-  const reason = unsafeHistory(rows, labels) ? 'unsafe' : manual
+  const reason = unsafeHistory(db, rows, labels) ? 'unsafe' : manual
   if (reason) return terminal(recordStop(db, reason, now), releasedAt, legacy)
   checkTime(rows, releasedAt, now)
   if (action !== 'trialState') {
@@ -501,6 +525,13 @@ function execute(
     now,
   )
   const done = slots.filter((r) => r.state === 'closed')
+  const scores =
+    done.length === total
+      ? trialScores(
+          done.map((r) => observation(r, rows, releasedAt)),
+          labels,
+        )
+      : []
   return {
     revision,
     sequence,
@@ -519,13 +550,11 @@ function execute(
         (r.state === 'abandoned' && r.stage === 'handoff'),
     ).length,
     ...(active ? { task: task(active) } : {}),
-    scores:
-      done.length === total
-        ? trialScores(
-            done.map((r) => observation(r, rows, releasedAt)),
-            labels,
-          )
-        : [],
+    scores,
+    ...(actor.role === 'owner' &&
+      scores.length > 0 && {
+        automation: automationScores(labels),
+      }),
   }
 }
 

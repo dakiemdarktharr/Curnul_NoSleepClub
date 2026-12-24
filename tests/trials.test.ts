@@ -411,6 +411,7 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
       } else submit(actor, task.token, { ...answer, elapsedMs: 1 })
       const report = state(actor)
       if (report.completed < 90) expect(report.scores).toEqual([])
+      expect(report.automation).toBeUndefined()
     }
     expect(counts).toEqual({ manual: 10, text: 10, rules: 10 })
     expect(state(actor).canStart).toBe(false)
@@ -424,6 +425,7 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
     canTake: false,
   })
   expect(report.scores).toHaveLength(6)
+  expect(report.automation).toHaveLength(4)
   const deferred = report.scores.find((score) => score.handoffs === 1)!
   expect(deferred.meanMs).toBe(100 + 900 / deferred.total)
   for (const score of report.scores) {
@@ -449,6 +451,7 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
     legacy: true,
     canRelease: false,
     completed: 90,
+    automation: report.automation,
   })
   for (const row of state(owner).scores)
     expect(row).toMatchObject({
@@ -465,6 +468,7 @@ it('balances each reviewer across all arms, returns only the assigned hint and c
     stopped: { reason: 'duplicate', at: now },
   })
   expect(state(a).scores).toEqual([])
+  expect(state(owner).automation).toBeUndefined()
 })
 
 it('manual stop requires owner and matching release, freezes the first reason and hides outstanding claims', () => {

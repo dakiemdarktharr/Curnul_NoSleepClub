@@ -427,3 +427,7 @@ Thành viên hiển thị số dự án, phiếu đã được cấp quyền xu�
 | role | Vai trò mới, chỉ gửi với setRole |
 
 Khi chủ nhóm thao tác trên thành viên hợp lệ, thiếu một hoặc cả hai trường đối chiếu hoặc dùng dữ liệu cũ trả HTTP 409 STALE_VERSION. Sai kiểu hoặc sai định dạng mã trả HTTP 400 INVALID_INPUT. Phiên và quyền chủ nhóm vẫn được kiểm tra riêng. Nếu mất phản hồi, tải lại state, kiểm tra kết quả rồi yêu cầu chủ nhóm quyết định lại nếu cần. Không tự thay mã rồi gửi lại lệnh cũ.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Máy chủ chỉ trả tổng hợp automation cho chủ tổ chức khi hoàn thành đủ 90 quyết định hợp lệ và thử nghiệm chưa dừng. Không trả kết quả bot khi cấu hình thay đổi hoặc chưa chốt lô. Khi khôi phục, lịch sử bot thiếu an toàn chặn công bố điểm của lô.

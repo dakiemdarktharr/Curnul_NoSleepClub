@@ -1,3 +1,4 @@
+import { AutomationComparison } from "./AutomationComparison";
 import { EvaluationMetrics } from "./EvaluationMetrics";
 import { useState } from "react";
 import { Timer } from "lucide-react";
@@ -57,6 +58,7 @@ function Summary({ vi, report, busy, send }: Props) {
           </button>
         ))}
       </div>
+      <AutomationComparison vi={vi} report={report} split={split} />
       <div className="ws-row trial-toolbar">
         <div className="trial-key">
           {!legacy && <span>{t("Initial queue", "Chờ nhận ca")}</span>}
@@ -144,42 +146,49 @@ function Summary({ vi, report, busy, send }: Props) {
               split={split}
             />
           )}
-          {ev.scores
-            .filter((s) => s.split === split)
-            .map((s) => (
-              <article key={s.method}>
-                <div className="pair-title">
-                  <b>
-                    {s.method === "vnpt"
-                      ? "VNPT"
-                      : t(
-                          "VNPT + rules · agreement only",
-                          "VNPT + luật · chỉ khi đồng thuận",
-                        )}
-                  </b>
-                  <span>
-                    {s.total} {t("cases", "ca")}
-                  </span>
-                </div>
-                <dl>
-                  <dt>
-                    {t(
-                      "Important changes detected",
-                      "Phát hiện thay đổi quan trọng",
-                    )}
-                  </dt>
-                  <dd>{ratio(s.detected, s.important)}</dd>
-                  <dt>{t("Correct citations", "Trích dẫn đúng")}</dt>
-                  <dd>{ratio(s.correctCitations, s.citations)}</dd>
-                  <dt>{t("Missed", "Bỏ sót")}</dt>
-                  <dd>{s.missed}</dd>
-                  <dt>{t("False alarms", "Cảnh báo sai")}</dt>
-                  <dd>{s.falseAlarms}</dd>
-                  <dt>{t("Deferred", "Chuyển người duyệt")}</dt>
-                  <dd>{s.deferred}</dd>
-                </dl>
-              </article>
-            ))}
+          {!ev.configChanged &&
+            ev.scores
+              .filter(
+                (s) =>
+                  s.split === split &&
+                  !report.automation?.some(
+                    (r) => r.method === s.method && r.split === split,
+                  ),
+              )
+              .map((s) => (
+                <article key={s.method}>
+                  <div className="pair-title">
+                    <b>
+                      {s.method === "vnpt"
+                        ? "VNPT"
+                        : t(
+                            "VNPT + rules · agreement only",
+                            "VNPT + luật · chỉ khi đồng thuận",
+                          )}
+                    </b>
+                    <span>
+                      {s.total} {t("cases", "ca")}
+                    </span>
+                  </div>
+                  <dl>
+                    <dt>
+                      {t(
+                        "Important changes detected",
+                        "Phát hiện thay đổi quan trọng",
+                      )}
+                    </dt>
+                    <dd>{ratio(s.detected, s.important)}</dd>
+                    <dt>{t("Correct citations", "Trích dẫn đúng")}</dt>
+                    <dd>{ratio(s.correctCitations, s.citations)}</dd>
+                    <dt>{t("Missed", "Bỏ sót")}</dt>
+                    <dd>{s.missed}</dd>
+                    <dt>{t("False alarms", "Cảnh báo sai")}</dt>
+                    <dd>{s.falseAlarms}</dd>
+                    <dt>{t("Deferred", "Chuyển người duyệt")}</dt>
+                    <dd>{s.deferred}</dd>
+                  </dl>
+                </article>
+              ))}
         </section>
       )}
       <section className="trial-pairs">

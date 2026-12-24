@@ -1,0 +1,173 @@
+.ws .auto-compare {
+  --neutral: #333239;
+  padding: clamp(12px, 2vw, 22px);
+  border-radius: 20px;
+  background: #1c1b20;
+  color: #fffaf3;
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+  font-variant-numeric: tabular-nums;
+}
+.auto-compare [data-tone="0"] {
+  --tone: #d6ef98;
+}
+.auto-compare [data-tone="1"] {
+  --tone: #ff8a58;
+}
+.auto-compare [data-tone="2"] {
+  --tone: #beabff;
+}
+.auto-title,
+.auto-key,
+.auto-key span,
+.auto-values,
+.auto-details dl div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.auto-title,
+.auto-details dl div {
+  justify-content: space-between;
+}
+.ws .auto-title h3,
+.ws .auto-details dd,
+.ws .auto-details dl {
+  margin: 0;
+  color: inherit;
+}
+.auto-title span,
+.auto-key,
+.auto-compare details {
+  font-size: 13px;
+}
+.auto-key {
+  flex-wrap: wrap;
+  column-gap: 16px;
+}
+.auto-key i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--tone);
+}
+.auto-plot {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.ws .auto-plot button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  background: #29282e;
+  color: inherit;
+  gap: 10px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.ws .auto-plot button[aria-pressed="true"] {
+  border-color: #fffaf3;
+}
+.ws .auto-plot button:hover {
+  background: #38373e;
+}
+.ws .auto-compare :is(summary, button):focus-visible {
+  outline: 2px solid #ffab6d;
+  outline-offset: 2px;
+}
+.auto-plot b {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.auto-values span {
+  font-size: 22px;
+  color: var(--tone);
+  min-width: 1.15em;
+  text-align: right;
+}
+.auto-bar {
+  grid-column: 1/-1;
+  display: flex;
+  height: 18px;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.auto-bar i {
+  background: var(--tone);
+}
+.auto-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: center;
+}
+.ws .auto-details table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: separate;
+  border-spacing: 4px;
+  font-size: 13px;
+  color: inherit;
+}
+.ws .auto-details caption {
+  text-align: left;
+  font-weight: 600;
+  font-size: 15px;
+  padding: 0 4px 6px;
+}
+.ws .auto-details th {
+  padding: 5px 0;
+  text-align: center;
+  font-weight: 500;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.ws .auto-details th:first-child {
+  text-align: left;
+}
+.ws .auto-details td {
+  background: var(--neutral);
+  border-radius: 9px;
+  padding: 10px 0;
+  text-align: center;
+  font-weight: 600;
+  font-size: 20px;
+}
+.auto-details dl div {
+  border-bottom: 1px solid #444249;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.auto-details dd {
+  font-size: 18px;
+}
+.ws .auto-compare summary {
+  color: inherit;
+  cursor: pointer;
+  font-weight: 600;
+}
+.ws .auto-compare details[open] summary {
+  margin-bottom: 8px;
+}
+@media (max-width: 820px) {
+  .auto-details,
+  .auto-plot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ws .auto-details table {
+    font-size: 12px;
+    border-spacing: 3px;
+  }
+  .ws .auto-plot button {
+    padding: 10px;
+  }
+  .auto-values span {
+    font-size: 18px;
+  }
+}

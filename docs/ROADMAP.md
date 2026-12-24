@@ -201,3 +201,7 @@ Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tả
 ## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
 
 Đã bắt buộc đối chiếu trạng thái thành viên cho cả giao diện và API. Thử mất phản hồi trên trình duyệt và xung đột hai bản máy chủ với kho mô phỏng. Còn cần đối chiếu ứng dụng tích hợp của đơn vị trước khi dùng quy trình này với nhân sự thật.
+
+## Đối chiếu kết quả theo hồ sơ
+
+Đã có biểu đồ luồng và bảng đối chiếu nghiệp vụ × vai trò ở trang Thành viên của demo. Mốc 4 đã có phép so sánh theo từng ca giả lập. Còn thiếu kết quả thử nghiệm người thật và tích hợp VNPT được xác nhận.

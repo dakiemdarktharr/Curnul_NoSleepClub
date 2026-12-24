@@ -53,6 +53,7 @@ import { people, type Person } from "./engine";
 import { Avatar, Spark, Heat } from "./Visuals";
 import Labs from "./Labs";
 import "./style.css";
+import { TeamFlow } from "./TeamFlow";
 import { WorkMix, Volume, Bars, TeamBars, palette } from "./Dashboard";
 import "./dashboard.css";
 
@@ -739,35 +740,41 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
             </section>
           )}
           {tab === "team" && (
-            <section className="panel">
-              {people.map((p) => {
-                const work = rows.filter(
-                  (r) => r.person === p && r.state === "verified",
-                );
-                return (
-                  <button
-                    key={p}
-                    className="record"
-                    onClick={() => go("activity", p, "", "verified")}
-                  >
-                    <Avatar person={p} size={40} />
-                    <div className="grow">
-                      <strong>{team[p][0]}</strong>
-                      <small>
-                        {[
-                          ...new Set(work.map((r) => roles[r.role][lang])),
-                        ].join(" · ")}
-                      </small>
-                    </div>
-                    <TeamBars rows={work} vi={vi} />
-                    <span>
-                      {work.length} {states.verified}
-                    </span>
-                    <ChevronRight size={16} />
-                  </button>
-                );
-              })}
-            </section>
+            <>
+              <TeamFlow
+                vi={vi}
+                rows={rows.filter((r) => r.state === "verified")}
+              />
+              <section className="panel">
+                {people.map((p) => {
+                  const work = rows.filter(
+                    (r) => r.person === p && r.state === "verified",
+                  );
+                  return (
+                    <button
+                      key={p}
+                      className="record"
+                      onClick={() => go("activity", p, "", "verified")}
+                    >
+                      <Avatar person={p} size={40} />
+                      <div className="grow">
+                        <strong>{team[p][0]}</strong>
+                      </div>
+                      <TeamBars rows={work} vi={vi} />
+                      <span>
+                        <b
+                          className="member-count"
+                          aria-label={work.length + " " + states.verified}
+                        >
+                          {work.length}
+                        </b>
+                      </span>
+                      <ChevronRight size={16} />
+                    </button>
+                  );
+                })}
+              </section>
+            </>
           )}
           {(tab === "blockers" ||
             tab === "coverage" ||

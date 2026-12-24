@@ -4,7 +4,7 @@ import type { EvaluationTiming, TrialReport } from '../shared/trials.js'
 import type { Label } from '../shared/assessment.js'
 import { cases } from './cases.js'
 import { lockedLabels } from './assessment.js'
-import { evaluationScores } from './evaluationScores.js'
+import { automationScores, providerScores } from './evaluationScores.js'
 
 // Pin the template and bot selection, never bearer credentials. Bump this
 // revision when changing the evaluation prompt or agreement rubric.
@@ -73,7 +73,11 @@ function evaluationTiming(
 
 // Commit before dispatch. A lost connection consumes the attempt, never a
 // second paid request. An expired pending row is scored as a deferral.
-export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
+export function evaluationReport(
+  db: DatabaseSync,
+  trial: TrialReport,
+  now: number,
+) {
   const rows = db
     .prepare(
       "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vnpt_evaluation'",
@@ -86,11 +90,25 @@ export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
   const config = evaluationConfig()
   const changed = rows.some((row) => row.config !== config)
   const labels = new Map<string, Label | null>()
+  const seen = new Set<string>()
   let failed = 0,
     pending = false
   for (const row of rows) {
     const id = String(row.case_id)
-    if (!cases.some((c) => c.id === id)) throw Error('INVALID_STATE')
+    if (
+      !cases.some((c) => c.id === id) ||
+      seen.has(id) ||
+      typeof row.started !== 'number' ||
+      !Number.isSafeInteger(row.started) ||
+      row.started < 0 ||
+      (row.decision === 'pending' || row.decision === 'failed'
+        ? row.clause !== null
+        : typeof row.clause !== 'number' ||
+          ![1, 2, 3].includes(row.clause) ||
+          !['changed', 'same', 'uncertain'].includes(String(row.decision)))
+    )
+      throw Error('INVALID_STATE')
+    seen.add(id)
     if (row.decision === 'pending' && Number(row.started) + 60000 > now) {
       pending = true
       continue
@@ -104,16 +122,29 @@ export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
         clause: Number(row.clause),
       })
   }
-  const complete = !changed && labels.size === cases.length
-  return {
+  const complete =
+    !changed &&
+    !trial.stopped &&
+    trial.completed === trial.total &&
+    trial.scores.length > 0 &&
+    labels.size === cases.length
+  const gold = complete ? lockedLabels(db) : null
+  if (complete && !gold) throw Error('INVALID_STATE')
+  const automation = gold ? automationScores(gold, labels) : undefined
+  const evaluation = {
     ...(changed ? { configChanged: true } : {}),
     attempted: rows.length,
     total: cases.length,
     failed,
     pending,
-    scores: complete ? evaluationScores(lockedLabels(db)!, labels) : [],
+    scores: automation ? providerScores(automation) : [],
     ...(complete && { timing: evaluationTiming(db, trial.revision) }),
   }
+  return { evaluation, ...(automation && { automation }) }
+}
+
+export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
+  return evaluationReport(db, trial, now).evaluation
 }
 
 export function reserveEvaluation(

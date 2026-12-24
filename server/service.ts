@@ -105,7 +105,7 @@ import {
 import { attachInvoice } from "./evaluationInvoice.js";
 import { stopUnsafeEvaluation } from "./trials.js";
 import {
-  evaluation,
+  evaluationReport,
   evaluationConfig,
   reserveEvaluation,
   finishEvaluation,
@@ -652,13 +652,13 @@ export async function execute(
           trial.scores.length &&
           mayEvaluate()
         ) {
-          trial.evaluation = evaluation(db, trial, now);
+          Object.assign(trial, evaluationReport(db, trial, now));
           if (attachInvoice(db, trial, input, now))
             log(
               db,
               user.name,
               "saveEvaluationInvoice",
-              String(trial.evaluation.invoice!.revision),
+              String(trial.evaluation!.invoice!.revision),
             );
         } else if (a === "saveEvaluationInvoice") {
           return fail("INVALID_STATE");

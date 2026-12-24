@@ -9,6 +9,7 @@ import { review } from '../server/review'
 import { trials } from '../server/trials'
 import { cases } from '../server/cases'
 import type { Actor } from '../shared/work'
+import type { TrialReport } from '../shared/trials'
 
 const send = vi.fn<typeof fetch>()
 const label = { decision: 'changed', clause: 1 }
@@ -123,7 +124,9 @@ async function setup(completed = 90) {
         ...args,
       })
       expect(JSON.stringify(body)).not.toContain('private-provider-note')
-      return body.workspace!.trial!.evaluation!
+      const report = body.workspace!.trial!
+      expect(report.automation).toHaveLength(expected === 29 ? 8 : 4)
+      return report.evaluation!
     }
     return { owner, trialRevision, releasedAt, evaluate, path }
   } finally {
@@ -136,6 +139,7 @@ it('withholds evaluation and never dispatches with only 89 closed decisions', as
   const state = await owner.state()
   expect(state.completed).toBe(89)
   expect(state.evaluation).toBeUndefined()
+  expect(state.automation).toBeUndefined()
   await expect(evaluate(0)).rejects.toThrow('INVALID_STATE')
   expect(send).not.toHaveBeenCalled()
 })
@@ -145,6 +149,14 @@ it('gates evaluation by owner, deployment switches, workspace, revision and exac
   const { invite } = await owner.call('invite', { role: 'reviewer' })
   const peer = await account('Peer', { action: 'join', invite })
   expect((await peer.state()).evaluation).toBeUndefined()
+  expect((await peer.state()).automation).toBeUndefined()
+  const local = (await owner.state()).automation!
+  expect(local.map((row) => row.method).sort()).toEqual([
+    'rules',
+    'rules',
+    'text',
+    'text',
+  ])
   await expect(
     peer.call('evaluateCase', { trialRevision, expected: 0 }),
   ).rejects.toThrow('FORBIDDEN')
@@ -156,6 +168,7 @@ it('gates evaluation by owner, deployment switches, workspace, revision and exac
     const original = process.env[key]
     vi.stubEnv(key, 'disabled')
     expect((await owner.state()).evaluation).toBeUndefined()
+    expect((await owner.state()).automation).toEqual(local)
     await expect(evaluate(0)).rejects.toThrow('NOT_CONFIGURED')
     vi.stubEnv(key, original)
   }
@@ -179,6 +192,8 @@ it('gates evaluation by owner, deployment switches, workspace, revision and exac
   })
   await evaluate(0)
   expect((await peer.state()).evaluation).toBeUndefined()
+  expect((await owner.state()).automation).toEqual(local)
+  expect(send).toHaveBeenCalledTimes(1)
 })
 
 it('shares the sample cooldown, consumes failed attempts once and scores only after all 30 cases', async () => {
@@ -225,6 +240,11 @@ it('shares the sample cooldown, consumes failed attempts once and scores only af
   const report = await owner.state()
   expect(report.scores).toHaveLength(6)
   expect(report.evaluation?.scores).toHaveLength(4)
+  const bot = report.automation!.find(
+    (r) => r.split === 'dev' && r.method === 'vnpt',
+  )!
+  expect(bot.matrix.reduce((n, row) => n + row[2], 0)).toBe(1)
+  expect(bot.citations).toBe(9)
   await expect(evaluate(30)).rejects.toThrow('CONFLICT')
   expect(send).toHaveBeenCalledTimes(31)
   const prompts = send.mock.calls.slice(1).map(([, init]) => init?.body)
@@ -286,11 +306,32 @@ it('stops the cohort and hides all scores if the provider dismisses a confirmed 
   for (const report of [result.workspace!.trial!, await owner.state()]) {
     expect(report.stopped).toMatchObject({ reason: 'unsafe' })
     expect(report.scores).toEqual([])
+    expect(report.automation).toBeUndefined()
     expect(report.evaluation).toBeUndefined()
   }
   expect(result.workspace!.assessment?.scores).toBeUndefined()
   vi.setSystemTime(now + 60000)
   await expect(evaluate(1)).rejects.toThrow('INVALID_STATE')
+  expect(send).toHaveBeenCalledTimes(1)
+})
+
+it('withholds all automation results for an unsafe legacy answer even when evaluation is disabled', async () => {
+  const { owner, evaluate, path } = await setup()
+  await evaluate(0)
+  const db = new DatabaseSync(path)
+  try {
+    expect(
+      db.prepare("UPDATE vnpt_evaluation SET decision='same'").run().changes,
+    ).toBe(1)
+  } finally {
+    db.close()
+  }
+  vi.stubEnv('VNPT_EVALUATION_ENABLED', 'false')
+  const report = await owner.state()
+  expect(report.stopped?.reason).toBe('unsafe')
+  expect(report.scores).toEqual([])
+  expect(report.automation).toBeUndefined()
+  expect(report.evaluation).toBeUndefined()
   expect(send).toHaveBeenCalledTimes(1)
 })
 
@@ -417,11 +458,27 @@ it(
       return result.workspace!.trial!.evaluation!.invoice
     }
     await expect(save()).rejects.toThrow('INVALID_STATE')
+    const local = (await owner.state()).automation!
+    expect(local).toHaveLength(4)
+    let pending: TrialReport | undefined
     for (let i = 0; i < 30; i++) {
       vi.setSystemTime(now + i * 60000)
-      if (i === 29) await expect(save()).rejects.toThrow('INVALID_STATE')
+      if (i === 29) {
+        await expect(save()).rejects.toThrow('INVALID_STATE')
+        expect((await owner.state()).automation).toEqual(local)
+        send.mockImplementationOnce(async () => {
+          pending = await owner.state()
+          return answer()
+        })
+      }
       await evaluate(i)
     }
+    expect(pending?.evaluation).toMatchObject({
+      attempted: 30,
+      pending: true,
+      scores: [],
+    })
+    expect(pending?.automation).toEqual(local)
     expect(send).toHaveBeenCalledTimes(30)
     send.mockClear()
     await expect(peer.call('saveEvaluationInvoice', initial)).rejects.toThrow(
@@ -440,6 +497,22 @@ it(
     ])
       await expect(save(fields)).rejects.toThrow('INVALID_INPUT')
     const before = await owner.state()
+    expect(before.automation).toHaveLength(8)
+    expect(JSON.stringify(before.automation)).not.toMatch(
+      /C\d\d|private-provider-note|synthetic-token|case_id|before|after|amount|decision|clause/,
+    )
+    for (const score of before.evaluation!.scores) {
+      const row = before.automation!.find(
+        (r) => r.method === score.method && r.split === score.split,
+      )!
+      const { deferred, missed, ...metrics } = score
+      expect(row).toEqual({ ...metrics, matrix: expect.any(Array) })
+      expect(row.matrix.flat().reduce((sum, n) => sum + n, 0)).toBe(score.total)
+      expect(row.matrix.reduce((sum, counts) => sum + counts[2], 0)).toBe(
+        deferred,
+      )
+      expect(row.important - row.detected).toBe(missed)
+    }
     expect(before.evaluation?.invoice).toBeUndefined()
     const first = {
       revision: 1,
@@ -455,8 +528,10 @@ it(
     expect((await owner.state()).evaluation?.invoice).toEqual(first)
     const peerView = await peer.call('trialState')
     expect(peerView.workspace!.trial!.evaluation).toBeUndefined()
+    expect(peerView.workspace!.trial!.automation).toBeUndefined()
     expect(JSON.stringify(peerView)).not.toContain(String(first.totalVnd))
     vi.stubEnv('VNPT_EVALUATION_VERSION', 'invoice-v2')
+    expect((await owner.state()).automation).toEqual(local)
     const changed = (await owner.state()).evaluation!
     expect(changed.configChanged).toBe(true)
     expect(changed.timing).toBeUndefined()
@@ -472,6 +547,7 @@ it(
     await expect(save()).rejects.toThrow('STALE_VERSION')
     const after = await owner.state()
     expect(after.evaluation).toEqual({ ...before.evaluation, invoice: second })
+    expect(after.automation).toEqual(before.automation)
     expect(after.scores).toEqual(before.scores)
     const audit = (await owner.call('state')).workspace!.audit.filter(
       (row) => row.action === 'saveEvaluationInvoice',
@@ -484,6 +560,7 @@ it(
       reason: 'privacy',
     })
     expect((await owner.state()).evaluation).toBeUndefined()
+    expect((await owner.state()).automation).toBeUndefined()
     await expect(save({ revision: 2 })).rejects.toThrow('INVALID_STATE')
     expect(send).not.toHaveBeenCalled()
   },

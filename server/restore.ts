@@ -261,8 +261,17 @@ function preserveTrialStop(db: DatabaseSync, tables: Set<string>, at: string) {
   const { revision, labels } = locks[0]
   const gold = new Map<string, { decision: string }>(JSON.parse(String(labels)))
   if (gold.size !== 30) invalid()
+  // Legacy bot decisions can predate automatic stops. Check the same
+  // cohort before dropping provider data, without inflating human counts.
+  const provider = tables.has('vnpt_evaluation')
+    ? db
+        .prepare(
+          "SELECT case_id,decision FROM vnpt_evaluation WHERE revision=? AND decision NOT IN ('pending','failed')",
+        )
+        .all(rows[0].revision)
+    : []
   let unsafe = false
-  for (const row of rows) {
+  for (const row of [...rows, ...provider]) {
     const reference = gold.get(String(row.case_id))?.decision
     const final = String(row.decision)
     if (

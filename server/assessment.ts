@@ -46,7 +46,18 @@ export function lockedLabels(db: DatabaseSync): Map<string, Label> | null {
   const row = db
     .prepare('SELECT labels FROM assessment_locks WHERE revision=?')
     .get(caseRevision)
-  return row ? new Map<string, Label>(JSON.parse(String(row.labels))) : null
+  if (!row) return null
+  const entries = JSON.parse(String(row.labels))
+  if (
+    !Array.isArray(entries) ||
+    entries.length !== cases.length ||
+    entries.some((entry) => !Array.isArray(entry) || entry.length !== 2)
+  )
+    throw Error('INVALID_STATE')
+  const labels = new Map<string, Label>(entries)
+  if (cases.some((example) => !labels.has(example.id)))
+    throw Error('INVALID_STATE')
+  return labels
 }
 
 function project(vote: Vote): Label {
