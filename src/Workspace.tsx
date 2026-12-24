@@ -1,4 +1,4 @@
-import { MemberAccess } from "./MemberAccess";
+import { MemberAccess, TeamReviewActivity } from "./MemberAccess";
 import {
   ReviewDependencies,
   DependencySummary,
@@ -198,8 +198,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Chưa nhận được phản hồi. Kiểm tra danh sách thành viên vừa tải lại trước khi thử lại.",
     ),
     MEMBER_CHANGED: t(
-      "Access changed. Check the updated member before trying again.",
-      "Quyền đã thay đổi. Kiểm tra lại thành viên trước khi thử lại.",
+      "Membership or review activity changed. Check the latest details before trying again.",
+      "Quyền hoặc tình trạng duyệt đã thay đổi. Kiểm tra thông tin mới trước khi thử lại.",
     ),
     APPEAL_SOURCE: t(
       "The original pair is unavailable or has been superseded. Check with the owner before requesting a new nomination.",
@@ -2525,6 +2525,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         </div>
                       )}
                     </section>
+                    {data.reviewImpact && (
+                      <TeamReviewActivity vi={vi} impact={data.reviewImpact} />
+                    )}
                     {data.members.map((m) => (
                       <MemberAccess
                         key={

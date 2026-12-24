@@ -5,6 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
 import { organization } from "../server/organization";
+import handler from "../api/workspace";
+import * as service from "../server/service";
 import { execute, federatedLogin } from "../server/service";
 import { access } from "../server/storage";
 import { issueRecovery } from "../server/accountRecovery";
@@ -561,6 +563,105 @@ it("accepts only the organization policy and boolean approver flags on eligible 
   });
   expect(organization()?.pilotReview).toBe("organization");
 });
+
+it.each(["remove", "setRole"])(
+  "rejects stale %s after an equal-size organization approver swap",
+  async (action) => {
+    config(orgPolicy);
+    // Keep provider keys fixed so a rotated key cannot explain the rejection.
+    const original = JSON.parse(process.env[env]!);
+    const staff = (...staff: object[]) =>
+      vi.stubEnv(env, JSON.stringify({ ...original, staff }));
+    const alice = await promoteStaff(designated.sub);
+    const bob = await promoteStaff(alternate.sub);
+    const id = (await active(alice)).actor.id;
+    const other = (await active(bob)).actor.id;
+    await lockPilot(0);
+    await pilotCommand("request", 1);
+    const both = await active(ownerSid);
+    expect(both.pilotReview?.eligible).toBe(2);
+    staff(alternate, designated);
+    expect((await active(ownerSid)).memberAccess).toEqual(both.memberAccess);
+
+    staff(first, alternate);
+    const before = await active(ownerSid);
+    expect(before.pilotReview).toEqual({
+      organization: true,
+      eligible: 1,
+      pendingUntil: expect.any(Number),
+    });
+    expect((await active(alice)).pilotReview).toBeUndefined();
+    expect((await active(bob)).pilotReview).toEqual(before.pilotReview);
+    const fields = action === "setRole" ? { role: "member" } : {};
+    const old = { ...memberGuard(before, id), ...fields };
+    staff(designated, { ...alternate, pilotApprover: false });
+    const fresh = await active(ownerSid);
+    expect((await active(alice)).pilotReview).toEqual(before.pilotReview);
+    expect((await active(bob)).pilotReview).toBeUndefined();
+    expect(fresh.pilotCandidates).toBe(1);
+    expect({ ...fresh, memberAccess: undefined }).toEqual({
+      ...before,
+      memberAccess: undefined,
+    });
+    for (const uid of [id, other]) {
+      expect(fresh.memberAccess![uid]).toMatch(/^[a-f0-9]{64}$/);
+      expect(fresh.memberAccess![uid]).not.toBe(before.memberAccess![uid]);
+    }
+    for (const value of [
+      first.sub,
+      second.sub,
+      original.flowKey,
+      "pilotApprover",
+      "roster",
+    ])
+      expect(JSON.stringify(fresh)).not.toContain(value);
+
+    // Route the actual handler through the fixture's temporary workspace.
+    const run = service.execute;
+    const local = vi
+      .spyOn(service, "execute")
+      .mockImplementation((input, cookie) => run(input, cookie, dir));
+    const response = { setHeader: vi.fn(), end: vi.fn(), statusCode: 0 };
+    try {
+      await handler(
+        {
+          method: "POST",
+          socket: { encrypted: true },
+          headers: {
+            origin: "https://demo.example.invalid",
+            host: "demo.example.invalid",
+            "content-type": "application/json",
+            cookie: "__Host-curnul=" + ownerSid,
+          },
+          body: {
+            action,
+            actorId: admin.actor.id,
+            sessionTag: admin.sessionTag,
+            ...old,
+          },
+        } as never,
+        response as never,
+      );
+    } finally {
+      local.mockRestore();
+    }
+    expect(response.statusCode).toBe(409);
+    expect(JSON.parse(response.end.mock.calls[0][0])).toEqual({
+      ok: false,
+      error: "STALE_VERSION",
+    });
+    expect(await active(ownerSid)).toEqual(fresh);
+    await manage(action, { ...memberGuard(fresh, id), ...fields });
+    const result = await active(ownerSid);
+    expect(result.pilot).toEqual({ locked: true, revision: 3 });
+    expect(result.pilotReview).toEqual({
+      organization: true,
+      eligible: 0,
+      pendingUntil: null,
+    });
+  },
+  15000,
+);
 
 it("requires a designated, promoted binding and freezes only current organization approvers", async () => {
   const local = await localReviewer();

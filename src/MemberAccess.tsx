@@ -12,6 +12,30 @@ type Props = {
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 };
 
+export function TeamReviewActivity({
+  vi,
+  impact,
+}: {
+  vi: boolean;
+  impact: NonNullable<WorkspaceData["reviewImpact"]>;
+}) {
+  return (
+    <section className="team-review-activity">
+      <h3>{vi ? "Duyệt SOP · Toàn nhóm" : "SOP review · Whole team"}</h3>
+      <dl>
+        <div>
+          <dt>{vi ? "Phiếu chưa khóa" : "Unlocked votes"}</dt>
+          <dd>{impact.unlockedVotes}</dd>
+        </div>
+        <div>
+          <dt>{vi ? "Ca đang xử lý" : "Active cases"}</dt>
+          <dd>{impact.activeClaims}</dd>
+        </div>
+      </dl>
+    </section>
+  );
+}
+
 export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [role, setRole] = useState(member.role);
@@ -68,6 +92,30 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
             "Project grants must be issued again.",
             "Cần cấp lại quyền xuất của dự án.",
           ),
+      member.role === "reviewer" && data.reviewImpact?.unlockedVotes
+        ? t(
+            "This reviewer’s unlocked votes and any rulings that depend on them will be withdrawn.",
+            "Phiếu chưa khóa của người này và các phán quyết dựa trên đó sẽ bị rút.",
+          )
+        : "",
+      member.role === "reviewer" && data.reviewImpact?.activeClaims
+        ? t(
+            "Any timed case this reviewer is handling will need another reviewer.",
+            "Ca tính giờ người này đang xử lý sẽ cần người khác tiếp nhận.",
+          )
+        : "",
+      member.role === "reviewer" && data.pilotReview?.pendingUntil
+        ? t(
+            "Removing a designated reviewer cancels the pending unlock request. Sharing stays locked.",
+            "Gỡ quyền của người trong danh sách duyệt sẽ hủy yêu cầu mở khóa đang chờ. Chia sẻ vẫn bị khóa.",
+          )
+        : "",
+      member.role === "reviewer" && data.pilotReview?.eligible === 1
+        ? t(
+            "If this is the last eligible approver, designate a replacement before requesting unlock again.",
+            "Nếu đây là người cuối cùng đủ quyền mở khóa, cần chỉ định người thay thế trước khi gửi yêu cầu mới.",
+          )
+        : "",
       !remove && !federated
         ? t(
             "Local recovery codes expire. Two-step sign-in stays on if enabled.",

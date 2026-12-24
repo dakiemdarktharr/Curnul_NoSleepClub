@@ -439,3 +439,7 @@ Chỉ chủ nhóm nhận feedSync.rows cho lần pullFeeds thành công gần nh
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 trial.targets chỉ trả tổng hợp cho chủ nhóm sau đủ 90 quyết định hợp lệ, không trả khi đã dừng. Mỗi phương pháp hỗ trợ có detection, citation và time. Trường met nhận true, false hoặc null khi thiếu dữ liệu. changedOnOmission đếm số lượt đổi trạng thái, kể cả chuyển sang hoặc từ null. unknownOnOmission đếm mọi lượt cho kết quả null. Không trả mã hồ sơ hoặc nhãn gốc.
+
+## Mốc 2 · Gỡ quyền người duyệt
+
+Khi còn việc đang xử lý, chỉ chủ nhóm nhận reviewImpact với tổng unlockedVotes và activeClaims. Số phiếu chưa khóa gồm cả phiếu phân xử. Ca đã dừng và ca của bộ cũ không hiện ở đây. Việc gỡ hoặc đổi vai trò người duyệt cần xác nhận lại nếu trạng thái duyệt đã thay đổi. Máy chủ trả 409 STALE_VERSION trước khi ghi. Mọi người duyệt dùng chung dữ liệu đối chiếu SOP, nên hoạt động của một người có thể làm chủ nhóm phải xác nhận lại lệnh dành cho người khác.

@@ -26,6 +26,7 @@ const revision = createHash('sha256')
     ]),
   )
   .digest('hex')
+export { revision as trialRevision }
 const total = cases.length * arms.length
 const reclaimAfter = 24 * 60 * 60 * 1000
 

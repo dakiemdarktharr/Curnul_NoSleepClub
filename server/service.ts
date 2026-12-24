@@ -339,7 +339,7 @@ function view(
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
-  if (admin) data.memberAccess = memberAccess(db, data);
+  if (admin) Object.assign(data, memberAccess(db, data));
   return data;
 }
 export async function execute(

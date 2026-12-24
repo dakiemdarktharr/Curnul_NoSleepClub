@@ -47,7 +47,7 @@ test("Pilot unlock needs a fresh independent approval, even from a stale tab", a
       actorId: w.actor.id,
       sessionTag: w.sessionTag,
     });
-    await post(review, {
+    const { workspace: reviewer } = await post(review, {
       action: "join",
       invite,
       name: "Sample reviewer",
@@ -55,10 +55,57 @@ test("Pilot unlock needs a fresh independent approval, even from a stale tab", a
     });
     await open(page);
     await button(page, "Members").click();
+    const reviewerContext = {
+      actorId: reviewer.actor.id,
+      sessionTag: reviewer.sessionTag,
+    };
+    const {
+      workspace: { assessment },
+    } = await post(review, { ...reviewerContext, action: "assessment" });
+    const vote = await post(review, {
+      ...reviewerContext,
+      action: "labelCase",
+      caseRevision: assessment.caseRevision,
+      id: assessment.cases[0].id,
+      decision: "same",
+      clause: 1,
+    });
+    expect(vote.workspace.reviewImpact).toBeUndefined();
+    const person = page
+      .locator(".member-access")
+      .filter({ hasText: "Sample reviewer" });
+    const remove = person.getByRole("button", { name: "Remove", exact: true });
+    const stale = page.waitForResponse(
+      (r) =>
+        r.url().endsWith("/api/workspace") &&
+        r.request().postDataJSON()?.action === "remove",
+    );
+    page.once("dialog", (d) => d.accept());
+    await remove.click();
+    const response = await stale;
+    expect(response.status()).toBe(409);
+    expect((await response.json()).error).toBe("STALE_VERSION");
+    const totals = page.locator(".team-review-activity");
+    await expect(totals.locator("dd")).toHaveText(["1", "0"]);
+    await expect(person.locator(".team-review-activity")).toHaveCount(0);
+    await expect(totals).not.toContainText("Sample reviewer");
+    await expect(
+      page.getByText(/Membership or review activity changed/),
+    ).toBeVisible();
     await accept(page, "Lock sharing and downloads");
     await expect(button(page, "Request unlock")).toBeVisible();
     await expect(button(page, "Unlock sharing and downloads")).toHaveCount(0);
     await accept(page, "Request unlock");
+    await expect(button(page, "Cancel request")).toBeVisible();
+    let warning = "";
+    page.once("dialog", async (d) => {
+      warning = d.message();
+      await d.dismiss();
+    });
+    await remove.click();
+    expect(warning).toContain("unlocked votes");
+    expect(warning).toContain("cancels the pending unlock request");
+    expect(warning).toContain("last eligible approver");
     await expect(button(page, "Cancel request")).toBeVisible();
     await review.clock.setFixedTime(new Date(Date.now() + 2 * 86400000));
     await open(review);

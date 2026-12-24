@@ -346,3 +346,7 @@ Chạy tests/feedSync.test.ts và e2e/feeds.spec.ts. So sánh từng mã trướ
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 Chạy tests/pairedTrial.test.ts, tests/trials.test.ts và e2e/trials.spec.ts. Kiểm tra mẫu đảo thứ tự, đúng sát ngưỡng, chênh nửa mili giây, thiếu hàng đợi, trung vị thủ công bằng 0 và trường hợp chỉ có một ca thay đổi. Đổi vai trò, bộ dữ liệu và dừng lô để kiểm tra bảng chỉ hiện cho chủ nhóm ở bộ đánh giá khi đủ điều kiện.
+
+## Mốc 2 · Gỡ quyền người duyệt
+
+Dùng tests/offboarding.test.ts, tests/pilotDecision.test.ts, tests/federation.test.ts và e2e/offboarding.spec.ts, e2e/pilotDecision.spec.ts, e2e/trials.spec.ts. Để tab Thành viên mở trong lúc người duyệt gửi phiếu kín hoặc nhận ca. Thử lệnh cũ cho cả người đó và người khác. Kiểm tra lỗi 409, không mất phiên hay phiếu. Đổi người duyệt của tổ chức, giữ nguyên tổng số người đủ quyền. Kiểm tra yêu cầu mở khóa hết hạn, nhãn đã khóa và ca đã dừng.

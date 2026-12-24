@@ -219,3 +219,7 @@ Ghi kết quả so phiên bản ngay khi xử lý từng dòng trong cùng giao 
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 server/trialTargets.ts ghép theo mã trong bộ 20 ca đánh giá. Tính phát hiện trên số thay đổi quan trọng, trích dẫn trên mọi quyết định cuối, cả ca chưa đủ căn cứ. Trung vị tổng thời gian gồm chờ ban đầu và thời gian từ lúc nhận đến khi chốt. So với thủ công bằng phép nhân chéo trên hai lần trung vị để giữ nửa mili giây. Nếu thiếu mốc mở hàng đợi hoặc trung vị chuẩn bằng 0, không kết luận về thời gian. Tính lại từng chỉ số trên 19 cặp còn lại sau khi bỏ lần lượt từng mã.
+
+## Mốc 2 · Gỡ quyền người duyệt
+
+Khi xây dựng memberAccess, máy chủ gắn cùng trạng thái SOP và pilot vào dữ liệu đối chiếu của mọi người duyệt. Tính cả phiếu lưu trữ, số ca từng trạng thái, khóa nhãn, mở và dừng lô, hạn yêu cầu mở khóa. Với chính sách tổ chức, đối chiếu thêm tập người được chỉ định theo thứ tự chuẩn bằng HMAC riêng cho mục đích này. Không gửi danh sách chỉ định, mã trung gian, phiếu cá nhân hoặc mã ca trong reviewImpact. Không cần thay lược đồ. Tổng số toàn nhóm vẫn có thể cho phép suy luận ở nhóm rất nhỏ.

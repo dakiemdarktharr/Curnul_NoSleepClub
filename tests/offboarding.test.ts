@@ -5,6 +5,9 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { execute } from '../server/service'
+import { assess } from '../server/assessment'
+import { cases, caseRevision } from '../server/cases'
+import { memberGuard } from './memberGuard'
 import { issueStatus, checkStatus } from '../server/statusPass'
 import type { WorkspaceData } from '../shared/session'
 
@@ -507,4 +510,170 @@ it('invalidates an owner preview on work, assignment, booking, availability and 
   expect(done.memberAccess?.[id]).toBeUndefined()
   expect(done.slots).toEqual([])
   expect(done.projects[0].memberIds).not.toContain(id)
+}, 20000)
+
+// The same stale response must apply to the reviewer who acted and a
+// reviewer with no involvement. A difference would reveal a blind vote.
+async function staleReviewers(
+  owner: Account,
+  before: WorkspaceData,
+  current: WorkspaceData,
+  reviewers: Account[],
+  member: Account,
+) {
+  const uid = member.actor.id
+  expect(current.memberAccess![uid]).toBe(before.memberAccess![uid])
+  for (const { actor } of reviewers) {
+    const guard = memberGuard(before, actor.id)
+    expect(current.memberAccess![actor.id]).not.toBe(guard.expectedAccess)
+    await expect(owner.call('remove', guard)).rejects.toThrow('STALE_VERSION')
+    await expect(
+      owner.call('setRole', { ...guard, role: 'member' }),
+    ).rejects.toThrow('STALE_VERSION')
+  }
+  const after = await owner.state()
+  expect(after.memberAccess).toEqual(current.memberAccess)
+  expect(after.members).toEqual(current.members)
+  expect(after.audit).toEqual(current.audit)
+  expect(after.reviewImpact).toEqual(current.reviewImpact)
+  expect(after.pilotReview).toEqual(current.pilotReview)
+}
+
+it('invalidates all reviewer previews on blind votes and their withdrawal without identifying participants', async () => {
+  const { owner, add, author, id } = await team('reviewer')
+  const peer = await add('Peer', 'reviewer')
+  const member = await add('Member', 'member')
+  const before = await owner.state()
+  expect(before).not.toHaveProperty('reviewImpact')
+  const vote = {
+    id: cases[0].id,
+    caseRevision: (await author.call('assessment')).assessment!.caseRevision,
+    decision: 'changed',
+    clause: 1,
+  }
+  const own = await author.call('labelCase', vote)
+  expect(own).not.toHaveProperty('reviewImpact')
+  const first = await owner.state()
+  expect(first.reviewImpact).toEqual({ unlockedVotes: 1, activeClaims: 0 })
+  expect(first.audit).toEqual(before.audit)
+  await staleReviewers(owner, before, first, [author, peer], member)
+  expect((await author.call('assessment')).assessment!.cases[0].own).toEqual({
+    decision: 'changed',
+    clause: 1,
+  })
+  expect(await member.state()).not.toHaveProperty('reviewImpact')
+  expect(await peer.state()).not.toHaveProperty('reviewImpact')
+  await peer.call('labelCase', { ...vote, clause: 2 })
+  const second = await owner.state()
+  expect(second.reviewImpact).toEqual({ unlockedVotes: 2, activeClaims: 0 })
+  const demoted = await owner.call('setRole', {
+    ...memberGuard(second, id),
+    role: 'member',
+  })
+  // The total is back to one, but the vote now belongs to another person.
+  expect(demoted.reviewImpact).toEqual(first.reviewImpact)
+  await staleReviewers(owner, second, demoted, [peer], member)
+  await staleReviewers(owner, first, demoted, [peer], member)
+  const removed = await owner.call(
+    'remove',
+    memberGuard(demoted, peer.actor.id),
+  )
+  expect(removed).not.toHaveProperty('reviewImpact')
+  expect((await owner.call('assessment')).assessment!.cases[0].votes).toBe(0)
+  expect(
+    (await owner.call('remove', memberGuard(before, member.actor.id)))
+      .memberAccess?.[member.actor.id],
+  ).toBeUndefined()
+}, 20000)
+
+it('refreshes reviewer previews on label lock, active claims, completion and abandonment', async () => {
+  const { owner, add, author, id } = await team('reviewer')
+  const peer = await add('Peer', 'reviewer')
+  const member = await add('Member', 'member')
+  const db = new DatabaseSync(join(dir, (await owner.state()).code + '.sqlite'))
+  const label = { decision: 'changed', clause: 1 }
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    for (const c of cases)
+      for (const actor of [author.actor, owner.actor])
+        assess(db, actor, {
+          action: 'labelCase',
+          id: c.id,
+          caseRevision,
+          ...label,
+        })
+    db.exec('COMMIT')
+  } finally {
+    db.close()
+  }
+  const before = await owner.state()
+  expect(before.reviewImpact).toEqual({ unlockedVotes: 60, activeClaims: 0 })
+  const locked = await owner.call('lockCases', {
+    caseRevision: (await owner.call('assessment')).assessment!.caseRevision,
+  })
+  expect(locked).not.toHaveProperty('reviewImpact')
+  await staleReviewers(owner, before, locked, [author, peer], member)
+  const trialRevision = (await owner.call('trialState')).trial!.revision
+  const released = await owner.call('releaseTrials', { trialRevision })
+  const request = { trialRevision, releasedAt: released.trial!.releasedAt }
+  const claimed = await peer.call('startTrial', { ...request, sequence: 0 })
+  expect(claimed).not.toHaveProperty('reviewImpact')
+  const token = claimed.trial!.task!.token
+  const active = await owner.state()
+  expect(active.reviewImpact).toEqual({ unlockedVotes: 0, activeClaims: 1 })
+  await staleReviewers(owner, released, active, [author, peer], member)
+  expect((await peer.call('trialState')).trial!.task!.token).toBe(token)
+  await peer.call('submitTrial', { token, trialRevision, ...label })
+  const closed = await owner.state()
+  expect(closed).not.toHaveProperty('reviewImpact')
+  await staleReviewers(owner, active, closed, [author, peer], member)
+  await peer.call('startTrial', { ...request, sequence: 1 })
+  const next = await owner.state()
+  expect(next.reviewImpact).toEqual(active.reviewImpact)
+  await staleReviewers(owner, active, next, [author, peer], member)
+  const removed = await owner.call('remove', memberGuard(next, peer.actor.id))
+  expect(removed).not.toHaveProperty('reviewImpact')
+  await staleReviewers(owner, next, removed, [author], member)
+  const demoted = await owner.call('setRole', {
+    ...memberGuard(removed, id),
+    role: 'member',
+  })
+  expect(demoted).not.toHaveProperty('reviewImpact')
+  const report = await owner.call('trialState')
+  expect(report.trial).toMatchObject({ pending: 0, completed: 1 })
+  expect(report.assessment!.locked).toBe(true)
+  const replacement = await add('Replacement', 'reviewer')
+  await replacement.call('startTrial', { ...request, sequence: 0 })
+  const resumed = await owner.state()
+  expect(resumed.reviewImpact).toEqual(active.reviewImpact)
+  const stopped = await owner.call('stopTrials', { ...request, reason: 'privacy' })
+  expect(stopped).not.toHaveProperty('reviewImpact')
+  await staleReviewers(owner, resumed, stopped, [replacement], member)
+}, 20000)
+
+it('requires a fresh reviewer preview before changing a pilot roster or canceling its pending request', async () => {
+  const { owner, add, author, id } = await team('reviewer')
+  const peer = await add('Peer', 'reviewer')
+  const member = await add('Member', 'member')
+  const before = await owner.state()
+  const locked = await owner.call('setPilot', { locked: true, revision: 0 })
+  await staleReviewers(owner, before, locked, [author, peer], member)
+  const pending = await owner.call('pilotDecision', {
+    decision: 'request',
+    revision: 1,
+  })
+  expect(pending.pilotReview).toEqual({
+    eligible: 2,
+    pendingUntil: expect.any(Number),
+  })
+  await staleReviewers(owner, locked, pending, [author, peer], member)
+  expect((await author.state()).pilotReview).toEqual(pending.pilotReview)
+  const removed = await owner.call('remove', memberGuard(pending, id))
+  expect(removed.pilotReview).toEqual({ eligible: 1, pendingUntil: null })
+  await staleReviewers(owner, pending, removed, [peer], member)
+  const done = await owner.call('setRole', {
+    ...memberGuard(removed, peer.actor.id),
+    role: 'member',
+  })
+  expect(done.pilotReview).toEqual({ eligible: 0, pendingUntil: null })
 }, 20000)

@@ -178,6 +178,36 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     ).toBeVisible()
     const task = (await first.call('trialState')).trial!.task!
     expect(task.handoff).toBe(false)
+    const access = await page.context().newPage()
+    try {
+      await access.setViewportSize({ width: 320, height: 820 })
+      await access.goto(origin + '/#workspace')
+      await btn(access, 'Members').click()
+      const impact = access.locator('.team-review-activity')
+      await expect(impact.locator('dd')).toHaveText(['0', '1'])
+      expect(
+        await impact.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().right <= innerWidth,
+        ),
+      ).toBe(true)
+      // The same warning appears for the active reviewer and an unrelated one.
+      for (const name of ['Demo primary', 'Demo receiver']) {
+        const row = access.locator('.member-access').filter({ hasText: name })
+        let warning = ''
+        access.once('dialog', async (d) => {
+          warning = d.message()
+          await d.dismiss()
+        })
+        await row.getByRole('button', { name: 'Remove', exact: true }).click()
+        expect(warning).toContain('timed case')
+        expect(warning).not.toContain('unlocked votes')
+        expect(warning).not.toContain(task.id)
+      }
+    } finally {
+      await access.close()
+    }
     await btn(mobile, 'Refresh comparison').click()
     await expect(btn(mobile, 'Defer to another reviewer')).toBeEnabled()
     expect((await first.call('trialState')).trial!.task!.token).toBe(task.token)

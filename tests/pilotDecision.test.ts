@@ -168,12 +168,18 @@ it('expires exactly at 24 hours and requires a new request and current revision'
   // Sessions expire sooner than the decision. Refresh both identities independently.
   vi.mocked(Date.now).mockReturnValue(now + day - 1)
   const current = await reviewer.login()
+  const refreshed = await owner.login()
+  const pendingGuard = memberGuard(await refreshed.state(), reviewer.id)
   expect((await current.state()).pilotReview?.pendingUntil).toBe(now + day)
   vi.mocked(Date.now).mockReturnValue(now + day)
   expect((await current.state()).pilotReview?.pendingUntil).toBeNull()
+  await expect(refreshed.call('remove', pendingGuard)).rejects.toThrow('STALE_VERSION')
+  await expect(
+    refreshed.call('setRole', { ...pendingGuard, role: 'member' }),
+  ).rejects.toThrow('STALE_VERSION')
   await expect(current.decide('approve', 2)).rejects.toThrow('INVALID_STATE')
   await expect(current.decide('decline', 2)).rejects.toThrow('INVALID_STATE')
-  const renewed = await (await owner.login()).decide('request', 2)
+  const renewed = await refreshed.decide('request', 2)
   expect(renewed.pilotReview?.pendingUntil).toBe(now + 2 * day)
   await expect(current.decide('approve', 2)).rejects.toThrow('STALE_VERSION')
   expect((await current.decide('approve', 3)).pilot).toEqual({

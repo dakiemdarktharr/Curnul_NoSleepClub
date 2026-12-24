@@ -213,3 +213,7 @@ Mốc 3 có thể đối chiếu từng mã của hai nguồn mẫu sau lần l�
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 Sau 90 quyết định, chủ nhóm xem riêng 20 ca đánh giá. Hai phương pháp hỗ trợ người duyệt được đối chiếu với ba ngưỡng ở trên. Mỗi lượt bỏ một hồ sơ ở cả ba phương pháp và tính lại. Nếu kết luận thay đổi, cần xem mức phụ thuộc vào mẫu trước khi thử thêm. Còn phải kiểm chứng riêng việc giữ kín dữ liệu, chống ghi trùng và xử lý sự cố. Chưa có kết quả pilot thực địa.
+
+## Mốc 2 · Gỡ quyền người duyệt
+
+Trước khi gỡ quyền duyệt, kiểm tra cả tác động tới phiếu SOP chưa khóa, ca tính giờ và quyền mở khóa chia sẻ. Kiểm thử mô phỏng bao gồm đổi người do tổ chức chỉ định dù số lượng không đổi. Cần chạy lại với cấu hình của đơn vị trong môi trường nghiệm thu.

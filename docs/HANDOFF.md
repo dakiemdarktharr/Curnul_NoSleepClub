@@ -221,3 +221,7 @@ Trong Nhập dữ liệu mẫu, lấy bản 3 rồi bản 2. Mở Phiên bản l
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 Đánh giá SOP → So sánh có tính giờ → Bộ đánh giá. Sau khi hoàn tất, chủ nhóm chọn Văn bản hoặc Luật rồi mở Thử bỏ từng hồ sơ. Ví dụ giả định, 19/20 trích dẫn đúng vừa đủ 95%. Bỏ một ca đúng thì còn 18/19, dưới ngưỡng. Vì vậy 19 trong 20 lượt đổi trạng thái. Cột thiếu dữ liệu có thể trùng với cột đổi trạng thái. Không cộng hai cột.
+
+## Mốc 2 · Gỡ quyền người duyệt
+
+Mở Thành viên bằng tài khoản chủ nhóm. Khi có việc đang xử lý, xem tổng của toàn nhóm. Nếu hệ thống báo tình trạng đã đổi, đọc lại số liệu rồi xác nhận lại đúng người. Gỡ người trong danh sách mở khóa sẽ hủy yêu cầu đang chờ. Khi hết người đủ quyền, chỉ định người thay thế rồi gửi yêu cầu mới. Thăng lại người đã bị loại không khôi phục quyền mở khóa trong cùng đợt.

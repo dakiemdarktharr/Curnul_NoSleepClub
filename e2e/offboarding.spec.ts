@@ -103,7 +103,7 @@ test('Viewer downgrade ends sessions and rejoining cannot revive previous grants
     page.once('dialog', (d) => d.accept())
     await row.getByRole('button', { name: 'Remove', exact: true }).click()
     await expect(role).toHaveValue('reviewer')
-    await expect(page.getByText(/Access changed. Check/)).toBeVisible()
+    await expect(page.getByText(/Membership or review activity changed/)).toBeVisible()
     await changeRole('member')
     await changeRole('reviewer')
     const response = page.waitForResponse(
@@ -114,7 +114,7 @@ test('Viewer downgrade ends sessions and rejoining cannot revive previous grants
     page.once('dialog', (d) => d.accept())
     await row.getByRole('button', { name: 'Remove', exact: true }).click()
     expect((await response).status()).toBe(409)
-    await expect(page.getByText(/Access changed. Check/)).toBeVisible()
+    await expect(page.getByText(/Membership or review activity changed/)).toBeVisible()
     await expect(role).toHaveValue('reviewer')
     let writes = 0
     await page.route('**/api/workspace', async (route) => {
