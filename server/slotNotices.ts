@@ -102,6 +102,20 @@ export function watchSlots(db: DatabaseSync) {
         !['verify', 'changes', 'decline'].includes(String(event.action))
       )
     })
+    // Both people lose the hold together. The primary's own decision is
+    // suppressed above, but the second reviewer still needs the notice.
+    for (const slot of ended) {
+      if (!slot.secondary) continue
+      // Retain the mandate but invalidate the approval on the lost hold.
+      db.prepare(
+        `UPDATE review_pairs SET cosigned=0
+        WHERE item=? AND booking=? AND cosigned=1 AND EXISTS (
+          SELECT 1 FROM work_items WHERE id=review_pairs.item
+          AND json_extract(data,'$.state')='pending'
+        )`,
+      ).run(slot.item, slot.booking)
+      notify.push({ ...slot, reviewer: slot.secondary })
+    }
     if (!notify.length) return true
 
     db.exec(`CREATE TABLE IF NOT EXISTS review_notices(

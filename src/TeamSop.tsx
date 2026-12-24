@@ -50,6 +50,9 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
   const rows = projects.flatMap((p) =>
     p.sopQueue!.map((row) => ({ ...row, project: p.name })),
   );
+  const pendingIds = new Set(rows.map((r) => r.id));
+  const held = data.slots.filter((s) => pendingIds.has(s.item));
+  const pairs = new Map(data.pairs?.map((p) => [p.item, p]));
   const missing = rows.filter((r) => r.amount === null).length;
   const total = rows.length - missing;
   const locale = vi ? "vi-VN" : "en-GB";
@@ -110,6 +113,14 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
         <div className="team-totals">
           {stages.map((k) => {
             const { assignments, complete } = report[k];
+            const updates = assignments.filter((a) => {
+              const old = data.slots.find((s) => s.item === a.id);
+              return !old || old.secondary !== a.reviewers[1];
+            });
+            const pairs = updates.filter(
+              (a) => a.reviewers.length === 2,
+            ).length;
+
             return (
               <div key={k}>
                 <strong>
@@ -138,6 +149,47 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
                         "Hết lượt tìm · Tốt nhất đã tìm thấy",
                       )}
                 </span>
+                <button
+                  type="button"
+                  disabled={
+                    busy || !updates.length || !report.preview || changedOnly
+                  }
+                  onClick={async () => {
+                    const text = t(
+                      "Book all proposed changes across controlled projects? Only scheduled tickets will change. Two-reviewer tickets require both confirmations for this version, even after release.",
+                      "Giữ tất cả ca đề xuất trên các dự án có hạn mức? Chỉ phiếu xếp được mới thay đổi. Phiếu hai người cần cả hai xác nhận cho phiên bản này, kể cả khi hủy lịch.",
+                    );
+                    if (
+                      !window.confirm(
+                        [
+                          headings[k] +
+                            " · " +
+                            updates.length +
+                            t(" changes", " thay đổi") +
+                            " · " +
+                            pairs +
+                            t(" pairs", " cặp"),
+                          text,
+                          complete
+                            ? ""
+                            : t(
+                                "Search limit reached.",
+                                "Đã chạm giới hạn tìm kiếm.",
+                              ),
+                        ].join("\n"),
+                      )
+                    )
+                      return;
+                    show(false);
+                    await send("applySop", {
+                      ...rules,
+                      scenario: k,
+                      preview: report.preview,
+                    });
+                  }}
+                >
+                  {t("Book", "Giữ lịch")} · {headings[k]} ({updates.length})
+                </button>
               </div>
             );
           })}
@@ -205,8 +257,8 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
         </table>
         <small>
           {t(
-            "30 min · Declared slots only · No reservations",
-            "30 phút · Chỉ xét lịch khai báo · Không giữ chỗ",
+            "30 min · Preview only · First name leads",
+            "30 phút · Xem trước · Tên đầu duyệt chính",
           )}
         </small>
       </>
@@ -240,6 +292,39 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
             {t("No amount", "Thiếu số tiền")} {missing}
           </span>
         </div>
+        {!current && held.length > 0 && (
+          <section className="team-held" aria-live="polite">
+            <div className="sop-head">
+              <strong>
+                {t("Reserved", "Đã giữ lịch")} · {held.length}
+              </strong>
+              <span>UTC+7</span>
+            </div>
+            {held.map((s) => (
+              <div key={s.booking}>
+                <div>
+                  <b>{titles.get(s.item)}</b>
+                  <span>
+                    {names.get(s.reviewer)}
+                    {s.secondary ? " + " + names.get(s.secondary) : ""}
+                  </span>
+                </div>
+                <div>
+                  <time dateTime={new Date(s.start).toISOString()}>
+                    {date.format(s.start)}
+                  </time>
+                  {s.secondary && (
+                    <span>
+                      {pairs.get(s.item)?.cosigned
+                        ? t("Second review confirmed", "Đã xác nhận lần hai")
+                        : t("Awaiting second review", "Chờ xác nhận thứ hai")}
+                    </span>
+                  )}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
         {!valid ? (
           <div role="alert">
             {t("Use positive whole VND amounts.", "Nhập số tiền nguyên dương.")}

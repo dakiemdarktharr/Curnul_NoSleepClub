@@ -148,6 +148,7 @@ export default function ReviewPlanner({ vi, data, busy, send, reveal }: Props) {
       item.state === "pending" &&
       !blockedIds.has(item.id) &&
       !item.assignedReviewer &&
+      !data.pairs?.some((p) => p.item === item.id) &&
       canContribute(data.members.find((m) => m.id === item.authorId)?.role) &&
       (!item.projectId ||
         item.authorId === data.actor.id ||
@@ -185,7 +186,11 @@ export default function ReviewPlanner({ vi, data, busy, send, reveal }: Props) {
     for (const at of row.starts) {
       if (
         at < first ||
-        data.slots.some((s) => s.start === at && s.reviewer === row.uid)
+        data.slots.some(
+          (s) =>
+            s.start === at &&
+            (s.reviewer === row.uid || s.secondary === row.uid),
+        )
       )
         continue;
       if (
@@ -199,7 +204,9 @@ export default function ReviewPlanner({ vi, data, busy, send, reveal }: Props) {
   const nextOffers = [...offers].sort(([a], [b]) => a - b).slice(0, 3);
   const occupied = data.slots
     .filter((slot) => Math.abs(slot.start - start) < step)
-    .map((slot) => slot.reviewer);
+    .flatMap((slot) =>
+      slot.secondary ? [slot.reviewer, slot.secondary] : [slot.reviewer],
+    );
   const roles = {
     detect: t("Detected", "Phát hiện"),
     write: t("Wrote", "Viết"),

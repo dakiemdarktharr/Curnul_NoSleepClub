@@ -241,3 +241,7 @@ Chọn Lịch duyệt trong Mô phỏng SOP. Cho hai người đủ hạn mức 
 ## T4 · Lịch toàn nhóm
 
 Chọn Dự án → Lịch toàn nhóm → Mô phỏng lịch nhóm. Tạo hai dự án có hạn mức dùng chung hai người duyệt với lịch rảnh lệch nhau. Thử phiếu 50 triệu và 65 triệu ở hai dự án. So sánh ≥ và > tại 50 triệu. Bấm Thay đổi để lọc phiếu đổi người, giờ hoặc khả năng xếp. Tải lại lịch sau khi có thay đổi ở thiết bị khác. Phần Mô phỏng SOP trong từng dự án vẫn hữu ích để xem ca sớm nhất nếu chỉ xét một phiếu.
+
+## T4 · Giữ lịch nhóm và duyệt hai người
+
+Trong Dự án → Lịch toàn nhóm, mô phỏng rồi chọn Giữ lịch ở phương án muốn áp dụng. Tắt lọc Thay đổi để xem đầy đủ trước khi xác nhận. Chỉ các phiếu xếp được mới nhận lịch. Đăng nhập tài khoản thứ hai trong cửa sổ riêng, mở bằng chứng trong Đóng góp và xác nhận. Người duyệt chính tải lại rồi xác nhận vai trò. Có thể duyệt trước giờ hẹn. Sau khi hủy ca, dùng Lịch toàn nhóm để đặt lại cho phiếu bắt buộc hai người.

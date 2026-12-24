@@ -224,7 +224,7 @@ Trước khi gỡ quyền duyệt, kiểm tra cả tác động tới phiếu SO
 
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
-T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ. Cần đối chiếu kết quả với người vận hành độc lập trước khi đánh giá giá trị thực tế. Chưa thực thi quy trình hai chữ ký, chưa đo tỷ lệ khác biệt với đối thủ.
+T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ. Cần đối chiếu kết quả với người vận hành độc lập trước khi đánh giá giá trị thực tế. Chưa đo tỷ lệ khác biệt với đối thủ.
 
 ## T4 · Ca duyệt theo từng phương án SOP
 
@@ -232,4 +232,8 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 
 ## T4 · Lịch toàn nhóm
 
-Đã có mô phỏng lịch chung liên dự án. Bước nghiệm thu tiếp theo cần so với lịch do điều phối viên lập, đo phiếu xếp được và độ trễ trên cùng tập ca. Mô phỏng chưa tạo đặt chỗ chung hay yêu cầu hai người ký duyệt. Chưa kết luận mức tiết kiệm thời gian thực tế.
+Đã có mô phỏng lịch chung liên dự án. Bước nghiệm thu tiếp theo cần so với lịch do điều phối viên lập, đo phiếu xếp được và độ trễ trên cùng tập ca. Đặt chỗ cần xác nhận riêng sau mô phỏng. Chưa kết luận mức tiết kiệm thời gian thực tế.
+
+## T4 · Giữ lịch nhóm và duyệt hai người
+
+Đã nối lịch nhóm với thao tác đặt ca và hai lượt duyệt trên dữ liệu giả lập. Phạm vi là những phiếu có lịch đã áp dụng, chưa phải chính sách bắt buộc cho mọi phiếu của tổ chức. Kiểm chứng tiếp quy trình người thứ hai từ chối, điều phối lại khi lịch đổi và yêu cầu doanh nghiệp về thời điểm xác nhận. Chưa có pilot thực địa.

@@ -252,6 +252,7 @@ export function projectSopQueue(
     | 'items'
     | 'suspendedReviewerIds'
     | 'sopPlan'
+    | 'pairs'
   > &
     ScheduleInput,
   rules?: SopRules,
@@ -262,15 +263,16 @@ export function projectSopQueue(
     ticket: Omit<SopTicket, 'demand'>
     truncated: Record<1 | 2, boolean>
   }[] = []
+  const paired = new Set(data.pairs?.map((pair) => pair.item))
   const solve = (rule: SopRule) => {
     let limited = false
     const result = planSop(
       tickets.map(({ amount, ticket, truncated }): SopTicket => {
-        const demand = (
-          rule.op === '≥' ? amount >= rule.value : amount > rule.value
-        )
-          ? 2
-          : 1
+        const demand =
+          paired.has(ticket.id) ||
+          (rule.op === '≥' ? amount >= rule.value : amount > rule.value)
+            ? 2
+            : 1
         limited ||= truncated[demand]
         return { ...ticket, demand }
       }),

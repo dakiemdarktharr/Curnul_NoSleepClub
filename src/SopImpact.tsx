@@ -30,6 +30,7 @@ export function useSopExpiry(deadline: number, clockOffset: number) {
 }
 export function SopImpact({
   queue,
+  pairs,
   authorities,
   refreshAt,
   clockOffset,
@@ -38,6 +39,7 @@ export function SopImpact({
   now,
 }: {
   queue: Queue;
+  pairs?: WorkspaceData["pairs"];
   refreshAt?: number;
   authorities: WorkspaceData["projects"][number]["authorities"];
   clockOffset: number;
@@ -63,8 +65,9 @@ export function SopImpact({
   );
   const titles = new Map(items.map((i) => [i.id, i.title]));
   const rows = queue.map(({ id, amount, eligible, schedule }) => {
-    const a = required(amount, before),
-      b = required(amount, after);
+    const dual = pairs?.some((p) => p.item === id) && amount !== null;
+    const a = dual ? 2 : required(amount, before),
+      b = dual ? 2 : required(amount, after);
     const group = a === null || b === null ? 3 : b > a ? 0 : b < a ? 1 : 2;
     const short = b !== null && eligible !== null && eligible < b;
     const slot = (n: number | null) =>

@@ -2,6 +2,12 @@ import { assignedAuthority, requireAuthority } from './authority.js'
 import { requireAvailability } from './availability.js'
 import { blockedItems, requireUnblocked } from './dependencies.js'
 import {
+  hasPairs,
+  pairRequired,
+  secondaryBusy,
+  withPairs,
+} from './pairedReview.js'
+import {
   slotMs as halfHour,
   horizonMs as horizon,
 } from '../shared/availability.js'
@@ -12,6 +18,7 @@ import type { SlotReply } from '../shared/session'
 
 export type Slot = {
   booking: string
+  secondary?: string
   item: string
   reviewer: string
   start: number
@@ -79,22 +86,28 @@ export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
 
 // Internal transaction snapshot only. A raw hold may have lost access since
 // the previous request. It remains the source of its one cancellation notice.
-export function bookedSlots(db: DatabaseSync, activeOnly: boolean): Slot[] {
+export function bookedSlots(
+  db: DatabaseSync,
+  activeOnly: boolean,
+  item?: string,
+): Slot[] {
   if (!initialized(db)) return []
-  return db
+  const where = item === undefined ? '' : 'AND item=?'
+  const slots = db
     .prepare(
       `
     SELECT item,reviewer,start,${hasBooking(db) ? 'booking' : "'legacy'"} AS booking FROM review_slots
-    WHERE ${activeOnly ? `rowid IN (${active(db)})` : 'start > ?'} ORDER BY start,item
+    WHERE ${activeOnly ? `rowid IN (${active(db)})` : 'start > ?'} ${where} ORDER BY start,item
   `,
     )
-    .all(Date.now() - halfHour)
+    .all(Date.now() - halfHour, ...(item === undefined ? [] : [item]))
     .map((row) => ({
       booking: String(row.booking),
       item: String(row.item),
       reviewer: String(row.reviewer),
       start: Number(row.start),
     }))
+  return withPairs(db, slots, activeOnly)
 }
 
 // Keep this legacy projection independent of reply capabilities.
@@ -122,6 +135,10 @@ export function assignedSlots(
 // Call inside the transaction that changes or disables the account. A later
 // promotion must not bring back bookings made under an earlier authority.
 export function cancelReservations(db: DatabaseSync, userId: string): void {
+  if (hasPairs(db))
+    db.prepare(
+      'DELETE FROM review_slots WHERE booking IN (SELECT booking FROM review_pairs WHERE secondary=?)',
+    ).run(userId)
   if (initialized(db))
     db.prepare('DELETE FROM review_slots WHERE reviewer=?').run(userId)
   if (hasResponses(db))
@@ -413,6 +430,7 @@ export function reserve(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  pairing = false,
 ): void {
   if (!owner(db, actor)) throw Error('FORBIDDEN')
   const { action, id, reviewer, start, version, revision } = input
@@ -522,7 +540,11 @@ export function reserve(
       .get(id, reviewer, start)
   )
     return
+  // Only the transactional paired scheduler may create a new hold for this
+  // version. Do not infer this privilege from any field on the request.
+  if (!pairing && pairRequired(db, id)) throw Error('INVALID_STATE')
   requireAvailability(db, reviewer, start, now, input.manualRevision)
+  if (secondaryBusy(db, reviewer, start)) throw Error('CONFLICT')
   // A delayed retry of the original reservation must not undo a decline.
   if (
     declines &&

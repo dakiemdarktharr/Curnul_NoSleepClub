@@ -38,7 +38,32 @@ export type SopPlanResult = {
   assignments: { id: string; start: number; reviewers: string[] }[];
 };
 export interface WorkspaceData extends WorkSnapshot {
-  sopPlan?: { rules: SopRules; before: SopPlanResult; after: SopPlanResult };
+  sopPlan?: {
+    rules: SopRules;
+    before: SopPlanResult;
+    after: SopPlanResult;
+    preview?: string;
+  };
+  pairs?: {
+    item: string;
+    cosigned: boolean;
+    booking?: string;
+    secondary?: string;
+    start?: number;
+  }[];
+  cosignTasks?: {
+    id: string;
+    title: string;
+    evidence: string;
+    source: string;
+    role: WorkRole;
+    amount: number;
+    version: number;
+    booking: string;
+    start: number;
+    validUntil?: number;
+    cosigned: boolean;
+  }[];
   dependencies?: Dependency[];
   pilot: { locked: boolean; revision: number };
   pilotReview?: {
@@ -154,7 +179,13 @@ export interface WorkspaceData extends WorkSnapshot {
   slotNotices?: { id: string; start: number }[];
   declinedSlots?: { item: string; start: number }[]; // owner only
   availability?: ReviewAvailability[];
-  slots: { booking: string; item: string; reviewer: string; start: number }[];
+  slots: {
+    booking: string;
+    item: string;
+    reviewer: string;
+    start: number;
+    secondary?: string;
+  }[];
   members: Actor[]; // owner only
   // Team-wide counts only. Never associate a blind review with a member.
   reviewImpact?: { unlockedVotes: number; activeClaims: number };

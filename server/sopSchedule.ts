@@ -28,7 +28,11 @@ export function sopScheduler(data: ScheduleInput, now: number) {
   const bookings = (data.slots ?? []).filter((s) => s.start + slotMs > now)
   const pinned = new Map(bookings.map((s) => [s.item, s]))
   const occupied = new Map(
-    bookings.map((s) => [s.reviewer + '/' + s.start, s.item]),
+    bookings.flatMap((s) =>
+      [s.reviewer, s.secondary]
+        .filter(Boolean)
+        .map((uid) => [uid + '/' + s.start, s.item] as const),
+    ),
   )
   const declarations = new Map<string, { until: number; starts: Set<number> }>()
   for (const row of data.availability ?? []) {
@@ -79,6 +83,8 @@ export function sopScheduler(data: ScheduleInput, now: number) {
       }
       refresh(declaration.until)
       if (blockedByDependency || primaryUnknown) continue
+      if (hold?.booking === 'legacy' && uid !== primary) continue
+      if (hold?.secondary && uid !== primary && uid !== hold.secondary) continue
       for (const start of declaration.starts) {
         if (hold && (hold.start !== start || hold.reviewer !== primary))
           continue

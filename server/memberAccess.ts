@@ -161,8 +161,12 @@ export function memberAccess(db: DatabaseSync, data: WorkspaceData) {
         item.shared,
       ]),
       data.slots.filter(
-        (slot) => slot.reviewer === id || affected.has(slot.item),
+        (slot) =>
+          slot.reviewer === id ||
+          slot.secondary === id ||
+          affected.has(slot.item),
       ),
+      data.pairs?.filter((p) => p.secondary === id || affected.has(p.item)),
       data.slotReplies?.filter((reply) => affected.has(reply.item)),
       data.availability?.find((row) => row.uid === id),
       data.nominations

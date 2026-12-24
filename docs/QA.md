@@ -366,3 +366,7 @@ Kiểm tra authority.test.ts, scheduleSlot.test.ts và authority.spec.ts. Thử 
 ## T4 · Lịch toàn nhóm
 
 Chạy planSop.test.ts, simulateSop.test.ts và authority.spec.ts. So 80 bộ nhỏ với thuật toán vét cạn, đảo thứ tự đầu vào, kiểm tra giới hạn tìm kiếm và lưu ứng viên, lịch ghim, không xếp trùng, quyền chủ nhóm, dữ liệu cũ, nội dung tệp SQLite trước và sau yêu cầu. Trên giao diện thử thay đổi ngưỡng, chuyển bộ lọc, kiểm tra phiếu thiếu số tiền và hai dự án dùng chung một cặp người.
+
+## T4 · Giữ lịch nhóm và duyệt hai người
+
+Chạy tests/simulateSop.test.ts, tests/dr.test.ts và e2e/teamSop.spec.ts trên cổng 43176. Thử đổi lịch sau mô phỏng, gửi lại, lỗi giữa lượt, thu hồi vai trò, thay hạn mức, đặt chỗ trùng người thứ hai, hủy sau xác nhận, hết ca, đặt lại và khôi phục bản sao. Quan sát nút xác minh chính trước và sau lượt xác nhận thứ hai. Kiểm tra lịch độc lập vẫn nguyên sau khi hoàn thành ca đôi.

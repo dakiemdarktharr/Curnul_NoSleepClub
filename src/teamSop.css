@@ -85,3 +85,44 @@
     font-size: 12px;
   }
 }
+
+.ws .team-totals button {
+  background: #152426;
+  color: white;
+  border: 0;
+  border-radius: 18px;
+  cursor: pointer;
+  padding: 10px;
+  min-height: 44px;
+  font: inherit;
+}
+.ws .team-totals button:disabled {
+  opacity: 0.56;
+  cursor: default;
+}
+.ws .ws-cosign {
+  border-left: 5px solid #168063;
+  overflow-wrap: anywhere;
+}
+
+.team-held > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  overflow-wrap: anywhere;
+  padding-block: 12px;
+  border-block-start: 1px solid #435454;
+}
+.team-held > div > div:last-child {
+  text-align: right;
+}
+.team-held span {
+  display: block;
+  font-size: 13px;
+  margin-top: 4px;
+}
+.team-held time {
+  color: #aff0c1;
+  font-weight: 700;
+}

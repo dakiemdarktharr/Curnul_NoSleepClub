@@ -455,3 +455,7 @@ Với số tiền hợp lệ, schedule trả single và pair là giờ bắt đ�
 ## T4 · Lịch toàn nhóm
 
 simulateSop chỉ dành cho phiên chủ nhóm. Gửi before và after gồm op là ≥ hoặc > và value là số nguyên dương VND nằm trong miền an toàn. Máy chủ tự lấy tất cả phiếu đang chờ ở dự án có hạn mức. Không nhận danh sách ứng viên từ trình duyệt. workspace.sopPlan trả hai phương án, quy tắc đã kiểm tra và cờ complete riêng. Phiếu thiếu số tiền không vào mẫu số. Không ghi quyết định hoặc giữ chỗ. Nếu cần sửa trạng thái phụ thuộc cũ, yêu cầu tải lại. Kết quả hết hiệu lực theo mốc cập nhật sớm nhất của các dự án tham gia.
+
+## T4 · Giữ lịch nhóm và duyệt hai người
+
+Chỉ phiên chủ nhóm nhận sopPlan.preview từ simulateSop. Gọi applySop với cùng before, after, preview và scenario bằng before hoặc after. Máy chủ từ chối danh sách người hoặc giờ do trình duyệt tự thêm. Nếu mất phản hồi, đọc state trước khi thử lại. Sau khi đặt, slots có thể kèm secondary. Người thứ hai đọc cosignTasks theo quyền hiện tại, gửi cosign với id, booking. Người chính gửi verify kèm booking và phiên bản lịch sử. Không dùng xác nhận này để chứng minh chữ ký số. Các trường hợp chặn được kiểm thử trong tests/simulateSop.test.ts.

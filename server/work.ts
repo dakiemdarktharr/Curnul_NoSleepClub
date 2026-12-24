@@ -1,6 +1,7 @@
 import { checkPublication, pilot } from './pilot.js'
 import { checkDependencies, staleApprovals } from './dependencies.js'
 import { blockedHolds, releaseDependencyHold } from './reservations.js'
+import { requireCosign } from './pairedReview.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { reopenNomination } from './appealSource.js'
@@ -329,7 +330,10 @@ function apply(
       !(action === 'changes' && item.state === 'verified')
     )
       fail('INVALID_STATE')
-    if (action === 'verify') checkDependencies(db, item.id, input.revision)
+    if (action === 'verify') {
+      checkDependencies(db, item.id, input.revision)
+      requireCosign(db, item, actor.id, input.booking, input.revision)
+    }
     item.note =
       action === 'changes' || (action === 'decline' && input.note)
         ? text(input.note, 600)

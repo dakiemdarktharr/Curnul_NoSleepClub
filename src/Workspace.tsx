@@ -64,6 +64,7 @@ import {
   LimitSummary,
   useLimitExpiry,
 } from "./ReviewLimits";
+import { CosignTasks } from "./CosignTasks";
 import Projects, {
   canContribute,
   memberRole,
@@ -500,6 +501,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             action === "setAvailability" ||
             action === "reserve" ||
             action === "planReviews" ||
+            action === "applySop" ||
+            action === "cosign" ||
             action === "setDependency" ||
             trialWrite) &&
           res.status >= 500
@@ -645,6 +648,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               result.error === "FORBIDDEN" ||
               action === "replySlot" ||
               action === "planReviews" ||
+              action === "applySop" ||
+              action === "cosign" ||
               action === "setDependency" ||
               result.error === "DEPENDENCY_BLOCKED" ||
               (action === "verify" && result.error === "STALE_VERSION") ||
@@ -774,6 +779,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "acceptNomination",
             "assignReviewer",
             "planReviews",
+            "applySop",
+            "cosign",
             "replySlot",
             "dismissSlotNotice",
             "setAvailability",
@@ -856,7 +863,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             encodeURIComponent(JSON.stringify(result.credential, null, 2));
           link.click();
         }
-        if (action !== "state" && action !== "simulateSop" && !next?.trial?.stopped)
+        if (
+          action !== "state" &&
+          action !== "simulateSop" &&
+          !next?.trial?.stopped
+        )
           setFeedback(backupLogin ? "backupLogin" : action);
         return true;
       } catch {
@@ -909,6 +920,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (
           [
             "planReviews",
+            "applySop",
+            "cosign",
             "replySlot",
             "dismissSlotNotice",
             "reserve",
@@ -920,6 +933,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           current
         ) {
           clear();
+          if (action === "applySop" || action === "cosign")
+            channel.current?.postMessage("records");
           missingRecord = "UNAVAILABLE";
           return false;
         }
@@ -1324,6 +1339,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "reviewer" &&
           covers(project, item, m.id),
       ) ?? [];
+    const pair = data?.pairs?.find((p) => p.item === item.id);
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
     const suspended = (id: string) => data?.suspendedReviewerIds?.includes(id);
     const paused = assigned && suspended(assigned.id);
@@ -1346,7 +1362,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               ) &&
               permits(declared, start, calendarNow) &&
               !data?.slots.some(
-                (s) => s.reviewer === assigned.id && s.start === start,
+                (s) =>
+                  (s.reviewer === assigned.id || s.secondary === assigned.id) &&
+                  s.start === start,
               ) &&
               covers(project, item, assigned.id, start + 1800000),
           )
@@ -1647,9 +1665,22 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </form>
           </div>
         )}
+        {owner && pending && pair && (
+          <strong>
+            {!slot
+              ? t(
+                  "Two reviewers required · Rebook in Projects → Team schedule",
+                  "Cần hai người duyệt · Đặt lại trong Dự án → Lịch toàn nhóm",
+                )
+              : pair.cosigned
+                ? t("Second review confirmed", "Đã có xác nhận thứ hai")
+                : t("Awaiting second review", "Chờ xác nhận thứ hai")}
+          </strong>
+        )}
         {owner &&
           !authorLeft &&
           pending &&
+          (!pair || slot) &&
           assigned &&
           ((!waiting && !paused) || slot) && (
             <details key={assigned.id}>
@@ -1659,7 +1690,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               </summary>
               {slot ? (
                 <div className="ws-row">
-                  <strong>{assigned.name}</strong>
+                  <strong>
+                    {assigned.name}
+                    {slot.secondary &&
+                      " + " +
+                        (data?.members.find((m) => m.id === slot.secondary)
+                          ?.name ?? "—")}
+                  </strong>
                   <button
                     className="btn"
                     onClick={() =>
@@ -1819,11 +1856,25 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <button
                     type="button"
                     className="btn primary"
-                    disabled={waiting}
-                    onClick={() => request("verify", base)}
+                    disabled={
+                      waiting || (!!pair && (!pair.cosigned || !pair.booking))
+                    }
+                    onClick={() =>
+                      request(
+                        "verify",
+                        pair ? { ...base, booking: pair.booking } : base,
+                      )
+                    }
                   >
                     {labels.verify}
                   </button>
+                )}
+                {pending && pair && (
+                  <strong>
+                    {pair.cosigned
+                      ? t("Second review confirmed", "Đã có xác nhận thứ hai")
+                      : t("Second review required", "Cần xác nhận thứ hai")}
+                  </strong>
                 )}
                 <button className="btn" value="changes">
                   {labels.changes}
@@ -2013,9 +2064,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       "Password changed. Sign in again.",
                       "Đã đổi mật khẩu. Vui lòng đăng nhập lại.",
                     )
-                  : feedback
-                    ? t("Done", "Đã xong")
-                    : ""}
+                  : feedback === "applySop"
+                    ? t("Team slots reserved", "Đã giữ lịch nhóm")
+                    : feedback === "cosign"
+                      ? t(
+                          "Second review recorded",
+                          "Đã ghi nhận lượt duyệt thứ hai",
+                        )
+                      : feedback
+                        ? t("Done", "Đã xong")
+                        : ""}
         </div>
         {!loading && (
           <fieldset
@@ -2236,6 +2294,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     ))}
                 </div>
                 {(panel === "items" || panel === "availability") &&
+                  data.cosignTasks?.map((task) => (
+                    <CosignTasks
+                      key={task.booking}
+                      task={task}
+                      clockOffset={clockOffset}
+                      vi={vi}
+                      busy={busy}
+                      send={request}
+                    />
+                  ))}
+                {(panel === "items" || panel === "availability") &&
                   !!data.slotNotices?.length && (
                     <SlotNotices
                       vi={vi}
@@ -2453,7 +2522,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   />
                 )}
                 {owner && panel === "projects" && (
-                  <Projects clockOffset={clockOffset} now={snapshotAt} vi={vi} data={data} busy={busy} send={request} />
+                  <Projects
+                    clockOffset={clockOffset}
+                    now={snapshotAt}
+                    vi={vi}
+                    data={data}
+                    busy={busy}
+                    send={request}
+                  />
                 )}
                 {owner && panel === "costs" && data.costHistory && (
                   <CostComparison

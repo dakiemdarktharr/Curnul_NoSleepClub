@@ -241,3 +241,9 @@ Thẻ Lịch duyệt xét ca 30 phút trong 14 ngày tới. Giờ bắt đầu h
 Mỗi phương án dùng một lịch riêng. Một người chỉ nhận một phiếu trong cùng ca 30 phút trên mọi dự án có hạn mức. Máy chủ tách các nhóm phiếu không dùng chung người và giờ, xếp thử các phiếu ít lựa chọn trước, rồi tìm phương án xếp được nhiều phiếu nhất. Khi bằng số phiếu, ưu tiên tổng giờ bắt đầu sớm hơn. Không dùng số lượt duyệt để đánh giá nhân viên.
 
 Với N phiếu, N−1 phiếu khác chỉ có thể chiếm N−1 thời điểm. Giữ N thời điểm khả thi sớm nhất cho mỗi loại nhu cầu một hoặc hai người là đủ. Khi chia mức 120.000 cặp người và giờ cho các phiếu, luôn giữ cơ hội đầu cho cả hai loại dù vượt phần được chia. Nếu phải loại thêm giờ, chỉ phương án cần số người tương ứng trên phiếu bị ảnh hưởng mới mất chứng nhận tối ưu. Mỗi lần giải còn có giới hạn 60.000 bước tìm kiếm và 256 phiếu mỗi nhóm khi cần đệ quy. Khi chạm giới hạn, chỉ hiển thị phương án khả thi đã tìm được.
+
+## T4 · Giữ lịch nhóm và duyệt hai người
+
+Máy chủ gắn hai phương án với phiên, ngưỡng, phiên bản dự án, phiếu chờ, quyền, lịch khai báo, điều kiện và ca đã giữ. Khi chủ nhóm chọn một phương án, máy chủ tính lại trong giao dịch ghi. Nếu kết quả đã đổi hoặc một thao tác thất bại, toàn bộ thay đổi đặt lịch của lượt này được hoàn tác. Đã giữ một ca chính thì nâng lên hai người vẫn giữ mã ca và phản hồi cũ. Ca cũ thiếu mã riêng không nâng trực tiếp được.
+
+Yêu cầu hai người gắn với mã phiếu và phiên bản. Xác nhận thứ hai gắn thêm với mã lịch và lịch sử. Hủy hoặc hết ca không biến phiếu thành phiếu một người. Khi hai quyền duyệt không còn hợp lệ, phải đặt lại lịch và xác nhận lại. Bản sao phục hồi xóa liên kết đặt chỗ cùng xác nhận, không phục hồi quyền duyệt.

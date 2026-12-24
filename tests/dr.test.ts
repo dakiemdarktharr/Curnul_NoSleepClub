@@ -220,7 +220,10 @@ it('restores an isolated operational workspace, preserving history and retiring 
     start: hold!.start + 3600000,
   }
   await owner.call('reserve', cancelled)
-  await owner.call('release', { ...cancelled, booking: owner.w.slots[0].booking })
+  await owner.call('release', {
+    ...cancelled,
+    booking: owner.w.slots[0].booking,
+  })
   await reviewer.call('state')
   expect(reviewer.w.slotNotices).toEqual([
     { id: expect.any(String), start: cancelled.start },
@@ -502,7 +505,7 @@ it('rejects unsupported schema or insufficient post-restore capacity before repo
 }, 45000)
 
 it('preserves the controlled project requirement without transferring review limits to the restored group', async () => {
-  const { owner, auth, backup, restore, replacement } = await setup()
+  const { owner, auth, backup, restore, replacement, file } = await setup()
   const { invite } = await owner.call('invite', { role: 'reviewer' })
   const reviewer = await auth({
     action: 'join',
@@ -530,6 +533,42 @@ it('preserves the controlled project requirement without transferring review lim
   await owner.call('create', { ...sample, projectId })
   await owner.call('setAmount', { ...ref(owner.w), amount: 1000 })
   await owner.call('assignReviewer', { ...ref(owner.w), reviewer: uid })
+  const second = await auth({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+    name: 'Demo second',
+  })
+  const secondary = second.w.actor.id
+  await owner.call('setProjectMember', {
+    projectId,
+    uid: secondary,
+    enabled: true,
+    revision: 3,
+  })
+  await owner.call('setAuthority', {
+    projectId,
+    uid: secondary,
+    revision: 4,
+    role: 'test',
+    limit: 1000,
+    expires: Date.now() + 86400000,
+  })
+  const start = (Math.floor(Date.now() / 1800000) + 2) * 1800000
+  for (const r of [reviewer, second])
+    await r.call('setAvailability', { revision: 0, starts: [start] })
+  const rules = {
+    before: { op: '≥', value: 1000 },
+    after: { op: '>', value: 1000 },
+  }
+  await owner.call('simulateSop', rules)
+  await owner.call('applySop', {
+    ...rules,
+    scenario: 'before',
+    preview: owner.w.sopPlan!.preview,
+  })
+  const slot = owner.w.slots[0]
+  expect(slot.secondary).toBe(secondary)
+  await second.call('cosign', { id: slot.item, booking: slot.booking })
   backup()
   const code = restore()
   const live = await auth({
@@ -545,11 +584,23 @@ it('preserves the controlled project requirement without transferring review lim
     memberIds: [],
   })
   expect(live.w.items[0].assignedReviewer).toBeUndefined()
+  expect(live.w.slots).toEqual([])
+  const restored = new DatabaseSync(file(code))
+  try {
+    expect(
+      restored
+        .prepare('SELECT secondary, booking,cosigned FROM review_pairs')
+        .all(),
+    ).toEqual([{ secondary: '', booking: '', cosigned: 0 }])
+  } finally {
+    restored.close()
+  }
   expect(live.w.items[0].history.some((e) => e.action === 'setAmount')).toBe(
     true,
   )
   await owner.call('state')
-  expect(owner.w.projects[0].authorities).toHaveLength(1)
+  expect(owner.w.pairs?.[0].cosigned).toBe(true)
+  expect(owner.w.projects[0].authorities).toHaveLength(2)
 }, 45000)
 
 it('strips federated bindings before sealing and independently clears them when restoring an older snapshot', async () => {
@@ -1086,7 +1137,8 @@ it('preserves guarded publication on recovery but retires the pending request an
 }, 45000)
 
 it('retains organization-only approval across recovery without carrying over identities or a pending request', async () => {
-  const { owner, dir, code, auth, backup, restore, replacement, file } = await setup()
+  const { owner, dir, code, auth, backup, restore, replacement, file } =
+    await setup()
   const issuer = 'https://issuer.example.invalid'
   const clientId = 'synthetic-client'
   const configure = (workspace: string, sub: string, name: string) => {
@@ -1145,7 +1197,9 @@ it('retains organization-only approval across recovery without carrying over ide
     expect(copy.w.memberAccess).toEqual({})
     const restored = new DatabaseSync(file(fresh), { readOnly: true })
     try {
-      expect(restored.prepare('SELECT * FROM workspace_access').all()).toEqual([])
+      expect(restored.prepare('SELECT * FROM workspace_access').all()).toEqual(
+        [],
+      )
     } finally {
       restored.close()
     }

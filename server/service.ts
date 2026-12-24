@@ -43,6 +43,8 @@ import {
   revokeRecovery,
 } from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
+import { cancelPairAuthority, cosign, pairView } from "./pairedReview.js";
+import { applySchedule, planPreview } from "./applySchedule.js";
 import { planReviews } from "./planReviews.js";
 import {
   availability,
@@ -374,12 +376,15 @@ function view(
     vnptReady: admin && allowedAI(code),
     assignedSlots: assignedSlots(db, actor, visible.items),
     ...slotNotices(db, actor),
+    ...pairView(db, actor),
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
   if (admin) {
     projectSopQueue(db, data, rules);
     Object.assign(data, memberAccess(db, data));
+    if (rules && data.sopPlan)
+      data.sopPlan.preview = planPreview(db, data, sid);
   }
   return data;
 }
@@ -983,6 +988,7 @@ export async function execute(
       } else if (a === "setAuthority") {
         mutateProject(db, user, input, (grant) => {
           const { projectId, revision, recheck } = input;
+          cancelPairAuthority(db, String(projectId), grant.uid, grant.role);
           log(
             db,
             user.name,
@@ -1041,11 +1047,41 @@ export async function execute(
           a,
           JSON.stringify({ revision, manual: input.manual === true }),
         );
-      } else if (a === "reserve" || a === "release" || a === "planReviews") {
+      } else if (a === "cosign") {
+        cosign(db, user, input);
+        log(db, user.name, a, String(input.id));
+      } else if (
+        a === "reserve" ||
+        a === "release" ||
+        a === "planReviews" ||
+        a === "applySop"
+      ) {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");
         try {
-          if (a === "planReviews") {
+          if (a === "applySop") {
+            const { scenario, preview, ...rest } = input;
+            if (
+              (scenario !== "before" && scenario !== "after") ||
+              typeof preview !== "string" ||
+              !/^[a-f0-9]{64}$/.test(preview)
+            )
+              return fail("INVALID_INPUT");
+            const current = view(db, user, code, cookie, simulationRules(rest));
+            const edits = applySchedule(db, current, scenario, preview);
+            for (const row of edits)
+              log(db, user.name, "sopBooking", JSON.stringify(row));
+            log(
+              db,
+              user.name,
+              a,
+              JSON.stringify({
+                scenario,
+                rules: current.sopPlan!.rules,
+                count: edits.length,
+              }),
+            );
+          } else if (a === "planReviews") {
             const entries = planReviews(db, user, input);
             for (const entry of entries) {
               log(

@@ -61,7 +61,8 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
     [t("Shared", "Đang chia sẻ"), owned.filter((item) => item.shared).length],
     [
       t("Review slots", "Ca duyệt"),
-      data.slots.filter((slot) => slot.reviewer === id).length,
+      data.slots.filter((slot) => slot.reviewer === id || slot.secondary === id)
+        .length,
     ],
   ] as const;
   function change(remove: boolean) {

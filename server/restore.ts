@@ -30,6 +30,7 @@ const known: Record<string, string> = {
   review_responses: 'item booking reviewer start version revision status',
   review_availability: 'uid revision checked_at starts manual?',
   review_slots: 'item reviewer start version revision booking?',
+  review_pairs: 'item version booking revision secondary cosigned',
   review_notices: 'uid id start',
   feed_receipt: 'log_id release rows',
   intake_events: 'source id title version?',
@@ -460,6 +461,9 @@ export async function resetForRestore(
     if (tables.has('review_responses')) db.exec('DELETE FROM review_responses')
     if (tables.has('review_availability')) db.exec('DELETE FROM review_availability')
     if (tables.has('review_slots')) db.exec('DELETE FROM review_slots')
+    // Keep the version requirement, never the prior booking or approval.
+    if (tables.has('review_pairs'))
+      db.exec("UPDATE review_pairs SET booking='', revision=0, secondary='', cosigned=0")
     if (tables.has('review_notices')) db.exec('DELETE FROM review_notices')
     if (tables.has('feed_receipt')) db.exec('DELETE FROM feed_receipt')
     if (tables.has('nominations')) {
