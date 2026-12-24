@@ -10,6 +10,7 @@ import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { readCosts, readCostHistory, saveCosts } from "./costs.js";
+import { recognition } from "./recognition.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
 import {
@@ -469,6 +470,7 @@ export async function execute(
         if (user.role !== "owner") return fail("FORBIDDEN");
         const workspace = view(db, user, code, cookie);
         workspace.reviewReport = reviewReport(db, user);
+        workspace.recognition = recognition(db, user);
         return { body: { ok: true, workspace } };
       }
       if (a === "setPilot") {

@@ -135,3 +135,7 @@ Tổng mở bằng đang chờ cộng gián đoạn cộng hoàn tất cho từn
 Hai cột dùng chung số hồ sơ trong 90 ngày và đơn giá giờ giả định. Chi phí ngoài nhân công gồm giấy phép, thiết lập, vận hành và API trong kỳ. Tránh đếm hai lần khoản đã nằm trong giấy phép. Nhân công bằng số giờ duyệt, sửa sai và bảo trì thực làm nhân với đơn giá. Không lấy thời gian chờ trong báo cáo J08 làm giờ công. Tổng chia cho số hồ sơ cho chi phí mỗi hồ sơ. Cam kết còn lại cộng riêng vào tổng có nghĩa vụ. Chênh lệch bằng phương án ghép trừ Curnul. Giờ hòa vốn bằng phần chi phí ngoài nhân công tăng thêm của Curnul chia đơn giá, tối thiểu bằng 0.
 
 Chỉ tính tổng khi đủ đầu vào. Khoản chưa biết làm kết quả liên quan chưa xác định. Tạm tính chỉ cộng các phần đã biết. Số tiền là VND. Không tự đổi tỷ giá hay tạo báo giá đối thủ. Máy chủ lưu các giả định, trình duyệt tính lại. Kịch bản không cấp quyền mua dịch vụ hay gọi AI.
+
+### J08 · Lựa chọn ghi công theo vai trò
+
+Mỗi phiếu verified hiện hành đóng góp một lần vào mẫu số của vai trò trên phiếu nếu tác giả còn được phép đóng góp. Kiểm tra tài khoản, liên kết OIDC và quyền dự án. Tác giả có thể có nhiều phiếu. Ưu tiên trạng thái confirmed hiện hành. Nếu chưa xác nhận, chỉ tính đã rút khi sự kiện gần nhất trong nhóm verify, confirm, withdraw cùng phiên bản theo thứ tự ghi là withdraw. Lịch sử cũ thiếu phiên bản không đủ để kết luận đã rút. Thay đổi quyền có thể làm thay đổi mẫu số. Đây là ảnh chụp khi mở báo cáo, không phải đoàn hệ cố định theo thời gian.

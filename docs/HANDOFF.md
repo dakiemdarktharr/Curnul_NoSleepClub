@@ -113,3 +113,7 @@ Dùng tài khoản chủ nhóm mở Kết quả xét duyệt. Mở một phiếu
 ### Chi phí 90 ngày
 
 Chủ nhóm mở Chi phí 90 ngày, chọn Nạp ví dụ giả lập rồi kiểm tra hai chênh lệch. Dấu dương nghĩa là phương án ghép có chi phí cao hơn Curnul trong giả định đang xem. Đổi chi phí cam kết để thử đảo chiều kết luận. Lưu trước khi rời mục. Khi tab khác thay đổi dữ liệu, đối chiếu từng dòng khác biệt. Nạp bản cũ tạo bản nháp. Chỉ lưu mới ghi phiên bản tiếp theo.
+
+### J08 · Lựa chọn ghi công theo vai trò
+
+Mở Kết quả xét duyệt → Lựa chọn ghi công bằng tài khoản chủ nhóm. Bật khóa pilot, xác nhận rồi rút trên tài khoản tác giả và tải lại báo cáo. Kiểm tra bộ đếm theo vai trò. Người chưa chọn có thể bỏ qua. Lịch sử phiếu có thể nhận diện cá nhân, kể cả khi bảng tổng hợp không chứa tên. Không dùng để xếp hạng, suy ra từ chối hay kết luận về mức tự nguyện.

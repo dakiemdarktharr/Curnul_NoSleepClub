@@ -37,6 +37,7 @@ import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
 import CostComparison from "./CostComparison";
+import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
 import ReviewPlanner from "./ReviewPlanner";
@@ -1611,7 +1612,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 (item.granted
                   ? canRevoke && action("revoke")
                   : reviewer && action("grant"))}
-              {mine && action(item.confirmed ? "withdraw" : "confirm")}
+              {mine && (
+                <>
+                  {action(item.confirmed ? "withdraw" : "confirm")}
+                  <small>
+                    {t(
+                      "Optional. Anyone with record access can see your choice in its history. Withdrawing stops sharing and new exports. Existing copies remain.",
+                      "Bạn có thể bỏ qua. Người có quyền xem phiếu thấy lựa chọn trong lịch sử. Rút đồng ý sẽ dừng chia sẻ và xuất mới. Bản đã tải vẫn còn.",
+                    )}
+                  </small>
+                </>
+              )}
               {!pilotLocked && (
                 <>
                   {unsafeAuthor && <BlockedCredential vi={vi} />}
@@ -2097,13 +2108,18 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   />
                 )}
                 {owner && panel === "reviewReport" && data.reviewReport && (
-                  <ReviewOutcomes
-                    vi={vi}
-                    data={data}
-                    report={data.reviewReport}
-                    now={snapshotAt}
-                    onOpen={openRecord}
-                  />
+                  <>
+                    <ReviewOutcomes
+                      vi={vi}
+                      data={data}
+                      report={data.reviewReport}
+                      now={snapshotAt}
+                      onOpen={openRecord}
+                    />
+                    {data.recognition && (
+                      <Recognition rows={data.recognition} vi={vi} />
+                    )}
+                  </>
                 )}
                 {owner && panel === "planner" && (
                   <ReviewPlanner

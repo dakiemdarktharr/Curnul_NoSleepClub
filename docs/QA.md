@@ -207,3 +207,7 @@ Chạy tests/reviewReport.test.ts, tests/appealCoverage.test.ts, tests/feedSync.
 ### J06 · Chi phí
 
 Với 18 triệu đồng phí tăng thêm trong kỳ và 150.000 đồng mỗi giờ, cần tiết kiệm 120 giờ để hòa vốn khi chi phí khác bằng nhau. Thử thêm cam kết sau kỳ và xác minh tổng trong kỳ không đổi. Xóa phí API để kiểm tra tổng chưa xác định, nhập 0 để xác nhận miễn phí. tests/costMath.test.ts, tests/costs.test.ts, tests/dr.test.ts và e2e/costs.spec.ts kiểm tra cách tính, quyền, giữ 12 phiên bản, khôi phục nhóm, xung đột hai tab, phản hồi 409 và mất phản hồi sau khi máy chủ đã lưu.
+
+### J08 · Lựa chọn ghi công theo vai trò
+
+Chạy tests/recognition.test.ts và e2e/recognition.spec.ts. Kiểm tra vai trò không có mẫu, quyết định sau lần xác minh gần nhất, thay đổi quyền dự án và liên kết OIDC. Thử chủ nhóm và người duyệt thao tác thay tác giả, kiểm tra 403. Khi khóa pilot, tác giả có thể nhận, rút rồi nhận lại mà không xuất chứng nhận. Đối chiếu bộ đếm trên API với bảng ở 375 px và kiểm tra chuyển ngôn ngữ.

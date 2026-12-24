@@ -35,6 +35,7 @@ export interface WorkspaceData extends WorkSnapshot {
     memberIds?: string[];
   }[];
   costHistory?: import("./costScenario").CostSnapshot[];
+  recognition?: import("./recognition").RecognitionRow[];
   reviewReport?: import("./reviewReport").ReviewReport;
   assessment?: import("./assessment").Assessment;
   trial?: import("./trials").TrialReport;

@@ -292,3 +292,7 @@ Chỉ chủ nhóm được gọi `reviewReport` với mã tác nhân và phiên 
 Chỉ chủ nhóm được gọi costs và saveCosts. Cả hai yêu cầu actorId và sessionTag khớp với phiên. Phản hồi thường không có costHistory. Lệnh lưu nhận revision hiện tại, bắt đầu từ 0, và scenario theo shared/costScenario.ts. Số hồ sơ từ 1 đến 10 triệu. Đơn giá VND mỗi giờ từ 1 đến 10 triệu hoặc null. Mỗi phương án có đủ tám trường, ít nhất một giá trị đã biết. Giờ thực làm tối đa một triệu mỗi loại, tiền tối đa một nghìn tỷ đồng mỗi khoản. Dùng số nguyên không âm, null cho khoản chưa biết. Từ chối khóa thừa và dữ liệu tự do.
 
 Cơ sở dữ liệu giữ 12 phiên bản gần nhất. Nhật ký lưu mã phiên bản, không ghi các khoản tiền. Khi gặp xung đột, đọc lại trước khi quyết định giữ bản nháp hoặc nạp phiên bản khác. Không tự động gửi lại khi mất phản hồi. Bản nháp chưa lưu mất khi rời mục hoặc tải lại trang. Dữ liệu giả đã lưu nằm trong bản sao lưu và được giữ khi khôi phục sang nhóm thay thế.
+
+### J08 · Lựa chọn ghi công theo vai trò
+
+Chỉ chủ nhóm gọi reviewReport nhận recognition theo bốn vai trò. Mỗi dòng gồm role, eligible, confirmed, withdrawn và undecided. Tổng ba nhóm lựa chọn bằng eligible. state không trả bảng này. Máy chủ đọc dữ liệu hiện hành trong cùng giao dịch, không lưu bản sao hay nhận bộ lọc theo tên. Quyền xem lịch sử phiếu vẫn giữ nguyên. Chủ nhóm và người duyệt có quyền xem phiếu có thể biết lựa chọn cá nhân.

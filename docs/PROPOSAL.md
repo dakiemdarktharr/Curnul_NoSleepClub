@@ -31,7 +31,7 @@ B. Đếm một kết quả qua nhiều nguồn, giữ đúng từng vai trò. E
 C. Mở lại đúng phê duyệt phụ thuộc, giữ công cũ. F. Dự báo bước mất người khi nghỉ phép, kể cả khi hai bước cần cùng một người.
 Mục tiêu 5/11 = 45,5%. Chưa xác minh được nhiệm vụ nào qua đối chứng. Nếu gộp hai cặp đã được điểm, 5/11 còn 3/9 = 33,3%. Cần so với Dynamics 365, Oracle Banking và Timefold [6–8], kể cả phương án ghép, trước khi kết luận về tiêu chí 3.2 [1].
 ### Pilot và mô hình doanh thu
-Thử tại một phòng đối soát, tắt chia sẻ công khai. Theo dõi thời gian duyệt, khiếu nại, thời gian sửa và tỷ lệ tự nguyện nhận chứng nhận theo vai trò. Kịch bản 5 đơn vị × 2 nhóm × 20 người = 200 người dùng tiềm năng. Chưa có cam kết mua.
+Thử tại một phòng đối soát, tắt chia sẻ công khai. Đo thời gian duyệt, khiếu nại, thời gian sửa và tỷ lệ phiếu được tác giả nhận ghi công theo vai trò. Khảo sát riêng về áp lực. Kịch bản 5 đơn vị × 2 nhóm × 20 người = 200 người dùng tiềm năng. Chưa có cam kết mua.
 Cá nhân và nhóm cơ bản miễn phí. Thu phí đồng bộ lớn, tích hợp và AI nâng cao. Giá thử 6 triệu đồng/tháng cần tiết kiệm 40 giờ ở mức 150.000 đồng/giờ trước chi phí triển khai. Chủ nhóm so chi phí 90 ngày với bộ công cụ ghép, gồm thiết lập, vận hành, API và giờ thực làm. Cam kết sau kỳ tính riêng. Chưa có số liệu triển khai. Nếu ghép công cụ hiệu quả hơn, thử bán riêng phần tích hợp.
 
 ## EN 01 · A change in reconciliation rules
@@ -64,7 +64,7 @@ B. Count one outcome across sources and retain each role. E. Trace a stalled cas
 C. Reopen dependent approvals while preserving past credit. F. Predict gaps during leave, including two steps competing for one person.
 Our target is 5/11 (45.5%). No difference has been verified head to head. Merging two successful pairs would reduce 5/11 to 3/9 (33.3%). Compare Dynamics 365, Oracle Banking and Timefold [6–8], including a combined setup, before claiming criterion 3.2 [1].
 ### Pilot and revenue
-Pilot in one reconciliation department with public sharing disabled. Measure review time, disputes, correction time and voluntary credential acceptance by role. Five organizations × two teams × twenty staff would reach 200 potential users. No buyer has committed.
+Pilot in one reconciliation department with public sharing disabled. Track review time, disputes, correction time and the share of records confirmed by authors per role. Survey pressure separately. Five organizations × two teams × twenty staff would reach 200 potential users. No buyer has committed.
 Basic individual and team use is free. Charge for large-scale synchronization, integrations and advanced AI. A proposed VND 6 million monthly fee requires 40 hours saved at VND 150,000 per hour before deployment costs. Owners compare 90-day scenarios against combined tools, including setup, operations, API and active labor. Later commitments are separate. No field results yet. If a combined setup wins, test selling the integration separately.
 
 ## Sources · Nguồn tham chiếu

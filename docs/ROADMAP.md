@@ -117,3 +117,7 @@ Chủ nhóm đã xem được hàng đợi kháng nghị, khả năng phân côn
 ### J06 · Chi phí trong kỳ và nghĩa vụ sau kỳ
 
 Đã có bảng tính cho hai phương án cùng khối lượng và 90 ngày. Cần chốt cấu hình có đầu ra tương đương, gói và điều khoản thực, nhật ký giờ làm, số lần sửa, phí API và chi phí vận hành. Kiểm tra riêng sai sót và điều kiện dừng trước khi dùng số liệu để quyết định. Kịch bản giả lập không chứng minh lợi thế chi phí.
+
+### J08 · Lựa chọn ghi công theo vai trò
+
+Mốc 5 đã có thống kê nhận ghi công theo phiếu trong Kết quả xét duyệt. Chưa có bằng chứng về mức tự nguyện. Trước pilot thật, cần người độc lập hỏi riêng liệu người tham gia có thể bỏ qua hoặc rút mà không bị bất lợi. Cho phép bỏ qua câu hỏi. Không thu tên, mã phiếu hoặc liên kết câu trả lời vào hồ sơ. Chốt cách bảo vệ nhóm ít người trước khi chia sẻ kết quả. Nếu có dấu hiệu ép buộc, dừng sử dụng chỉ số và chuyển cho người phụ trách độc lập.
