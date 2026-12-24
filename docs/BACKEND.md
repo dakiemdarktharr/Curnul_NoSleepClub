@@ -358,3 +358,18 @@ node scripts/workspace-dr.mjs verify local SOURCE PATH.curnul-backup
 - Đọc cả mã thoát lẫn JSON. Với inspect, 0 là bản mới nhất đã kiểm tra đạt và không vượt ngưỡng đã đặt, 2 là phải đối chiếu vì có bản bị bỏ qua hoặc quá hạn, 1 là lỗi hoặc chưa tìm được bản dùng được. skipped đếm số bản đã bỏ qua trong lần dò. Không tự động chuyển hệ thống sang bản cũ. Số sự kiện khi kiểm tra gồm các sự kiện phát sinh lúc phục hồi.
 - verify kiểm tra một tệp riêng, kể cả định dạng cũ. Bắt buộc đúng môi trường, mã nhóm và CURNUL_BACKUP_PASSPHRASE. Tạo mật khẩu dùng một lần trong bộ nhớ và thử phục hồi ở kho tạm. Không cần CURNUL_NEW_OWNER_PASSWORD hay quyền Blob. verify và inspect không công bố nhóm hoặc đọc kho nguồn. Cờ verified chỉ xác nhận khả năng phục hồi tạm. Cần kiểm tra quyền và đối chiếu nội dung trước khi vận hành.
 - Với kho dev hoặc prod, capture cần quyền đọc, chọn đúng CURNUL_DR_TARGET và biến Blob như hướng dẫn trên. Chưa thử lịch thật hay kho từ xa. Dùng tài khoản vận hành hạn chế quyền, bảo vệ thư mục tạm và kiểm tra thư mục curnul-checkpoint-, curnul-dr- hoặc .pending- còn sót nếu máy hoặc tiến trình cha dừng đột ngột. Chỉ dọn sau khi xác minh không còn lệnh đang chạy.
+
+## Theo dõi thay đổi và tạo bản sao thứ hai
+
+Lệnh sau chạy ở tiền cảnh. Dùng cùng điều kiện về Node, quyền thư mục, mật khẩu và mã nhóm như capture. MIRROR_DIR phải là thư mục tuyệt đối đã tạo riêng bên ngoài repo và thư mục dữ liệu. Dùng đích khác với lịch sao lưu chính, ưu tiên ổ hoặc máy độc lập. Không dùng cùng thư mục cho nhiều tiến trình. Không đặt bí mật trong tham số.
+
+```sh
+node scripts/checkpoints.mjs watch local SOURCE MIRROR_DIR 60
+node scripts/checkpoints.mjs inspect local SOURCE MIRROR_DIR
+```
+
+- Lệnh đầu chụp ngay, sau mỗi lượt đợi 60 giây rồi kiểm tra tiếp. Thay 60 bằng số nguyên 1–86400 giây, có thể thêm số lượt kiểm tra hữu hạn ngay sau đó. Khoảng đợi không bao gồm thời gian chụp và kiểm tra bản sao. Khi đặt CURNUL_DR_MAX_AGE_MINUTES, chọn khoảng đợi nhỏ hơn nửa ngưỡng tuổi. Công cụ chủ động chụp lại sau nửa ngưỡng ngay cả khi nguồn yên. Nếu bỏ biến này, chỉ chụp khi khởi động, dữ liệu đổi hoặc bản mới nhất bị mất hay thay đổi siêu dữ liệu.
+- Với SQLite, theo dõi phiên bản dữ liệu trên cùng kết nối chỉ đọc, gồm giao dịch đã commit trong WAL. Dừng khi tệp nguồn bị thay thế hoặc không thể truy cập. Với dev và prod cần quyền được cấp, đúng CURNUL_DR_TARGET và khóa Blob. Mỗi lượt kiểm tra có thể tốn phí truy vấn và khi thay đổi sẽ tải ảnh chụp đầy đủ. Chưa chạy với Blob thật.
+- Mỗi lần chụp tạo một tệp mã hóa hoàn chỉnh. Mã lượt nguồn chỉ dùng trong tiến trình. Thay đổi trong khi chụp có thể dẫn tới một lần chụp tiếp theo. Kết thúc hữu hạn kiểm tra lại nguồn, nếu còn thay đổi chưa ghi nhận thì thoát lỗi. Nhấn Ctrl+C để yêu cầu dừng, sau đó kiểm tra bằng inspect. Dừng tiến trình không bảo đảm đã chụp giao dịch cuối.
+- Theo dõi mã thoát và lịch sử bên ngoài. Nếu lỗi đọc, ghi, quá hạn lúc hoàn tất hoặc đường dẫn thay đổi bất thường, điều tra và kiểm tra từng đích trước khi khởi chạy lại. Không xem thiếu dòng log là dấu hiệu thành công. Chạy inspect độc lập, đặt cảnh báo nếu không có bản còn hạn. Bảo quản các thế hệ theo chính sách riêng, công cụ không xóa bản cũ hay cài dịch vụ hệ thống.
+- Khi phục hồi, đối chiếu các kho ở chế độ ngoại tuyến, chọn bản đã kiểm tra và đối chiếu mã phiếu cùng lịch sử trước khi cấp quyền. Không gộp hai bản SQLite bằng cách nối phiếu. Các lần ghi sau bản sao gần nhất vẫn có thể mất.

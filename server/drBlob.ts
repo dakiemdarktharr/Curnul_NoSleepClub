@@ -88,19 +88,21 @@ export async function readVersioned(key: string, signal?: AbortSignal) {
   return { bytes, etag, verify };
 }
 
-async function readSnapshot(key: string) {
+async function readSnapshot(key: string, onVerified?: (etag: string) => void) {
   const snapshot = await readVersioned(key);
   await snapshot.verify();
+  onVerified?.(snapshot.etag);
   return snapshot.bytes;
 }
 
 export async function downloadWorkspace(
   code: string,
   env: "prod" | "dev",
+  onVerified?: (etag: string) => void,
 ): Promise<Buffer> {
   const key = workspaceKey(code, env);
   try {
-    return await readSnapshot(key);
+    return await readSnapshot(key, onVerified);
   } catch {
     // Avoid exposing provider errors, which may include paths and request data.
     throw Error("BLOB_READ_FAILED");

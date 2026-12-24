@@ -201,12 +201,25 @@ it("only classifies a size mismatch as a retry when the origin changed", async (
     response(Buffer.concat([bytes, bytes])),
   );
   await expect(readVersioned(pathname)).rejects.toThrow("INVALID_LENGTH");
+  blob.head.mockResolvedValueOnce(metadata).mockResolvedValueOnce({
+    ...metadata,
+    size: 2 * bytes.length,
+    etag: "newer",
+  });
+  await expect(readVersioned(pathname)).rejects.toBeInstanceOf(SnapshotChanged);
+});
+
+it("reports only an origin tag verified after the final bytes", async () => {
+  const saved = vi.fn();
+  blob.get.mockResolvedValueOnce(response());
+  await downloadWorkspace(code, "dev", saved);
+  expect(saved).toHaveBeenCalledWith("origin");
+  blob.get.mockResolvedValueOnce(response());
   blob.head
     .mockResolvedValueOnce(metadata)
-    .mockResolvedValueOnce({
-      ...metadata,
-      size: 2 * bytes.length,
-      etag: "newer",
-    });
-  await expect(readVersioned(pathname)).rejects.toBeInstanceOf(SnapshotChanged);
+    .mockResolvedValueOnce({ ...metadata, etag: "other" });
+  await expect(downloadWorkspace(code, "dev", saved)).rejects.toThrow(
+    "BLOB_READ_FAILED",
+  );
+  expect(saved).toHaveBeenCalledOnce();
 });

@@ -1,7 +1,9 @@
 import { it, expect } from 'vitest'
 import { copyFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
+import { once } from 'node:events'
+import { createInterface } from 'node:readline'
+import { spawn, spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -134,7 +136,51 @@ it(
         skipped: 1,
         archive: safe.archive,
       })
-      const before = await add(3)
+      // A second operator target watches commits independently of the
+      // periodic archive. The source disappears only after a verified copy.
+      const mirror = join(root, 'mirror')
+      mkdirSync(mirror)
+      const watcher = spawn(
+        process.execPath,
+        ['scripts/checkpoints.mjs', 'watch', 'local', code, mirror, '1', '3'],
+        {
+          env: {
+            ...process.env,
+            NODE_NO_WARNINGS: '1',
+            CURNUL_DR_DIR: dir,
+            CURNUL_BACKUP_PASSPHRASE: pass,
+            CURNUL_DR_MAX_AGE_MINUTES: '60',
+          },
+          windowsHide: true,
+          timeout: 65000,
+        },
+      )
+      const finished = once(watcher, 'close')
+      const reports = createInterface({ input: watcher.stdout })
+      const lines = reports[Symbol.asyncIterator]()
+      let before: typeof w
+      try {
+        const baseline = await lines.next()
+        if (baseline.done) throw Error('Watcher failed to create baseline')
+        expect(JSON.parse(baseline.value)).toMatchObject({
+          verified: true,
+          items: 2,
+        })
+        before = await add(3)
+        const updated = await lines.next()
+        if (updated.done) throw Error('Watcher missed committed write')
+        expect(JSON.parse(updated.value)).toMatchObject({
+          verified: true,
+          items: 3,
+        })
+        expect((await finished)[0]).toBe(0)
+        expect(readdirSync(mirror)).toHaveLength(2)
+      } finally {
+        reports.close()
+        if (watcher.exitCode === null && watcher.signalCode === null)
+          watcher.kill()
+        await finished
+      }
       const lostAt = Date.now()
       const started = performance.now()
       // Only disposable synthetic data inside the directory created above.
@@ -177,6 +223,49 @@ it(
         dest,
       )
       expect(stale.body.ok && stale.body.workspace === null).toBe(true)
+      const fallbackMs = Math.round(performance.now() - started)
+      const complete = run('inspect', mirror, 0, '60')
+      expect(complete).toMatchObject({
+        verified: true,
+        items: 3,
+        overdue: false,
+      })
+      const restored = run('restore', join(mirror, complete.archive)).workspace
+      expect(restored !== fresh && restored !== code).toBe(true)
+      const next = await execute(
+        { action: 'login', code: restored, name, password: replacement },
+        '',
+        dest,
+      )
+      const full = next.body.ok && next.body.workspace
+      if (!full || !next.cookie) throw Error('Mirror login failed')
+      expect(full.pilot.locked).toBe(true)
+      expect(full.items).toHaveLength(3)
+      for (const original of before.items) {
+        const matches = full.items.filter((item) => item.id === original.id)
+        expect(matches).toHaveLength(1)
+        expect(matches[0]).toMatchObject({
+          title: original.title,
+          role: original.role,
+          evidence: original.evidence,
+          source: original.source,
+          state: 'expired',
+          granted: false,
+          confirmed: false,
+          shared: false,
+        })
+        expect(matches[0].history.slice(0, original.history.length)).toEqual(
+          original.history,
+        )
+      }
+      const oldSession = await execute(
+        { action: 'state' },
+        restored + created.cookie.slice(code.length),
+        dest,
+      )
+      expect(oldSession.body.ok && oldSession.body.workspace === null).toBe(
+        true,
+      )
       const resumed = await execute(
         {
           action: 'create',
@@ -185,20 +274,23 @@ it(
           source: 'Demo new',
           role: 'test',
           requestId: 'loss-new',
-          actorId: recovered.actor.id,
-          sessionTag: recovered.sessionTag,
+          actorId: full.actor.id,
+          sessionTag: full.sessionTag,
         },
-        login.cookie,
+        next.cookie,
         dest,
       )
-      expect(resumed.body.ok && resumed.body.workspace?.items.length).toBe(2)
+      expect(resumed.body.ok && resumed.body.workspace?.items.length).toBe(4)
       console.info(
         'Synthetic source loss',
         JSON.stringify({
           recoveryMs: Math.round(performance.now() - started),
           checkpointAgeAtLossMs: lostAt - safe.startedAt,
-          missingItems: gap.length,
-          recoveredItems: recovered.items.length,
+          fallbackMs,
+          fallbackMissing: gap.length,
+          mirrorAgeAtLossMs: lostAt - complete.startedAt,
+          recoveredItems: full.items.length,
+          missingItems: before.items.length - full.items.length,
         }),
       )
       truncateSync(join(archive, safe.archive), 24)

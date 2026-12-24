@@ -161,3 +161,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### Mốc 6 · Kiểm tra bản sao sau sự cố
 
 Đã có lệnh tạo thế hệ và kiểm tra ngoại tuyến cho bộ lập lịch. [Diễn tập mất kho](QA.md) khôi phục một phiếu cục bộ, phát hiện đúng hai phiếu thiếu và chặn phiên cũ. Vẫn cần lịch được phê duyệt, kho sao lưu độc lập, cảnh báo vận hành, kiểm tra mất dữ liệu từ xa và diễn tập tái lập các thay đổi sau bản sao trước khi chuyển người dùng.
+
+### Mốc 6 · Bản sao theo thay đổi
+
+Đã thử đối chiếu hai thư mục cục bộ. Bản theo dõi đã chụp xong phiếu cuối trước khi mất nguồn và phục hồi 3/3 phiếu, giữ nguyên lịch sử và đóng quyền cũ. Bản chính cũ vẫn thiếu hai phiếu. Chưa có dịch vụ theo dõi thường trực, kho vật lý độc lập, đối chiếu giao dịch phát sinh sau lần chụp cuối hay diễn tập Blob thật.

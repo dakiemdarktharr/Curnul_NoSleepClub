@@ -1,4 +1,4 @@
-// Operator-only, single run. A scheduler calls capture. Inspect never restores
+// Operator-only. A scheduler calls capture or runs watch. Inspect never restores
 // into a live workspace and never silently selects an older generation.
 import { execFile } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
@@ -58,6 +58,7 @@ async function invoke(op, file, nonce) {
       items,
       startedAt: data.startedAt,
       nonce: data.nonce,
+      capturedVersion: data.capturedVersion,
     }
   } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 3 })
@@ -66,12 +67,14 @@ async function invoke(op, file, nonce) {
 
 async function main() {
   if (
-    !['capture', 'inspect'].includes(action) ||
+    !['capture', 'inspect', 'watch'].includes(action) ||
     !['local', 'dev', 'prod'].includes(mode) ||
     !/^[a-f0-9]{20}$/.test(code ?? '') ||
     !root ||
     !isAbsolute(root) ||
-    extra.length
+    (action === 'watch'
+      ? extra.length < 1 || extra.length > 2
+      : extra.length > 0)
   )
     fail()
   const maxAge = process.env.CURNUL_DR_MAX_AGE_MINUTES
@@ -84,10 +87,15 @@ async function main() {
     !(await lstat(dir)).isDirectory()
   )
     fail()
-  if (action === 'capture' && mode === 'local') {
+  const pinned = await lstat(dir, { bigint: true })
+  let localRoot, pinnedSource
+  const rootPath = process.env.CURNUL_DR_DIR || join(homedir(), '.curnul-local')
+  if (action !== 'inspect' && mode === 'local') {
     const source = await realpath(
       process.env.CURNUL_DR_DIR || join(homedir(), '.curnul-local'),
     )
+    localRoot = source
+    pinnedSource = await lstat(join(source, code + '.sqlite'), { bigint: true })
     const nested = relative(source, dir)
     if (
       !nested ||
@@ -100,7 +108,31 @@ async function main() {
     .digest('hex')
     .slice(0, 24)
   const prefix = scope + '-'
-  if (action === 'capture') {
+  async function assertPaths() {
+    const current = await lstat(dir, { bigint: true })
+    if (
+      !current.isDirectory() ||
+      current.dev !== pinned.dev ||
+      current.ino !== pinned.ino ||
+      (await realpath(root)) !== dir
+    )
+      fail()
+    if (localRoot) {
+      if ((await realpath(rootPath)) !== localRoot) fail()
+      const live = await lstat(join(localRoot, code + '.sqlite'), {
+        bigint: true,
+      })
+      if (
+        !live.isFile() ||
+        live.nlink !== 1n ||
+        live.dev !== pinnedSource.dev ||
+        live.ino !== pinnedSource.ino
+      )
+        fail()
+    }
+  }
+  async function capture() {
+    await assertPaths()
     const nonce = randomBytes(12).toString('hex')
     const stageDir = await mkdtemp(join(dir, '.pending-'))
     const stage = join(stageDir, 'archive.curnul-backup')
@@ -119,12 +151,21 @@ async function main() {
         start > Date.now()
       )
         fail()
+      if (
+        mode !== 'local' &&
+        !/^[0-9a-f]{64}$/.test(original.capturedVersion ?? '')
+      )
+        fail()
+      await assertPaths()
       await link(stage, join(dir, name))
       result = {
         archive: name,
         verified: true,
         startedAt: start,
         elapsedMs: Date.now() - start,
+        ...(action === 'watch'
+          ? { capturedVersion: original.capturedVersion }
+          : {}),
         items: original.items,
         events: original.events,
         accounts: original.accounts,
@@ -132,7 +173,62 @@ async function main() {
     } finally {
       await rm(stageDir, { recursive: true, force: true, maxRetries: 3 })
     }
-    report(result)
+    return result
+  }
+  if (action === 'capture') return report(await capture())
+  if (action === 'watch') {
+    const [seconds, limit] = extra
+    if (
+      !/^[1-9][0-9]{0,4}$/.test(seconds) ||
+      Number(seconds) > 86400 ||
+      (limit !== undefined && !/^[1-9][0-9]{0,6}$/.test(limit)) ||
+      (maxAge !== undefined && Number(seconds) * 2 >= Number(maxAge) * 60) ||
+      !process.env.CURNUL_BACKUP_PASSPHRASE ||
+      process.env.CURNUL_BACKUP_PASSPHRASE.trim().length < 24 ||
+      process.env.CURNUL_BACKUP_PASSPHRASE.length > 256
+    )
+      fail()
+    const { observeSource } = await import('./watch-source.mjs')
+    const { watchLoop } = await import('./watch-loop.mjs')
+    const control = new AbortController()
+    const stop = () => control.abort()
+    process.on('SIGINT', stop)
+    process.on('SIGTERM', stop)
+    try {
+      let last
+      async function fingerprint(name) {
+        await assertPaths()
+        const file = await lstat(join(dir, name), { bigint: true })
+        if (!file.isFile()) fail()
+        return [file.dev, file.ino, file.size, file.mtimeNs, file.ctimeNs].join(
+          '/',
+        )
+      }
+      await watchLoop({
+        source: await observeSource(mode, code),
+        capture: async () => {
+          const result = await capture()
+          last = await fingerprint(result.archive)
+          return result
+        },
+        intact: async (name) => {
+          try {
+            return last === (await fingerprint(name))
+          } catch (error) {
+            if (error.code === 'ENOENT') return false
+            throw error
+          }
+        },
+        report,
+        signal: control.signal,
+        intervalMs: Number(seconds) * 1000,
+        maxAgeMs: maxAge ? Number(maxAge) * 60000 : undefined,
+        cycles: limit === undefined ? Infinity : Number(limit),
+      })
+    } finally {
+      process.off('SIGINT', stop)
+      process.off('SIGTERM', stop)
+    }
     return
   }
   const names = (await readdir(dir))

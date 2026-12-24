@@ -288,3 +288,11 @@ Chạy `npx vitest run tests/sourceLoss.test.ts --reporter=verbose` trên Node 2
 Lần chạy đơn lẻ ngày 24/12/2026 trên Windows ghi nhận 3.187 ms từ trước khi mô phỏng mất kho đến khi có thể ghi phiếu mới, gồm thời gian kiểm tra bản sao và đối chiếu. Bản dùng được bắt đầu chụp 9.537 ms trước sự cố. Khôi phục đúng 1 phiếu và nhận diện 2 phiếu thiếu so với danh mục đã biết. Các phiếu thiếu chưa được tái tạo. Không suy ra RTO hoặc RPO cam kết cho Vercel. Chưa đo thời gian con người phát hiện sự cố, cấp quyền và đối chiếu dữ liệu bên ngoài.
 
 Máy chủ Playwright dùng cổng loopback 43173, 4174, 4175, 4176 và 43180. Nếu cổng đang bận, không dùng lại máy chủ của ứng dụng khác.
+
+### Mốc 6 · Đối chiếu hai đích khi mất nguồn
+
+Bài thử hiện tại mở rộng ca một đích ở trên. Chạy `npx vitest run tests/sourceLoss.test.ts --reporter=verbose`. Một tiến trình riêng theo dõi SQLite trong ba lượt. Nó chụp khi có hai phiếu, phát hiện phiếu thứ ba và tạo thêm một thế hệ. Chờ xác minh hoàn tất trước khi xóa nguồn và làm hỏng bản mới nhất của đích chính. Phục hồi hai bản vào hai nhóm riêng. So từng mã, nội dung, vai trò và lịch sử, kiểm tra khóa chia sẻ, từ chối phiên cũ, rồi ghi một phiếu mới.
+
+Lần chạy đơn lẻ trên Windows ngày 24/12/2026 mất 6.465 ms cho cả hai lượt phục hồi và lần ghi mới. Bản chính còn dùng được bắt đầu chụp 19.165 ms trước sự cố và chỉ có 1/3 phiếu. Bản theo dõi bắt đầu chụp 3.289 ms trước sự cố, có 3/3 phiếu với mã duy nhất và mất 0 phiếu. Cả hai đích là thư mục tạm trên cùng máy. Đây là kết quả có điều kiện, chưa thử mất ổ đĩa, mất nguồn trước khi sao lưu xong hoặc Blob thật.
+
+Chạy `npx vitest run tests/watchLoop.test.ts tests/watchSource.test.ts tests/drBlob.test.ts` để kiểm tra giao dịch SQLite, tệp liên kết, khóa ghi ngắn và dài, lỗi nhà cung cấp giả lập, đổi phiên bản trong lần chụp, bản quá hạn và thay đổi đúng lượt cuối. Trên Windows không tạo được liên kết tượng trưng cho tệp thì dùng junction để thử từ chối đường dẫn.

@@ -167,3 +167,7 @@ Sau khi đủ 30 lượt, chủ nhóm có thể nhập một bảng kê tổng c
 ### Khi mất kho nguồn
 
 Xem [kiểm tra ngoại tuyến](BACKEND.md) và [diễn tập mất nguồn](QA.md). Lưu biên bản capture ngoài thư mục sao lưu. Đối chiếu kết quả inspect trước khi chọn bản và dùng verify cho từng tệp riêng. Nếu có cảnh báo, xác định thay đổi bị thiếu trước khi chuyển nhóm. Chưa cài lịch sao lưu hoặc truy cập Blob thật.
+
+### Theo dõi một đích sao lưu khác
+
+Xem [lệnh watch](BACKEND.md) và [ca mất nguồn hai đích](QA.md). Chạy bằng tiến trình vận hành được cấp quyền. Không có dịch vụ tự chạy trên máy hay Vercel. Chỉ chọn bản đã xác minh, đối chiếu trước khi chuyển nhóm. Không tự động ghép hai tập phiếu.

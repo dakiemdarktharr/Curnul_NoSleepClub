@@ -1,6 +1,7 @@
 // Operator only. Never accept an archive or path from an HTTP request.
 import { backup, DatabaseSync } from 'node:sqlite'
 import {
+  createHash,
   createCipheriv,
   createDecipheriv,
   randomBytes,
@@ -148,6 +149,7 @@ async function run(stage) {
   if (operation === 'backup') {
     const nonce=process.env.CURNUL_CHECKPOINT_NONCE
     const startedAt=Date.now()
+    let capturedVersion
     if (nonce !== undefined && !/^[0-9a-f]{24}$/.test(nonce)) fail('INVALID_INPUT')
     if (env === 'local') {
       const source = join(local, code + '.sqlite')
@@ -160,7 +162,7 @@ async function run(stage) {
       }
     } else {
       const { downloadWorkspace } = await import('../server/drBlob.ts')
-      await writeFile(stage, await downloadWorkspace(code, env), {
+      await writeFile(stage, await downloadWorkspace(code, env, tag => { capturedVersion=createHash('sha256').update(tag).digest('hex') }), {
         mode: 0o600,
         flag: 'wx',
       })
@@ -223,7 +225,7 @@ async function run(stage) {
     }
     if ((await stat(stage)).size > max - 576 * 1024) fail('CAPACITY')
     await publish(target, seal(bytes))
-    return nonce ? {...counts,startedAt,nonce} : counts
+    return nonce ? {...counts,startedAt,nonce,capturedVersion} : counts
   }
   // Verification authenticates the original environment and source, but
   // exercises the restore only inside the disposable staging directory.
