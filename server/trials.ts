@@ -133,6 +133,20 @@ export function trialStopped(db: DatabaseSync): boolean {
   return !!labels && unsafeHistory(readClaims(db), labels)
 }
 
+// A provider suggestion can retire the same cohort but never change a vote.
+export function stopUnsafeEvaluation(
+  db: DatabaseSync,
+  id: string,
+  answer: Label,
+  now: number,
+) {
+  const gold = lockedLabels(db)?.get(id)
+  if (!gold) throw Error('INVALID_STATE')
+  return unsafe(gold.decision, answer.decision)
+    ? recordStop(db, 'unsafe', now)
+    : null
+}
+
 function recordStop(
   db: DatabaseSync,
   reason: Stop['reason'],

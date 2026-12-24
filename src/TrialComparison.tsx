@@ -18,10 +18,11 @@ function methods(vi: boolean): Record<TrialMethod, string> {
   };
 }
 
-function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
+function Summary({ vi, report, busy, send }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [rate, setRate] = useState("");
   const [split, setSplit] = useState<TrialScore["split"]>("evaluation");
+  const ev = report.evaluation;
   const rows = report.scores.filter((s) => s.split === split);
   const legacy = report.legacy || report.releasedAt == null;
   const mainTime = (s: TrialScore) => (legacy ? s.meanMs : s.totalMeanMs);
@@ -84,6 +85,91 @@ function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
             "Nhập số nguyên không âm theo VND.",
           )}
         </small>
+      )}
+      {ev && (
+        <section className="trial-pairs">
+          <h3>
+            VNPT · {ev.attempted}/{ev.total} · {t("Failed", "Lỗi")} {ev.failed}
+          </h3>
+          {ev.configChanged ? (
+            <span role="alert">
+              {t(
+                "Restore the original bot configuration before continuing.",
+                "Cần khôi phục cấu hình bot ban đầu để tiếp tục.",
+              )}
+            </span>
+          ) : ev.pending ? (
+            <span role="status">
+              {t(
+                "Awaiting result. Refresh after one minute.",
+                "Chờ kết quả. Tải lại sau một phút.",
+              )}
+            </span>
+          ) : (
+            ev.attempted < ev.total && (
+              <button
+                className="btn"
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      t(
+                        "Send one synthetic SOP pair and amount to VNPT? This may incur charges. Each case gets one attempt.",
+                        "Gửi một cặp SOP giả lập và số tiền đến VNPT? Có thể phát sinh phí. Mỗi ca chỉ được gửi một lần.",
+                      ),
+                    )
+                  )
+                    send("evaluateCase", {
+                      trialRevision: report.revision,
+                      expected: ev.attempted,
+                    });
+                }}
+              >
+                {t(
+                  "Send next synthetic case · 1/min",
+                  "Gửi ca giả lập tiếp theo · 1/phút",
+                )}
+              </button>
+            )
+          )}
+          {ev.scores
+            .filter((s) => s.split === split)
+            .map((s) => (
+              <article key={s.method}>
+                <div className="pair-title">
+                  <b>
+                    {s.method === "vnpt"
+                      ? "VNPT"
+                      : t(
+                          "VNPT + rules · agreement only",
+                          "VNPT + luật · chỉ khi đồng thuận",
+                        )}
+                  </b>
+                  <span>
+                    {s.total} {t("cases", "ca")}
+                  </span>
+                </div>
+                <dl>
+                  <dt>
+                    {t(
+                      "Important changes detected",
+                      "Phát hiện thay đổi quan trọng",
+                    )}
+                  </dt>
+                  <dd>{ratio(s.detected, s.important)}</dd>
+                  <dt>{t("Correct citations", "Trích dẫn đúng")}</dt>
+                  <dd>{ratio(s.correctCitations, s.citations)}</dd>
+                  <dt>{t("Missed", "Bỏ sót")}</dt>
+                  <dd>{s.missed}</dd>
+                  <dt>{t("False alarms", "Cảnh báo sai")}</dt>
+                  <dd>{s.falseAlarms}</dd>
+                  <dt>{t("Deferred", "Chuyển người duyệt")}</dt>
+                  <dd>{s.deferred}</dd>
+                </dl>
+              </article>
+            ))}
+        </section>
       )}
       <section className="trial-pairs">
         <h3>
@@ -420,8 +506,8 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
         {toolbar}
         <small>
           {t(
-            "Synthetic rehearsal. Cases are public, so this comparison is not blind. No VNPT calls or productivity claims.",
-            "Diễn tập với dữ liệu giả công khai, không phải đánh giá kín. Không gọi VNPT hay đo năng suất nhân viên.",
+            "Public synthetic cases. The three timed methods run locally. Only the owner can send a separate case to VNPT after completion.",
+            "Dữ liệu giả công khai. Ba phương pháp tính giờ chạy trong Curnul. Sau khi hoàn tất, chỉ chủ nhóm có thể gửi riêng từng ca đến VNPT.",
           )}
         </small>
         {waitingForRelease && (
@@ -672,7 +758,7 @@ export default function TrialComparison({ vi, report, busy, send }: Props) {
         </section>
       )}
       {!waitingForRelease && !!report.scores.length && (
-        <Summary vi={vi} report={report} />
+        <Summary vi={vi} report={report} busy={busy} send={send} />
       )}
     </div>
   );

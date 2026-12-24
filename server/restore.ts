@@ -44,6 +44,7 @@ const known: Record<string, string> = {
   assessment_scores: 'revision at results manifest',
   // A stopped batch stays retired. No credential, free text or user ID is copied here.
   trial_stops: 'revision stopped reason completed',
+  vnpt_evaluation: 'revision case_id started decision clause config',
   trial_releases: 'revision released',
   trial_claims:
     'revision case_id arm actor token stage state started claimed submitted decision clause',
@@ -380,6 +381,7 @@ export async function resetForRestore(
       preserveTrialStop(db, tables, at)
       db.exec('DELETE FROM trial_claims')
     }
+    if (tables.has('vnpt_evaluation')) db.exec('DELETE FROM vnpt_evaluation')
     if (tables.has('trial_releases')) db.exec('DELETE FROM trial_releases')
     if (tables.has('assessment_votes')) retireVotes(db, at)
     expireWork(db, id, name, at)

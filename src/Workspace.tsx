@@ -368,6 +368,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const requestedPolicy = pilotEpoch.current;
       const refreshing = action === "state";
       const trialWrite = [
+        "evaluateCase",
         "releaseTrials",
         "stopTrials",
         "startTrial",
@@ -513,9 +514,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           if (
             trialWrite &&
             current &&
-            ["STALE_VERSION", "CONFLICT", "INVALID_STATE"].includes(
+            (["STALE_VERSION", "CONFLICT", "INVALID_STATE"].includes(
               result.error,
-            )
+            ) ||
+              (action === "evaluateCase" && result.error === "NOT_CONFIGURED"))
           ) {
             missingRecord =
               action === "stopTrials" ? "STOP_UNCONFIRMED" : "TRIAL_CHANGED";
@@ -869,7 +871,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           stale.current = false;
           refreshPending.current = false;
           void request("state").then((refreshed) => {
-            if (trialWrite && refreshed && trialStopped.current) return;
+            if (trialWrite && refreshed && trialStopped.current) {
+              channel.current?.postMessage("trial-stop");
+              return;
+            }
             if (
               uncertain &&
               mounted.current &&

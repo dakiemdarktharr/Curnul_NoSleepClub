@@ -29,8 +29,8 @@ function Results({ vi, scores }: { vi: boolean; scores: Score[] }) {
       <h2>{t("Results", "Kết quả")}</h2>
       <small>
         {t(
-          "Synthetic rehearsal against the locked labels. Timings cover local computation only. No VNPT calls or pilot measurements.",
-          "Diễn tập trên dữ liệu giả theo bộ nhãn đã khóa. Thời gian chỉ gồm tính toán cục bộ. Chưa gọi VNPT hay đo hiệu quả triển khai thực tế.",
+          "Synthetic rehearsal against the locked labels. Timings cover local computation only. This local score excludes VNPT and pilot results.",
+          "Diễn tập trên dữ liệu giả theo bộ nhãn đã khóa. Thời gian chỉ gồm tính toán cục bộ. Bảng này chỉ tính kết quả so văn bản và luật.",
         )}
       </small>
       <p>

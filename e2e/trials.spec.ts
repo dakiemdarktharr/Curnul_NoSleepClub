@@ -256,6 +256,65 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await expect(
       sibling.getByRole('heading', { name: 'Comparison summary' }),
     ).toBeVisible()
+    // The server is unconfigured. Exercise the opt-in UI with a local report
+    // fixture and intercept every dispatch before it can reach the server.
+    const sendCase = btn(sibling, 'Send next synthetic case · 1/min')
+    await expect(sendCase).toHaveCount(0)
+    const simulated = await owner('trialState')
+    let calls = 0
+    await sibling.route('**/api/workspace', async (route) => {
+      const payload = route.request().postDataJSON()
+      if (!['trialState', 'evaluateCase'].includes(payload.action))
+        return route.continue()
+      if (payload.action === 'evaluateCase') {
+        expect(Object.keys(payload).sort()).toEqual([
+          'action',
+          'actorId',
+          'expected',
+          'sessionTag',
+          'trialRevision',
+        ])
+        expect(payload.expected).toBe(0)
+        expect(payload.trialRevision).toBe(simulated.trial!.revision)
+        calls++
+      }
+      simulated.trial!.evaluation = {
+        attempted: calls ? 30 : 0,
+        total: 30,
+        failed: 0,
+        pending: false,
+        scores: calls
+          ? (['dev', 'evaluation'] as const).flatMap((split) =>
+              (['vnpt', 'hybrid'] as const).map((method) => ({
+                split,
+                method,
+                total: split === 'dev' ? 10 : 20,
+                important: 5,
+                detected: 4,
+                missed: 1,
+                falseAlarms: 0,
+                deferred: 1,
+                citations: 9,
+                correctCitations: 8,
+                unsafe: 0,
+              })),
+            )
+          : [],
+      }
+      await route.fulfill({ json: { ok: true, workspace: simulated } })
+    })
+    await btn(sibling, 'Refresh comparison').click()
+    sibling.once('dialog', (d) => d.dismiss())
+    await sendCase.click()
+    expect(calls).toBe(0)
+    sibling.once('dialog', (d) => d.accept())
+    await sendCase.click()
+    await expect(
+      sibling.getByText('VNPT + rules · agreement only'),
+    ).toBeVisible()
+    expect(calls).toBe(1)
+    await expect(sendCase).toHaveCount(0)
+    await sibling.unroute('**/api/workspace')
     const stopButton = btn(page, 'Stop comparison')
     await expect(stopButton).toBeDisabled()
     await page
@@ -264,8 +323,19 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     page.once('dialog', (d) => d.dismiss())
     await stopButton.click()
     expect((await owner('trialState')).trial!.scores).toHaveLength(6)
+    // Simulate a committed stop whose HTTP reply never arrives.
+    let dropped = false
+    await page.route('**/api/workspace', async (route) => {
+      if (route.request().postDataJSON().action !== 'stopTrials')
+        return route.continue()
+      const committed = await route.fetch()
+      expect(committed.status()).toBe(200)
+      dropped = true
+      await route.abort()
+    })
     page.once('dialog', (d) => d.accept())
     await stopButton.click()
+    await expect.poll(() => dropped).toBe(true)
     await expect(
       page.getByRole('heading', { name: 'Comparison stopped' }),
     ).toBeVisible()

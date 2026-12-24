@@ -334,3 +334,7 @@ Sau khi đã khai báo, chính người dùng gửi setAvailability với revisi
 ### K05 và K06 · Người duyệt trả lời lịch hẹn
 
 replySlot nhận id, booking, expected và response cùng phiên đã xác thực. Chỉ người được giao còn quyền mới được phản hồi trước giờ bắt đầu. Từ pending có thể chuyển sang accepted hoặc declined. Từ accepted chỉ được chuyển sang declined. Mã ca cũ và trạng thái cũ không thay đổi được lịch mới. Không nhận lý do hay nhận xét. Trả slotReplies cho chủ nhóm và người được giao trong phạm vi quyền xem. Chủ nhóm nhận thêm declinedSlots để loại giờ đã bị từ chối. Từ chối được dùng phần dung lượng dự phòng như thao tác hủy lịch, đồng ý dùng ngân sách ghi thông thường.
+
+### Đánh giá VNPT có giới hạn
+
+Xem [quy trình vận hành](VNPT.md). `evaluateCase` chỉ nhận ràng buộc phiên, trialRevision và expected là số lượt đã giữ. Hai giao dịch tách bởi lần gọi bên ngoài. Kiểm tra lại phiên, chủ nhóm, cấu hình và trạng thái lô trước khi ghi nhãn. Bảng vnpt_evaluation chỉ lưu phiên bản, mã ca, thời điểm, trạng thái hoặc quyết định, điều khoản và dấu nhận diện cấu hình. Khi phục hồi sang nhóm mới, xóa các lượt cùng bộ bấm giờ và giữ cờ dừng. Nhóm mới phải có phê duyệt và hạn mức riêng.

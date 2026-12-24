@@ -72,7 +72,14 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access, storageUsage } from "./storage.js";
 import { initWork, snapshot, work, unpublishDeparting } from "./work.js";
-import { analyzeVnptSample, vnptConfigured } from "./vnpt.js";
+import { stopUnsafeEvaluation } from "./trials.js";
+import {
+  evaluation,
+  evaluationConfig,
+  reserveEvaluation,
+  finishEvaluation,
+} from "./evaluation.js";
+import { analyzeVnptCase, analyzeVnptSample, vnptConfigured } from "./vnpt.js";
 import type { Actor } from "../shared/work.js";
 import type { ResponseData, WorkspaceData } from "../shared/session.js";
 
@@ -352,6 +359,9 @@ export async function execute(
     // The workspace queue and connection are released while the provider runs.
     fetched = await fetchFeeds(release);
   }
+  const mayEvaluate = () =>
+    allowedAI(code) && process.env.VNPT_EVALUATION_ENABLED === "true";
+  let ticket: ReturnType<typeof reserveEvaluation> | undefined;
   let demotion = false;
   const result = await access<Result>(
     code,
@@ -544,6 +554,7 @@ export async function execute(
       if (
         [
           "trialState",
+          "evaluateCase",
           "releaseTrials",
           "stopTrials",
           "startTrial",
@@ -553,11 +564,32 @@ export async function execute(
       ) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
+        if (a === "evaluateCase") {
+          if (user.role !== "owner") return fail("FORBIDDEN");
+          if (!mayEvaluate()) return fail("NOT_CONFIGURED");
+        }
         const assessment = review(db, user, { action: "assessment" });
         if (!assessment.locked) return fail("INVALID_STATE");
         const writes = () => db.prepare("SELECT total_changes() AS n").get()!.n;
         const before = writes();
-        const trial = trials(db, user, input);
+        const trial = trials(
+          db,
+          user,
+          a === "evaluateCase" ? { action: "trialState" } : input,
+        );
+        if (a === "evaluateCase") {
+          if (trial.stopped || !trial.scores.length)
+            return fail("INVALID_STATE");
+          ticket = reserveEvaluation(db, trial, input, now);
+          log(db, user.name, "analyze", "evaluation");
+        } else if (
+          user.role === "owner" &&
+          !trial.stopped &&
+          trial.scores.length &&
+          mayEvaluate()
+        ) {
+          trial.evaluation = evaluation(db, trial, now);
+        }
         if (writes() !== before) {
           if (trial.stopped)
             log(
@@ -1075,6 +1107,50 @@ export async function execute(
       fail("UNAUTHORIZED");
     throw e;
   });
+  if (a === "evaluateCase" && result.body.ok) {
+    const reserved = ticket;
+    if (!reserved || !mayEvaluate() || reserved.config !== evaluationConfig())
+      return fail("NOT_CONFIGURED");
+    const output = await analyzeVnptCase(reserved.id);
+    // Only persist a bounded label. Re-check the original principal and batch
+    // after network I/O, then obtain a fresh, authorized report.
+    await access(
+      code,
+      false,
+      async (db) => {
+        const now = Date.now();
+        const actor = sessionActor(db, cookie, now);
+        if (!actor) return fail("UNAUTHORIZED");
+        checkBinding(actor, cookie, input);
+        if (actor.role !== "owner") return fail("FORBIDDEN");
+        if (!mayEvaluate()) return fail("NOT_CONFIGURED");
+        const current = trials(db, actor, { action: "trialState" });
+        if (
+          current.stopped ||
+          !current.scores.length ||
+          current.revision !== reserved.revision
+        )
+          return fail("INVALID_STATE");
+        finishEvaluation(db, reserved, output.ok ? output.label : null, now);
+        if (output.ok) {
+          const stop = stopUnsafeEvaluation(db, reserved.id, output.label, now);
+          if (stop) log(db, "system", "stopTrials", JSON.stringify(stop));
+        }
+      },
+      dir,
+      true,
+      true,
+    );
+    return execute(
+      {
+        action: "trialState",
+        actorId: input.actorId,
+        sessionTag: input.sessionTag,
+      },
+      cookie,
+      dir,
+    );
+  }
   if (a === "analyze" && result.body.ok) {
     const analysis = await analyzeVnptSample();
     if (!analysis.ok)

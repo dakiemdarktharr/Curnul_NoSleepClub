@@ -155,3 +155,7 @@ Mở Đóng góp rồi mở Phản hồi lịch duyệt. Chọn một dòng đ�
 ### Báo cáo so sánh SOP theo hồ sơ
 
 Trong Đánh giá SOP, mở so sánh có tính giờ. Sau khi hoàn tất cả ba lượt trên 30 hồ sơ, xem hai thẻ so với thủ công. Chọn riêng bộ đánh giá hoặc phát triển. Xem [quy ước đo](VNPT.md) trước khi đọc mức giảm. Không suy ra hiệu quả VNPT từ số đo của luật và so văn bản.
+
+### Kiểm tra trước khi cấp kết nối VNPT
+
+Đọc [VNPT](VNPT.md). Hai cờ đều tắt mặc định. Không đặt khóa trên máy khách. Khi chưa có tài liệu và hạn mức đã duyệt, chạy bộ kiểm thử mô phỏng trong [QA](QA.md). Việc nhận gợi ý từ bot tách khỏi ba lượt duyệt tính giờ.

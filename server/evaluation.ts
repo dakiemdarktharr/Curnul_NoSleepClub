@@ -1,0 +1,141 @@
+import { createHash } from 'node:crypto'
+import type { DatabaseSync } from 'node:sqlite'
+import type { TrialReport } from '../shared/trials.js'
+import type { Label } from '../shared/assessment.js'
+import { cases } from './cases.js'
+import { lockedLabels } from './assessment.js'
+import { evaluationScores } from './evaluationScores.js'
+
+// Pin the template and bot selection, never bearer credentials. Bump this
+// revision when changing the evaluation prompt or agreement rubric.
+export function evaluationConfig() {
+  return createHash('sha256')
+    .update(
+      JSON.stringify([
+        'sop-evaluation-v1',
+        process.env.VNPT_SMARTBOT_CONTRACT,
+        process.env.VNPT_BOT_ID,
+        process.env.VNPT_EVALUATION_VERSION,
+      ]),
+    )
+    .digest('hex')
+}
+
+// Commit before dispatch. A lost connection consumes the attempt, never a
+// second paid request. An expired pending row is scored as a deferral.
+export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
+  const rows = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='vnpt_evaluation'",
+    )
+    .get()
+    ? db
+        .prepare('SELECT * FROM vnpt_evaluation WHERE revision=?')
+        .all(trial.revision)
+    : []
+  const config = evaluationConfig()
+  const changed = rows.some((row) => row.config !== config)
+  const labels = new Map<string, Label | null>()
+  let failed = 0,
+    pending = false
+  for (const row of rows) {
+    const id = String(row.case_id)
+    if (!cases.some((c) => c.id === id)) throw Error('INVALID_STATE')
+    if (row.decision === 'pending' && Number(row.started) + 60000 > now) {
+      pending = true
+      continue
+    }
+    if (row.decision === 'pending' || row.decision === 'failed') {
+      failed++
+      labels.set(id, null)
+    } else
+      labels.set(id, {
+        decision: row.decision as Label['decision'],
+        clause: Number(row.clause),
+      })
+  }
+  return {
+    ...(changed ? { configChanged: true } : {}),
+    attempted: rows.length,
+    total: cases.length,
+    failed,
+    pending,
+    scores:
+      !changed && labels.size === cases.length
+        ? evaluationScores(lockedLabels(db)!, labels)
+        : [],
+  }
+}
+
+export function reserveEvaluation(
+  db: DatabaseSync,
+  trial: TrialReport,
+  input: Record<string, unknown>,
+  now: number,
+) {
+  if (
+    Object.keys(input).some(
+      (k) =>
+        ![
+          'action',
+          'actorId',
+          'sessionTag',
+          'trialRevision',
+          'expected',
+        ].includes(k),
+    )
+  )
+    throw Error('INVALID_INPUT')
+  const current = evaluation(db, trial, now)
+  if (current.configChanged) throw Error('NOT_CONFIGURED')
+  if (
+    input.trialRevision !== trial.revision ||
+    input.expected !== current.attempted ||
+    current.attempted >= cases.length
+  )
+    throw Error('CONFLICT')
+  if (
+    current.pending ||
+    db
+      .prepare("SELECT 1 FROM auth_log WHERE action='analyze' AND at>?")
+      .get(new Date(now - 60000).toISOString())
+  )
+    throw Error('RATE_LIMITED')
+  db.exec(`CREATE TABLE IF NOT EXISTS vnpt_evaluation (
+    revision TEXT NOT NULL, case_id TEXT NOT NULL, started INTEGER NOT NULL,
+    decision TEXT NOT NULL CHECK(decision IN ('pending','failed','changed','same','uncertain')),
+    clause INTEGER, config TEXT NOT NULL, PRIMARY KEY(revision,case_id)
+  ) STRICT`)
+  const id = cases[current.attempted].id
+  const config = evaluationConfig()
+  db.prepare("INSERT INTO vnpt_evaluation VALUES (?,?,?,'pending',NULL,?)").run(
+    trial.revision,
+    id,
+    now,
+    config,
+  )
+  return { id, started: now, revision: trial.revision, config }
+}
+
+export function finishEvaluation(
+  db: DatabaseSync,
+  ticket: ReturnType<typeof reserveEvaluation>,
+  label: Label | null,
+  now: number,
+) {
+  if (ticket.config !== evaluationConfig()) throw Error('NOT_CONFIGURED')
+  if (now < ticket.started || now >= ticket.started + 60000)
+    throw Error('CONFLICT')
+  const changed = db
+    .prepare(
+      "UPDATE vnpt_evaluation SET decision=?,clause=? WHERE revision=? AND case_id=? AND started=? AND decision='pending'",
+    )
+    .run(
+      label?.decision ?? 'failed',
+      label?.clause ?? null,
+      ticket.revision,
+      ticket.id,
+      ticket.started,
+    )
+  if (!changed.changes) throw Error('CONFLICT')
+}

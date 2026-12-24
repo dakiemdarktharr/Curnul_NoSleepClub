@@ -7,7 +7,9 @@ export async function sendWorkspace(
   const { action, requestId } = payload;
   const body = JSON.stringify(payload);
   const signal = AbortSignal.timeout(
-    action === "analyze" || action === "pullFeeds" ? 60000 : 30000,
+    action === "evaluateCase" || action === "analyze" || action === "pullFeeds"
+      ? 60000
+      : 30000,
   );
   for (let attempt = 0; ; attempt++) {
     const res = await fetch("/api/workspace", {

@@ -272,3 +272,7 @@ Thử trong slotReplies.test.ts, dr.test.ts và scope.spec.ts. Phân biệt ngư
 ### Mốc 4 · Đối chiếu theo từng hồ sơ
 
 Chạy `npx vitest run tests/pairedTrial.test.ts tests/trialMetrics.test.ts tests/trials.test.ts` và `npm run e2e -- e2e/trials.spec.ts`. Kiểm tra đủ 90 quyết định trước khi thấy số liệu. Đổi giữa 20 ca đánh giá và 10 ca phát triển. Với từng phương pháp hỗ trợ, tổng số ca nhanh hơn, bằng nhau và chậm hơn phải bằng cỡ tập đang xem. Kiểm tra ca đảo thứ tự, sai điều khoản, hai cách lấy trung vị, mẫu số bằng 0 và lô cũ thiếu mốc mở hàng đợi. Dừng lô phải ẩn báo cáo.
+
+### Mốc 4 · Đánh giá VNPT bằng phản hồi mô phỏng
+
+Chạy `npx vitest run tests/vnpt.test.ts tests/vnptCase.test.ts tests/vnptTrial.test.ts tests/evaluationScores.test.ts`. Kiểm tra 89 và 90 quyết định, chủ nhóm và người duyệt, sai cấu hình, đổi phiên bản bot, hai lần gửi cùng chỉ số, chờ 60 giây, lỗi nhà cung cấp, đăng xuất và dừng trong lúc chờ. Ca nguy hiểm phải dừng lô. Chạy bản dựng mới trước `npm run e2e -- e2e/trials.spec.ts`. Trình duyệt mô phỏng hộp thoại gửi riêng, sau đó làm mất phản hồi của một lệnh dừng đã ghi và kiểm tra tab còn lại ẩn điểm.

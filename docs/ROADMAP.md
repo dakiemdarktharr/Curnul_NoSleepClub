@@ -156,4 +156,4 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 
 ### Bằng chứng diễn tập mốc 4
 
-[So sánh trên cùng hồ sơ](VNPT.md) đã hỗ trợ ba phương pháp thủ công, so văn bản và luật. Phân tích riêng tốc độ và hai chiều thay đổi độ đúng trên từng tập. Còn thiếu hai nhánh VNPT, bộ kín độc lập và kết quả do nghiệp vụ xác nhận.
+[So sánh trên cùng hồ sơ](VNPT.md) đã hỗ trợ ba phương pháp thủ công, so văn bản và luật. Phân tích riêng tốc độ và hai chiều thay đổi độ đúng trên từng tập. Đã thử hai nhánh VNPT và VNPT kết hợp luật bằng phản hồi mô phỏng sau 90 quyết định. Còn thiếu kết nối thật, OCR, đo thời gian và chi phí VNPT, bộ kín độc lập và kết quả do nghiệp vụ xác nhận.

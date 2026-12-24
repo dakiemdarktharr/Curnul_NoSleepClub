@@ -1,6 +1,6 @@
 # Kết nối VNPT cho bài thử quy trình đối soát
 
-**Mặc định tắt.** Máy chủ đã có mã gửi yêu cầu HTTPS cho một bài thử cố định. Đã thử với phản hồi giả lập. Chưa xác nhận được địa chỉ SmartBot, cách xác thực hay cấu trúc phản hồi do ban tổ chức cấp. Chưa gọi VNPT, chưa đo độ chính xác và chưa tích hợp OCR. Không dùng kết quả mẫu để tuyên bố đạt tiêu chí tích hợp AI.
+**Mặc định tắt.** Máy chủ đã có mã gửi yêu cầu HTTPS cho một bài thử cố định và từng cặp SOP công khai. Đã thử với phản hồi giả lập. Chưa xác nhận được địa chỉ SmartBot, cách xác thực hay cấu trúc phản hồi do ban tổ chức cấp. Chưa gọi VNPT, chưa đo độ chính xác và chưa tích hợp OCR. Không dùng kết quả mẫu để tuyên bố đạt tiêu chí tích hợp AI.
 
 ## Nguồn kiểm tra ngày 24/12/2026
 
@@ -47,7 +47,7 @@ Mở [workspace](https://curnul.vercel.app/#workspace) và chọn **Đánh giá 
 4. Khi đủ 30 kết luận, chủ nhóm xác nhận khóa một lần cho phiên bản này. Máy chủ lưu bộ tình huống, nhãn và điểm trong cùng giao dịch. Không có thao tác mở khóa trên giao diện. Khi thay tiêu chí, tăng phiên bản trong `server/cases.ts`. Không sửa kết quả cũ.
 5. So văn bản đánh dấu dòng đầu tiên thay đổi. Bộ luật chỉ đọc một số mẫu câu tiếng Việt về ngưỡng và ngoại lệ. Gặp ký tự mờ hoặc trang bị thiếu sẽ chuyển người xét. Đây là mô phỏng lỗi đầu vào, chưa xử lý ảnh hay tệp ngân hàng.
 
-Báo riêng từng phần. Mẫu số phát hiện là mọi trường hợp tham chiếu đổi quyết định, kể cả khi máy chuyển người xét. Báo động sai là ca tham chiếu giữ nguyên nhưng máy báo đổi. Ca chưa đủ căn cứ có cột riêng cho kết luận dứt khoát. Độ đúng trích dẫn là số mã điều khoản khớp chia cho số dự đoán có trích dẫn, chưa đánh giá chất lượng diễn giải. Mẫu số bằng không hiển thị gạch ngang. Thời gian chỉ tính hàm dự đoán trong một lần chạy, không đo mạng, chi phí, thời gian chờ hay năng suất con người. Chưa so sánh AI và AI kết hợp luật.
+Báo riêng từng phần. Mẫu số phát hiện là mọi trường hợp tham chiếu đổi quyết định, kể cả khi máy chuyển người xét. Báo động sai là ca tham chiếu giữ nguyên nhưng máy báo đổi. Ca chưa đủ căn cứ có cột riêng cho kết luận dứt khoát. Độ đúng trích dẫn là số mã điều khoản khớp chia cho số dự đoán có trích dẫn, chưa đánh giá chất lượng diễn giải. Mẫu số bằng không hiển thị gạch ngang. Thời gian chỉ tính hàm dự đoán trong một lần chạy, không đo mạng, chi phí, thời gian chờ hay năng suất con người. Hai nhánh bot và bot kết hợp luật được diễn tập riêng bằng phản hồi mô phỏng.
 
 ## So sánh có tính giờ trên cùng hồ sơ
 
@@ -57,3 +57,14 @@ Phần này đo lượt xử lý của người tham gia, tách riêng phép đo
 - Mức giảm dùng cho mục tiêu 25% là 1 trừ tỷ số giữa trung vị tổng thời gian có hỗ trợ và trung vị thủ công. Mẫu số bằng 0 thì không tính.
 - Thời gian tiết kiệm mỗi cặp lấy trung vị của các hiệu số thủ công trừ có hỗ trợ. Hai chỉ số có thể trái dấu. Không thay thế chỉ số này cho mục tiêu 25%.
 - Lô cũ thiếu mốc mở chỉ so độ đúng ở thẻ ghép cặp. Thứ tự nhận, nhân lực và thời gian chờ ảnh hưởng tới phép đo. Đây là diễn tập trên dữ liệu công khai, chưa đủ bằng chứng kết luận tác động của AI.
+
+## Đánh giá bot sau 90 quyết định
+
+Chỉ bật khi đội đã xác minh tài liệu, được phép gửi đúng bộ giả lập và có hạn mức cho tối đa 30 lần gọi riêng. Ngoài cấu hình mẫu, cần đặt `VNPT_EVALUATION_ENABLED=true` trên máy chủ. Nên đặt `VNPT_EVALUATION_VERSION` theo phiên bản bot và cấu hình mô hình đã duyệt. Đây là biến nội bộ. Đổi biến này, mẫu hợp đồng hoặc mã bot trong lúc chạy sẽ khóa phần đánh giá cho đến khi khôi phục cấu hình. Không phát hiện được thay đổi ngầm phía nhà cung cấp.
+
+- Mở Đánh giá SOP → So sánh có tính giờ sau khi đủ 90 quyết định. Chỉ chủ nhóm trong đúng workspace được cấu hình mới thấy nút gửi. Xác nhận từng lần. Dùng chung giới hạn một lượt mỗi 60 giây với câu hỏi mẫu. Không có gửi nền hoặc tự thử lại.
+- Máy chủ chọn theo thứ tự cố định từ 30 cặp công khai, gửi hai phiên bản và số tiền với hướng dẫn. Không nhận câu hỏi tùy ý, mã ca, nhãn, kết quả hoặc địa chỉ từ trình duyệt. Phản hồi ở đường dẫn cấu hình phải là đối tượng gồm đúng decision (changed, same, uncertain) và clause (1, 2, 3), hoặc chuỗi JSON tương ứng. Đó là định dạng Curnul yêu cầu qua lời nhắc, chưa được hãng xác nhận.
+- Ghi giữ lượt trước khi gọi. Lỗi, phản hồi sai định dạng và lượt mất kết quả sau 60 giây đều tính là chuyển người xét. Tải lại để đối chiếu khi mất mạng. Một lượt đã giữ có thể chưa đến nhà cung cấp. Số lượt không dùng để lập hóa đơn.
+- Khi đủ 30 lượt đã kết thúc, xem riêng 10 ca phát triển và 20 ca đánh giá. Nhánh VNPT dùng câu trả lời dứt khoát. Nhánh kết hợp chỉ dùng khi luật cũng khớp cả quyết định và điều khoản. Hai nhánh dùng chung một phản hồi. Bất định hoặc bất đồng chuyển người xét. Ca chuyển vẫn tính trong mẫu số phát hiện nếu đáp án là thay đổi. Chỉ dự đoán dứt khoát có mẫu số trích dẫn.
+- Nếu bot bỏ qua thay đổi bằng kết luận giữ nguyên, hoặc kết luận dứt khoát trên nhãn bất định, dừng toàn lô và ẩn điểm. Không dùng luồng này để tự động duyệt phiếu. Khi cần dừng thủ công, dùng nút dừng lô và tắt cờ triển khai. Yêu cầu đã gửi có thể vẫn tới nhà cung cấp.
+- Đã thử với fetch giả lập. Chưa đo thời gian thực, chi phí, độ đúng của VNPT, tác động đến con người hay OCR.

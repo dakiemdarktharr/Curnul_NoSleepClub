@@ -41,7 +41,28 @@ export type TrialScore = {
   p90Ms: number | null
 }
 export type TrialStopReason = 'critical' | 'privacy' | 'duplicate' | 'unsafe'
+export type EvaluationScore = {
+  method: 'vnpt' | 'hybrid'
+  split: Case['split']
+  total: number
+  important: number
+  detected: number
+  missed: number
+  falseAlarms: number
+  deferred: number
+  citations: number
+  correctCitations: number
+  unsafe: number
+}
 export type TrialReport = {
+  evaluation?: {
+    configChanged?: boolean
+    attempted: number
+    total: number
+    failed: number
+    pending: boolean
+    scores: EvaluationScore[]
+  }
   canStop: boolean
   stopped?: { at: number; reason?: TrialStopReason }
   sequence: number
