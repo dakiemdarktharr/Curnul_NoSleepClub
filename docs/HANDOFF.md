@@ -303,3 +303,7 @@ Xác nhận chỉ cho biết tác giả đã kiểm tra cảnh báo. Không dùn
 ## K06 · Hạn kiểm tra cảnh báo
 
 Mở danh sách phiên bản bị cảnh báo, chọn “Giao tác giả” rồi chọn không đặt hạn hoặc 24, 48, 72 giờ. Hạn tính theo giờ liên tục, kể cả cuối tuần. Cả hai bên thấy giờ Việt Nam (UTC+7). Phiên bản có hạn sớm nhất đứng đầu. Chọn “Quá hạn” để lọc, “Tất cả” để quay lại. Hết hạn vẫn kiểm tra được. Để đổi hạn, chủ nhóm mở lại rồi giao lần nữa.
+
+## Một tài khoản demo, nhiều không gian
+
+Trang chủ và #demo mở hồ sơ Gia Bình. Lịch mặc định gộp đóng góp của Bình từ năm không gian, loại phiếu bị từ chối. Tên, chức vụ và thành viên đều là dữ liệu mẫu. Chọn ngày hoặc lọc theo không gian để xem từng hoạt động. Nhấn thẻ để vào Folio, Atlas, Pixel Studio, NoSleep Club hoặc Northstar Bank. Ở công ty, mở Hàng đợi duyệt, chọn phiếu của Minh An, giao Lan Chi rồi tải lại để kiểm tra. Muốn tự duyệt phiếu của An, thu hồi phân công trước. Với phiếu của chính Bình, chỉ thử được quyết định của một người khác qua mô phỏng. Mở #workspace để thử phân quyền máy chủ bằng các tài khoản riêng.

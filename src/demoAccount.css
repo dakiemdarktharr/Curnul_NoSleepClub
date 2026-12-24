@@ -1,0 +1,392 @@
+.demo-account header .join-space.btn {
+  order: 0;
+  margin: 0;
+  white-space: nowrap;
+}
+.demo-account header .locale {
+  margin-left: auto;
+}
+.acct-back,
+.account-title,
+.scope-line,
+.manager-count,
+.space-total,
+.account-faces,
+.my-entry {
+  display: flex;
+  align-items: center;
+}
+.acct-back {
+  font-size: 14px;
+  color: var(--snow);
+  gap: 8px;
+  min-width: 0;
+}
+.acct-back img {
+  filter: brightness(0) saturate(100%) invert(63%) sepia(89%) saturate(2176%)
+    hue-rotate(330deg) brightness(102%);
+}
+.shell .back-account:hover,
+.acct-back:hover {
+  color: var(--tangerine);
+}
+.account-title {
+  gap: 14px;
+  margin-bottom: 22px;
+}
+.account-title h1 {
+  font-size: clamp(30px, 3.35vw, 54px);
+  font-weight: 520;
+  letter-spacing: -0.06em;
+}
+.account-title span,
+.demo-account .profile span {
+  border: 1px solid #655047;
+  color: #ffad88;
+  font-size: 12px;
+  padding: 4px 9px;
+  border-radius: 20px;
+}
+.demo-account .profile span {
+  margin-left: auto;
+}
+.personal-grid.dash-grid {
+  grid-template-areas: "terrain manager";
+  grid-template-columns: minmax(0, 2.35fr) minmax(245px, 1fr);
+}
+.personal-grid .heatcard .tools {
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.personal-grid .heatcard .terrain {
+  margin-block: auto;
+}
+.personal-grid .heatcard .calendar-facts {
+  margin-top: 23px;
+}
+.manage-card,
+.owned-spaces button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  min-width: 0;
+  border-radius: 23px 23px 23px 4px;
+  padding: clamp(16px, 1.6vw, 26px);
+  color: #19171a;
+  transition: filter 0.18s;
+}
+.manage-card:hover,
+.owned-spaces button:hover {
+  filter: brightness(1.09);
+}
+.manage-card {
+  grid-area: manager;
+  background: var(--tangerine);
+  justify-content: flex-start;
+}
+.scope-line {
+  gap: 7px;
+  font-size: 13px;
+  font-weight: 540;
+}
+.scope-line svg:last-child {
+  margin-left: auto;
+}
+.manage-card strong {
+  font-size: clamp(34px, 3.35vw, 56px);
+  font-weight: 530;
+  letter-spacing: -0.065em;
+  line-height: 1.01;
+  max-width: 9ch;
+  margin: 22px 0 12px;
+}
+.manager-role {
+  font-weight: 520;
+  font-size: 14px;
+}
+.account-faces svg {
+  outline: 2px solid #18171a;
+  border-radius: 50%;
+}
+.account-faces svg + svg {
+  margin-left: -7px;
+}
+.manage-card .account-faces {
+  margin-top: auto;
+  padding: 28px 0 18px;
+}
+.manager-count {
+  gap: 14px;
+  font-size: 15px;
+  font-weight: 530;
+  border-top: 1px solid #25181160;
+  padding-top: 12px;
+}
+.manager-count b,
+.space-total b {
+  font-size: clamp(38px, 3.9vw, 66px);
+  font-weight: 430;
+  letter-spacing: -0.08em;
+  line-height: 1;
+}
+.owned-spaces {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: clamp(10px, 1vw, 17px);
+  margin: clamp(10px, 1vw, 17px) 0;
+}
+.owned-spaces strong {
+  font-size: clamp(21px, 1.85vw, 30px);
+  margin: 10px 0 20px;
+  font-weight: 540;
+  letter-spacing: -0.055em;
+}
+.space-total {
+  margin-top: auto;
+  justify-content: space-between;
+  gap: 7px;
+}
+.space-months {
+  display: flex;
+  height: 36px;
+  align-items: end;
+  gap: 3px;
+  width: 48%;
+  max-width: 98px;
+}
+.space-months i {
+  background: #19181a;
+  flex: 1;
+  min-width: 1px;
+  border-radius: 4px;
+}
+.my-ledger {
+  background: var(--surface);
+  border-radius: 18px;
+  padding: 20px;
+  scroll-margin: 12px;
+}
+.my-ledger .between {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+}
+.my-ledger h2 {
+  font-size: 18px;
+  font-weight: 540;
+  letter-spacing: -0.04em;
+}
+.my-entry {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 140px 115px 18px;
+  width: 100%;
+  gap: 16px;
+  padding: 16px 0;
+  color: var(--fog);
+  border-top: 1px solid var(--rule);
+  font-size: 13px;
+  text-align: left;
+}
+.my-entry strong {
+  color: var(--snow);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+.my-entry:hover strong {
+  color: var(--tangerine);
+}
+.my-entry time {
+  font-variant-numeric: tabular-nums;
+}
+.my-ledger .link {
+  padding: 10px 0 0;
+}
+@media (max-width: 1150px) {
+  .space-total .account-faces svg {
+    width: 24px;
+    height: 24px;
+  }
+  .owned-spaces button {
+    padding: 14px;
+  }
+  .scope-line {
+    font-size: 12px;
+  }
+  .personal-grid.dash-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(220px, 1fr);
+  }
+}
+@media (max-width: 800px) {
+  .owned-spaces {
+    grid-template-columns: 1fr 1fr;
+  }
+  .my-entry {
+    grid-template-columns: 42px minmax(0, 1fr) 115px 18px;
+    gap: 9px;
+  }
+  .my-entry span:nth-of-type(2) {
+    display: none;
+  }
+}
+@media (max-width: 680px) {
+  .personal-grid.dash-grid {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "terrain" "manager";
+  }
+  .manage-card {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px 12px;
+    align-items: center;
+  }
+  .manage-card .scope-line {
+    grid-column: 1/-1;
+  }
+  .manage-card strong {
+    font-size: 26px;
+    max-width: none;
+    margin: 4px 0;
+  }
+  .manage-card .account-faces {
+    grid-column: 1;
+    grid-row: 4;
+    padding: 4px 0 0;
+  }
+  .manage-card .account-faces svg {
+    width: 25px;
+    height: 25px;
+  }
+  .manager-role {
+    grid-column: 1;
+    font-size: 13px;
+  }
+  .manager-count {
+    grid-column: 2;
+    grid-row: 2/5;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    padding: 0;
+    border: none;
+  }
+  .manager-count b {
+    font-size: 50px;
+  }
+  .my-entry {
+    grid-template-columns: 40px minmax(0, 1fr) 16px;
+    gap: 5px 8px;
+  }
+  .my-entry span:first-of-type {
+    grid-column: 2;
+    font-size: 12px;
+  }
+  .my-entry svg {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .my-ledger {
+    padding: 15px;
+  }
+  .owned-spaces button {
+    padding: 12px;
+    border-radius: 16px 16px 16px 4px;
+  }
+  .owned-spaces .scope-line {
+    font-size: 11px;
+    gap: 5px;
+  }
+  .owned-spaces .scope-line svg:last-child {
+    display: none;
+  }
+  .owned-spaces strong {
+    font-size: 20px;
+    margin: 10px 0 14px;
+  }
+  .demo-account header .join-space.btn {
+    padding: 7px 9px;
+    font-size: 12px;
+  }
+  .account-title svg {
+    width: 44px;
+    height: 44px;
+  }
+  .account-title {
+    margin-bottom: 16px;
+  }
+  .space-months {
+    gap: 2px;
+    height: 27px;
+  }
+  .space-total .account-faces svg {
+    width: 21px;
+    height: 21px;
+  }
+  .space-total b {
+    font-size: 34px;
+  }
+}
+@media (max-width: 450px) {
+  .acct-back img {
+    display: none;
+  }
+  .acct-back {
+    font-size: 12px;
+  }
+  .demo-account header {
+    gap: 6px;
+    padding-inline: 10px;
+  }
+  .demo-account header .locale {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .demo-account header .join-space svg {
+    display: none;
+  }
+  .owned-spaces button {
+    padding: 11px;
+  }
+  .owned-spaces strong {
+    font-size: 18px;
+  }
+  .space-total .account-faces svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+.shell .manager-chip {
+  font-size: 12px;
+  color: #ffaf8d;
+  white-space: nowrap;
+}
+.shell .title-line:has(.manager-chip) {
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+.manager-assign {
+  border-radius: 12px;
+  background: #f4eee4;
+  padding: 12px;
+  display: flex;
+  align-items: end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.manager-assign label {
+  flex: 1 1 160px;
+}
+.manager-assign select {
+  width: 100%;
+}
+.demo-account dialog h3 {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .shell .title-line:has(.manager-chip) {
+    display: grid;
+    gap: 4px;
+  }
+  .shell .manager-chip {
+    font-size: 11px;
+  }
+}

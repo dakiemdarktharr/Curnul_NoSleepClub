@@ -25,7 +25,7 @@ test.beforeEach(async ({ page, baseURL }) => {
     return route.continue()
   })
   errorsByPage.set(page, errors)
-  await page.goto('/')
+  await page.goto('/#demo/company')
   await expect(
     page.getByRole('heading', { name: 'Team overview' }),
   ).toBeVisible()

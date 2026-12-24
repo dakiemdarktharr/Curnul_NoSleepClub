@@ -289,3 +289,7 @@ Chủ nhóm đã có thể theo dõi phiên bản cần điều tra, cần chuy�
 ## K06 · Hạn kiểm tra cảnh báo
 
 Đã có hạn tùy chọn theo giờ liên tục và bộ lọc quá hạn cho chủ nhóm cùng tác giả. Các mốc 24, 48, 72 giờ là lựa chọn thử nghiệm. Trước khi thử với đơn vị cần thống nhất giờ làm việc, người thay thế, cách xác minh khắc phục và người duyệt độc lập. Cần đo tải toàn tuyến với kho từ xa và nhiều phiên đồng thời.
+
+## Một tài khoản demo, nhiều không gian
+
+Bản demo cục bộ đã có hai dự án cá nhân, hai nhóm riêng và một nhóm công ty có vai trò quản lý. Cần kiểm chứng mô hình một người tham gia nhiều tổ chức bằng danh tính thật trên môi trường tách biệt trước khi dùng ngoài demo. Không được dùng tên trùng để ghép tài khoản giữa các nhóm.

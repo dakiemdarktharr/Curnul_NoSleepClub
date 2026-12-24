@@ -39,7 +39,8 @@ export const roles = [
   ["Reporter", "Người phát hiện"],
   ["Approver", "Người duyệt"],
 ];
-export type State = "verified" | "pending" | "changes" | "declined";
+export type State =
+  "personal" | "verified" | "pending" | "changes" | "declined";
 export type Row = {
   id: string;
   day: string;
@@ -51,6 +52,7 @@ export type Row = {
   title?: string;
   note?: string;
   reviewer?: string;
+  assignedTo?: Person;
   source?: string;
 };
 export const days = Array.from({ length: 365 }, (_, i) =>
@@ -127,6 +129,8 @@ export function readSaved(): Saved {
         typeof r.id === "string" &&
         people.includes(r.person) &&
         days.includes(r.day) &&
+        (r.assignedTo === undefined ||
+          (people.includes(r.assignedTo) && r.assignedTo !== r.person)) &&
         Number.isInteger(r.role) &&
         roles[r.role] &&
         Number.isInteger(r.stream) &&

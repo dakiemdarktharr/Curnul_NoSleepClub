@@ -299,3 +299,7 @@ Trong trạng thái của thành viên, máy chủ chỉ tra quyết định cho
 ## K06 · Hạn kiểm tra cảnh báo
 
 Lần giao có hạn đầu tiên thêm cột due_at nullable vào privacy_cases trong giao dịch ghi. Bản cũ vẫn đọc được. Khi truy vấn, SQLite chuẩn hóa hạn ngoài miền ngày hợp lệ trước khi trình điều khiển Node giải mã số nguyên. Cảnh báo có hạn hỏng được đánh dấu cần rà kho cho chủ nhóm và không giao cho tác giả. Xác nhận, rút yêu cầu hoặc mất quyền làm trống hạn. Khôi phục nhận cả hai cấu trúc và xóa quyết định cùng hạn cũ.
+
+## Một tài khoản demo, nhiều không gian
+
+DemoAccount.tsx và SpaceDetail.tsx dựng giao diện từ demoSpaces.ts. Đường dẫn #demo/folio, #demo/atlas, #demo/studio, #demo/club và #demo/company chọn một không gian. Công ty tiếp tục đọc curnul.demo.v1. Mỗi dự án và nhóm riêng có khóa riêng theo mã không gian. Ghi phiếu công ty đối chiếu dữ liệu hiện tại và dùng Web Locks nếu có. Phạm vi hiển thị trong demo chỉ mô phỏng trải nghiệm. Người có quyền trên trình duyệt có thể đọc hoặc sửa dữ liệu mẫu. Không dùng để lưu nội dung thật. Không tạo tài khoản thật, không gửi thông báo và không đồng bộ lên máy chủ.

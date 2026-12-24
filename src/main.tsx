@@ -1,6 +1,7 @@
 import { privacyFindings } from "../shared/privacy";
 import { WalletReader } from "./Wallet";
 import Workspace from "./Workspace";
+import DemoAccount from "./DemoAccount";
 import { StrictMode, useState, useEffect, useRef, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
@@ -139,8 +140,10 @@ function App() {
       }}
       toggleLanguage={() => setVi(!vi)}
     />
-  ) : (
+  ) : route === "#demo/company" ? (
     <Demo vi={vi} setVi={setVi} />
+  ) : (
+    <DemoAccount key={route} vi={vi} setVi={setVi} route={route} />
   );
 }
 function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
@@ -221,13 +224,46 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
     const timer = setTimeout(() => setMessage(""), 3200);
     return () => clearTimeout(timer);
   }, [message]);
-  function persist(v: typeof saved) {
-    save(v);
+  function reconcile() {
+    const next = readSaved();
+    if (JSON.stringify(next) === JSON.stringify(saved)) return true;
+    save(next);
+    close();
+    setMessage(
+      t(
+        "Company data changed in another tab. Check the latest record.",
+        "Dữ liệu công ty đã đổi ở thẻ khác. Hãy kiểm tra lại phiếu.",
+      ),
+    );
+    return false;
+  }
+  useEffect(() => {
+    function refresh(event: StorageEvent) {
+      if (!warn && (event.key === storageKey || event.key === null))
+        reconcile();
+    }
+    window.addEventListener("storage", refresh);
+    return () => window.removeEventListener("storage", refresh);
+  }, [saved, vi, warn]);
+  async function persist(v: typeof saved) {
+    const write = () => {
+      if (!warn && !reconcile()) return false;
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(v));
+        setWarn(false);
+      } catch {
+        setWarn(true);
+      }
+      save(v);
+      return true;
+    };
     try {
-      localStorage.setItem(storageKey, JSON.stringify(v));
-      setWarn(false);
+      return navigator.locks
+        ? await navigator.locks.request(storageKey, write)
+        : write();
     } catch {
       setWarn(true);
+      return false;
     }
   }
   const rows = [...saved.added, ...base].map((r) => ({
@@ -254,16 +290,20 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
   );
   const current = rows.find((x) => x.id === modal);
   const states: Record<State, string> = {
+    personal: t("Personal", "Cá nhân"),
     pending: t("In review", "Chờ duyệt"),
     verified: t("Verified", "Đã xác minh"),
     changes: t("Changes requested", "Cần sửa"),
     declined: t("Declined", "Đã từ chối"),
   };
-  function setRow(r: Row, patch: Partial<Row>) {
-    persist({
-      ...saved,
-      patch: { ...saved.patch, [r.id]: { ...saved.patch[r.id], ...patch } },
-    });
+  async function setRow(r: Row, patch: Partial<Row>) {
+    if (
+      !(await persist({
+        ...saved,
+        patch: { ...saved.patch, [r.id]: { ...saved.patch[r.id], ...patch } },
+      }))
+    )
+      return;
     setMessage(t("Demo record updated", "Đã cập nhật bản ghi demo"));
     close();
   }
@@ -339,13 +379,22 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                       {streams[r.stream][lang]}
                     </span>
                     <time dateTime={r.day}>{date(r.day)}</time>
-                    {badge(r.state)}
+                    {r.state === "pending" && r.assignedTo ? (
+                      <span className="badge pending">{delegate(r)}</span>
+                    ) : (
+                      badge(r.state)
+                    )}
                   </>
                 ) : (
                   <>
                     <Avatar person={r.person} size={32} />
                     <span className="grow">
                       <strong>{label(r)}</strong>
+                      {r.state === "pending" && r.assignedTo && (
+                        <small>
+                          {t("Reviewer", "Người duyệt")} · {delegate(r)}
+                        </small>
+                      )}
                       <small className="queue-meta">
                         {team[r.person][0]} <span>·</span> {date(r.day)}
                       </small>
@@ -410,6 +459,8 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
     });
   }
   const [reviewer, setReviewer] = useState("");
+  const delegate = (row: Row) =>
+    row.assignedTo ? team[row.assignedTo][0] : "";
   const [search, setSearch] = useState("");
   const memberSeries =
     tab === "team"
@@ -431,14 +482,20 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
         />
       )}
       <aside className={menu ? "open" : ""}>
-        <button className="brand" onClick={() => go("home")}>
+        <button
+          className="brand"
+          onClick={() => {
+            location.hash = "demo";
+          }}
+        >
           <img src="/mark.svg" width="35" alt="" />
           Curnul
         </button>
         <button
           className="org"
+          aria-label={t("My spaces", "Không gian của tôi")}
           onClick={() => {
-            location.hash = "workspace";
+            location.hash = "demo";
           }}
         >
           <span className="bank">
@@ -446,7 +503,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           </span>
           <div>
             <strong>Northstar Bank</strong>{" "}
-            <span className="demo-tag">Demo</span>
+            <span className="demo-tag">{t("Manager", "Quản lý")}</span>
           </div>
           <ChevronDown size={15} />
         </button>
@@ -488,13 +545,24 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           <button
             className="mobile-logo"
             aria-label="Curnul"
-            onClick={() => go("home")}
+            onClick={() => {
+              location.hash = "demo";
+            }}
           >
             <img src="/mark.svg" width="27" alt="" />
             Curnul
           </button>
           <div className="crumb">
-            <span>{t("Workspace", "Không gian")}</span>
+            <button
+              className="back-account"
+              onClick={() => {
+                location.hash = "demo";
+              }}
+            >
+              Gia Bình
+            </button>
+            <ChevronRight size={14} />
+            <span>Northstar Bank</span>
             <ChevronRight size={14} />
             {titles[tabs.indexOf(tab)]}
           </div>
@@ -529,6 +597,11 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                   ? t("Team overview", "Tổng quan nhóm")
                   : titles[tabs.indexOf(tab)]}
               </h1>
+              {isHome && (
+                <span className="manager-chip">
+                  {t("Manager", "Quản lý")} · Gia Bình
+                </span>
+              )}
               {isHome && (
                 <span className="year">
                   <CalendarDays size={15} />
@@ -801,11 +874,13 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                       <option value="active">
                         {t("Excluding declined", "Trừ bản ghi từ chối")}
                       </option>
-                      {Object.entries(states).map(([s, l]) => (
-                        <option key={s} value={s}>
-                          {l}
-                        </option>
-                      ))}
+                      {Object.entries(states)
+                        .filter(([state]) => state !== "personal")
+                        .map(([s, l]) => (
+                          <option key={s} value={s}>
+                            {l}
+                          </option>
+                        ))}
                     </select>
                     <input
                       type="date"
@@ -965,15 +1040,14 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
             <>
               <p>
                 {t(
-                  "This removes local contributions and restores sample reviews.",
-                  "Xóa đóng góp lưu cục bộ và khôi phục mẫu ban đầu.",
+                  "Reset Northstar Bank contributions and reviews only.",
+                  "Chỉ đặt lại đóng góp và xét duyệt của Northstar Bank.",
                 )}
               </p>
               <button
                 className="btn primary"
-                onClick={() => {
-                  persist(blank);
-                  go("home");
+                onClick={async () => {
+                  if (await persist(blank)) go("home");
                 }}
               >
                 {t("Restore demo", "Khôi phục demo")}
@@ -982,7 +1056,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           )}
           {modal === "add" && (
             <form
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
                 if (!title.trim() || sensitive(title)) return;
                 const fd = new FormData(e.currentTarget);
@@ -996,7 +1070,10 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                   person: "Bình",
                   state: "pending",
                 };
-                persist({ ...saved, added: [row, ...saved.added] });
+                if (
+                  !(await persist({ ...saved, added: [row, ...saved.added] }))
+                )
+                  return;
                 go("reviews");
                 setMessage(t("Added to review queue", "Đã thêm vào hàng chờ"));
               }}
@@ -1086,6 +1163,40 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
               )}
               {current.state === "pending" && (
                 <>
+                  <form
+                    className="manager-assign"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const raw = new FormData(e.currentTarget).get("assignee");
+                      const assignedTo = people.find(
+                        (p) => p === raw && p !== current.person,
+                      );
+                      if (raw && !assignedTo) return;
+                      setRow(current, { assignedTo });
+                    }}
+                  >
+                    <label>
+                      {t("Assign reviewer", "Phân công người duyệt")}
+                      <select
+                        name="assignee"
+                        defaultValue={current.assignedTo ?? ""}
+                      >
+                        <option value="">
+                          {t("Unassigned", "Chưa phân công")}
+                        </option>
+                        {people
+                          .filter((p) => p !== current.person)
+                          .map((p) => (
+                            <option key={p} value={p}>
+                              {team[p][0]}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
+                    <button type="submit" className="btn">
+                      {t("Save assignment", "Lưu phân công")}
+                    </button>
+                  </form>
                   {current.person === "Bình" && (
                     <label>
                       {t(
@@ -1100,60 +1211,94 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                         <option value="">
                           {t("Choose a reviewer", "Chọn người duyệt")}
                         </option>
-                        <option value="Duy">Quốc Duy</option>
-                        <option value="Chi">Lan Chi</option>
+                        {people
+                          .filter(
+                            (p) =>
+                              p !== current.person &&
+                              (!current.assignedTo || p === current.assignedTo),
+                          )
+                          .map((p) => (
+                            <option key={p} value={p}>
+                              {team[p][0]}
+                            </option>
+                          ))}
                       </select>
                     </label>
                   )}
-                  <label>
-                    {t("Correction request", "Yêu cầu sửa")}
-                    <input
-                      placeholder={t(
-                        "Optional · synthetic text only",
-                        "Tùy chọn · chỉ dữ liệu giả",
+                  {current.assignedTo &&
+                  current.person !== "Bình" &&
+                  current.assignedTo !== "Bình" ? (
+                    <strong>
+                      {t("Assigned to", "Đã giao cho")} {delegate(current)}
+                    </strong>
+                  ) : (
+                    <>
+                      <label>
+                        {t("Correction request", "Yêu cầu sửa")}
+                        <input
+                          placeholder={t(
+                            "Optional · synthetic text only",
+                            "Tùy chọn · chỉ dữ liệu giả",
+                          )}
+                          value={note}
+                          maxLength={120}
+                          onChange={(e) => setNote(e.target.value)}
+                        />
+                      </label>
+                      {sensitive(note) && (
+                        <small role="alert">
+                          {t("Remove sensitive details", "Bỏ dữ liệu nhạy cảm")}
+                        </small>
                       )}
-                      value={note}
-                      maxLength={120}
-                      onChange={(e) => setNote(e.target.value)}
-                    />
-                  </label>
-                  {sensitive(note) && (
-                    <small role="alert">
-                      {t("Remove sensitive details", "Bỏ dữ liệu nhạy cảm")}
-                    </small>
+                      <div className="tools wrap">
+                        <button
+                          className="btn primary"
+                          disabled={
+                            !!note.trim() ||
+                            (current.person === "Bình" && !reviewer)
+                          }
+                          onClick={() =>
+                            setRow(current, {
+                              state: "verified",
+                              reviewer: reviewer || "Bình",
+                              assignedTo: undefined,
+                            })
+                          }
+                        >
+                          {t("Verify role", "Xác nhận vai trò")}
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={
+                            !note.trim() ||
+                            sensitive(note) ||
+                            (current.person === "Bình" && !reviewer)
+                          }
+                          onClick={() =>
+                            setRow(current, {
+                              state: "changes",
+                              note,
+                              assignedTo: undefined,
+                            })
+                          }
+                        >
+                          {t("Request changes", "Yêu cầu sửa")}
+                        </button>
+                        <button
+                          className="btn"
+                          disabled={current.person === "Bình" && !reviewer}
+                          onClick={() =>
+                            setRow(current, {
+                              state: "declined",
+                              assignedTo: undefined,
+                            })
+                          }
+                        >
+                          {t("Decline", "Từ chối")}
+                        </button>
+                      </div>
+                    </>
                   )}
-                  <div className="tools wrap">
-                    <button
-                      className="btn primary"
-                      disabled={
-                        !!note.trim() ||
-                        (current.person === "Bình" && !reviewer)
-                      }
-                      onClick={() =>
-                        setRow(current, {
-                          state: "verified",
-                          reviewer: reviewer || "Bình",
-                        })
-                      }
-                    >
-                      {t("Verify role", "Xác nhận vai trò")}
-                    </button>
-                    <button
-                      className="btn"
-                      disabled={!note.trim() || sensitive(note)}
-                      onClick={() =>
-                        setRow(current, { state: "changes", note })
-                      }
-                    >
-                      {t("Request changes", "Yêu cầu sửa")}
-                    </button>
-                    <button
-                      className="btn"
-                      onClick={() => setRow(current, { state: "declined" })}
-                    >
-                      {t("Decline", "Từ chối")}
-                    </button>
-                  </div>
                 </>
               )}
               {current.state === "changes" && (
@@ -1214,6 +1359,14 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                   "Riêng tư • chỉ xuất dữ liệu mẫu",
                 )}
               </small>
+              <button
+                className="btn"
+                onClick={() => {
+                  location.hash = "demo";
+                }}
+              >
+                {t("My spaces", "Không gian của tôi")}
+              </button>
               <button className="btn" onClick={() => go("activity", "Bình")}>
                 {t("My contributions", "Đóng góp của tôi")}
               </button>

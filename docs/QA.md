@@ -472,3 +472,7 @@ Chạy `npx vitest run bench/privacyTasks.test.ts --reporter=verbose` trên Node
 ## K06 · Hạn kiểm tra cảnh báo
 
 tests/privacyHandoff.test.ts kiểm tra ba mốc, không đặt hạn, dữ liệu sai kiểu, ngày tự đặt, giới hạn số nguyên SQLite, ràng buộc phiên, xác nhận muộn, thu hồi quyền và chuyển cấu trúc cũ. tests/dr.test.ts khôi phục cả hai biến thể của bảng. e2e/privacyCases.spec.ts dùng hai cảnh báo trên ba phiên bản, đặt 48 giờ và 24 giờ theo thứ tự ngược với hạn. Giả lập đồng hồ thiết bị nhanh hai giờ, xác minh lọc đúng một yêu cầu sau khi qua hạn, mất phản hồi khi xác nhận và mở lại yêu cầu còn lại.
+
+## Một tài khoản demo, nhiều không gian
+
+tests/demoSpaces.test.ts và e2e/demoAccount.spec.ts kiểm tra lịch cá nhân, thành viên, dữ liệu giả, thêm và đặt lại theo không gian, lọc ngày, phân công và thu hồi, hai thẻ cùng mở, cùng với điều hướng tiếng Việt ở 320 px. e2e/smoke.spec.ts tiếp tục chạy toàn bộ nghiệp vụ cũ ở #demo/company. Kiểm tra khác biệt giữa lịch của Gia Bình với tổng cả nhóm trước khi trình diễn.

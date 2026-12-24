@@ -2,7 +2,9 @@
 
 **[Workspace đăng nhập](https://curnul.vercel.app/#workspace)** · **[Web demo](https://curnul.vercel.app)** · [Proposal VI / EN](docs/PROPOSAL.md) · [Roadmap](docs/ROADMAP.md) · [Bàn giao](docs/HANDOFF.md)
 
-Curnul theo dõi đóng góp trong vận hành ngân hàng. Một giao dịch đúng 50 triệu đồng có còn cần kiểm soát viên sau khi quy trình đổi từ “từ 50 triệu” sang “trên 50 triệu”? Mở **Change analysis** để thử. Dùng **Contribution map** để xem ai viết và ai kiểm tra, **Coverage simulator** để thử nhân sự vắng mặt, **Blockers** để truy nguyên một hồ sơ đang chờ.
+[Tài khoản demo Gia Bình](https://curnul.vercel.app/) có hai dự án cá nhân Folio và Atlas, hai nhóm riêng Pixel Studio và NoSleep Club, cùng nhóm công ty [Northstar Bank](https://curnul.vercel.app/#demo/company) do Bình quản lý. Chọn ngày để xem đóng góp của Bình hoặc vào công ty để xem cả nhóm. Chỉ dùng dữ liệu giả lập.
+
+Trong Northstar Bank, mở hàng đợi để phân công người duyệt. Một giao dịch đúng 50 triệu đồng có còn cần kiểm soát viên sau khi quy trình đổi từ “từ 50 triệu” sang “trên 50 triệu”? Mở **Change analysis** để thử. Dùng **Contribution map** để xem ai viết và ai kiểm tra, **Coverage simulator** để thử nhân sự vắng mặt, **Blockers** để truy nguyên một hồ sơ đang chờ.
 
 Two modes share the same site. The public dashboard runs local simulations. Sign in for a separate, server-backed workspace with SQLite, invitations, scoped access and versioned evidence. Only use fictional data and unique test passwords. No verified real-world identity, live AI or banking integration.
 
