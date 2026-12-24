@@ -5,7 +5,7 @@ import { preview } from 'vite'
 // Programmatic preview avoids the CLI's per-worktree lock. Bind only to
 // loopback on the fixed ports used by the isolated Playwright suites.
 const port = Number(process.argv[2])
-if (![43173, 4174, 4175, 4176, 43180].includes(port))
+if (![43173, 4174, 4175, 4176, 43180, 43174].includes(port))
   throw new Error('Invalid test port')
 // This ephemeral key is only for synthetic MFA sessions on the isolated test server.
 if (port === 4176)

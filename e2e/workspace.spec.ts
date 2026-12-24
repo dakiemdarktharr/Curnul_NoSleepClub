@@ -174,7 +174,7 @@ test('Server workspace: private invitation, independent review, sharing and cros
       member.getByRole('heading', { name: 'Contribution activity' }),
     ).toBeVisible()
     await member.getByLabel('Verified only').check()
-    await expect(member.getByText(/1 outcome in /)).toBeVisible()
+    await expect(member.locator('.pa-insights strong').first()).toHaveText('1')
     await fit(member)
     await member.getByLabel(/Independent review example · v1/).check()
     const waitFile = member.waitForEvent('download')

@@ -1,3 +1,5 @@
+import { ProfileTerrain } from "./ProfileTerrain";
+import { activitySummary } from "./activitySummary";
 import { ScopeName } from "./Projects";
 import type { WorkspaceData } from "../shared/session";
 import { useId, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -52,31 +54,12 @@ export default function Activity({
   const heading = useId();
   const help = useId();
   const { days, weeks } = useMemo(() => calendar(year), [year]);
-  const { byDay, total, last } = useMemo(() => {
-    const byDay = new Map<
-      string,
-      { outcomes: Set<string>; rows: ActivityEvent[] }
-    >();
-    const annual = new Set<string>();
-    let last = "";
-    for (const event of events) {
-      if (
-        !event.day.startsWith(year + "-") ||
-        (verifiedOnly && !event.verified)
-      )
-        continue;
-      const group = byDay.get(event.day) ?? {
-        outcomes: new Set<string>(),
-        rows: [] as ActivityEvent[],
-      };
-      group.outcomes.add(event.outcome);
-      group.rows.push(event);
-      byDay.set(event.day, group);
-      annual.add(event.outcome);
-      if (last < event.day) last = event.day;
-    }
-    return { byDay, total: annual.size, last };
-  }, [events, year, verifiedOnly]);
+  const [terrain, setTerrain] = useState(false);
+  const { byDay, total, last, periods } = useMemo(
+    () => activitySummary(events, year, verifiedOnly),
+    [events, year, verifiedOnly],
+  );
+  const maxMonth = Math.max(1, ...periods.map((m) => m.count));
   const selected =
     picked || last || (today.startsWith(year + "-") ? today : days[0].day);
   const detail = byDay.get(selected);
@@ -143,7 +126,7 @@ export default function Activity({
     const observer = new ResizeObserver(reveal);
     observer.observe(scroller);
     return () => observer.disconnect();
-  }, [selected]);
+  }, [selected, terrain]);
 
   function navigate(next: number) {
     setYear(next);
@@ -163,9 +146,25 @@ export default function Activity({
           </span>
         </div>
         <div className="ws-row">
-          <b className="pa-total">
-            {outcomes(total)} {t("in", "năm")} {year}
-          </b>
+          <div
+            className="pa-switch"
+            role="group"
+            aria-label={t("Calendar view", "Dạng lịch")}
+          >
+            {[false, true].map((mode) => (
+              <button
+                type="button"
+                key={String(mode)}
+                aria-pressed={terrain === mode}
+                onClick={() => {
+                  setHover("");
+                  setTerrain(mode);
+                }}
+              >
+                {mode ? "3D" : "2D"}
+              </button>
+            ))}
+          </div>
           {!pilotLocked && (
             <label className="pa-check">
               <input
@@ -200,6 +199,20 @@ export default function Activity({
             </button>
           </div>
         </div>
+        <div className="pa-insights">
+          <div>
+            <span>{t("Outcomes", "Kết quả")}</span>
+            <strong>{total}</strong>
+          </div>
+          <div>
+            <span>{t("Active days", "Ngày hoạt động")}</span>
+            <strong>{byDay.size}</strong>
+          </div>
+          <div>
+            <span>{t("Active months", "Tháng hoạt động")}</span>
+            <strong>{periods.filter((m) => m.count).length}</strong>
+          </div>
+        </div>
         <details className="scope-info">
           <summary>{t("Counting rules", "Cách tính")}</summary>
           <small>
@@ -213,11 +226,26 @@ export default function Activity({
                   "Gồm các lượt bạn duyệt và hoạt động trên đóng góp của bạn.",
                 )}{" "}
             {t(
-              "Each outcome counts once per day and once per year. Dates use Vietnam time.",
-              "Mỗi kết quả chỉ tính một lần trong ngày và một lần trong năm, theo giờ Việt Nam.",
+              "Each outcome counts once per day, month and year. Dates use Vietnam time.",
+              "Mỗi kết quả chỉ tính một lần trong từng ngày, tháng và năm, theo giờ Việt Nam.",
             )}
           </small>
         </details>
+        {terrain && (
+          <ProfileTerrain
+            days={days}
+            weeks={weeks}
+            selected={selected}
+            count={count}
+            label={label}
+            vi={vi}
+            onSelect={(day) => {
+              setPicked(day);
+              setHover("");
+            }}
+            onHover={setHover}
+          />
+        )}
         <div className="pa-calendar">
           <div aria-hidden="true" className="pa-days">
             {(vi ? ["T2", "T4", "T6", "CN"] : ["Mon", "Wed", "Fri", "Sun"]).map(
@@ -232,7 +260,11 @@ export default function Activity({
             <div
               className="pa-cells"
               role="group"
-              aria-label={t("Daily outcomes", "Kết quả từng ngày")}
+              aria-label={
+                terrain
+                  ? t("Day picker", "Chọn ngày")
+                  : t("Daily outcomes", "Kết quả từng ngày")
+              }
               aria-describedby={help}
               style={{
                 gridTemplateColumns: `repeat(${weeks}, minmax(var(--pa-size),1fr))`,
@@ -244,7 +276,10 @@ export default function Activity({
                     <span
                       key={d.month}
                       aria-hidden="true"
-                      style={{ gridRow: 1, gridColumn: d.column + " / span 3" }}
+                      style={{
+                        gridRow: 1,
+                        gridColumn: d.column + " / span 3",
+                      }}
                     >
                       {months.split(" ")[d.month]}
                     </span>
@@ -294,13 +329,12 @@ export default function Activity({
           </div>
         </div>
         <div className="ws-row pa-key">
-          <span id={help}>
-            {hover
-              ? label(hover)
-              : t(
-                  "Arrow keys move by day or week.",
-                  "Dùng phím mũi tên để di chuyển theo ngày hoặc tuần.",
-                )}
+          <span>{label(hover || selected)}</span>
+          <span id={help} hidden>
+            {t(
+              "Up or down moves one day. Left or right moves one week. Home and End go to the first and last days of the year.",
+              "Dùng phím lên hoặc xuống để đổi ngày, trái hoặc phải để đổi tuần. Home và End đến đầu và cuối năm.",
+            )}
           </span>
           <div>
             {[0, 1, 2, 3, 4].map((n) => (
@@ -309,6 +343,44 @@ export default function Activity({
                 {n === 4 ? "4+" : n}
               </span>
             ))}
+          </div>
+        </div>
+        <div className="pa-chart">
+          <div className="pa-chart-heading">
+            <b>{t("Monthly outcomes", "Kết quả theo tháng")}</b>
+            <output>
+              {months.split(" ")[Number(selected.slice(5, 7)) - 1]} ·{" "}
+              {outcomes(periods[Number(selected.slice(5, 7)) - 1].count)}
+            </output>
+          </div>
+          <div
+            className="pa-months"
+            role="group"
+            aria-label={t("Monthly outcomes", "Kết quả theo tháng")}
+          >
+            {periods.map(({ count: n, date: target }, i) => {
+              const name = months.split(" ")[i];
+              const active = Number(selected.slice(5, 7)) === i + 1;
+              return (
+                <button
+                  key={target}
+                  type="button"
+                  aria-pressed={active}
+                  aria-label={name + " · " + outcomes(n) + " · " + target}
+                  title={name + " · " + outcomes(n)}
+                  onClick={() => {
+                    setPicked(target);
+                    setHover("");
+                  }}
+                >
+                  <span className="pa-track">
+                    <i style={{ height: (100 * n) / maxMonth + "%" }} />
+                  </span>
+                  <span className="pa-month-name">{name}</span>
+                  <span className="pa-month-num">{i + 1}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
         {!total && (

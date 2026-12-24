@@ -177,3 +177,7 @@ Mỗi ca có mã riêng. Trạng thái mặc định là chờ trả lời. Bả
 ## J05 · Chứng nhận sau khi rời nhóm
 
 Tác giả tùy chọn ký từng mục khi tải theo lô. Chỉ sau khi kiểm tra chữ ký cả lô và từng mục của curnul-portable-v1, trình đọc mới tạo liên kết tải curnul-receipt-v1 tại thiết bị. Mỗi liên kết chỉ chứa một dòng đã ký. Không có mã tra cứu, dự án hay lịch sử nội bộ.
+
+## C01–C02 · Lịch cá nhân 2D và 3D
+
+Hồ sơ tính lại thống kê từ các sự kiện thuộc phiếu còn hiển thị. Mã kết quả chỉ có nghĩa trong một phản hồi. Tạo tập mã riêng cho từng ngày, từng tháng và cả năm theo nhãn ngày Việt Nam do máy chủ cấp. Giữ mọi sự kiện trong danh sách chi tiết. Không dùng dữ liệu dashboard mẫu, không lưu thêm bản sao lịch ở trình duyệt.

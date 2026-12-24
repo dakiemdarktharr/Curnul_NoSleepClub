@@ -23,11 +23,7 @@
   font-size: 12px;
   font-weight: 600;
 }
-.pa-total {
-  font-size: clamp(18px, 2.5vw, 23px);
-  letter-spacing: -0.03em;
-  line-height: 1.25;
-}
+
 .ws .personal-activity .pa-check input {
   accent-color: #087c59;
   width: 16px;
@@ -146,10 +142,167 @@
     width: 42px;
     height: 42px;
   }
-  .pa-total {
-    flex-basis: 100%;
-  }
+
   .pa-years {
     margin-left: auto;
+  }
+}
+
+.pa-switch {
+  display: flex;
+  padding: 3px;
+  background: #eeeef0;
+  border-radius: 24px;
+}
+.pa-switch button {
+  font-size: 13px;
+  font-weight: 600;
+  padding: 8px 15px;
+  border-radius: 22px;
+  color: #38453f;
+}
+.pa-switch button[aria-pressed="true"] {
+  background: #202023;
+  color: white;
+}
+.pa-insights {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.pa-insights > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: clamp(10px, 1.8vw, 20px);
+  background: #ff854e;
+  color: #17171b;
+  border-radius: 16px;
+}
+.pa-insights > div:nth-child(2) {
+  background: #c0afff;
+}
+.pa-insights > div:nth-child(3) {
+  background: #d8efa0;
+}
+.pa-insights span {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.pa-insights strong {
+  font-weight: 500;
+  letter-spacing: -0.055em;
+  font-size: clamp(28px, 4vw, 56px);
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.pa-chart {
+  background: #202023;
+  color: #faf9f5;
+  padding: 18px;
+  border-radius: 16px;
+}
+.pa-chart-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 15px;
+}
+.pa-chart-heading output {
+  color: #ffbf97;
+  font-size: 13px;
+}
+.pa-months {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  margin-top: 18px;
+  gap: 3px;
+}
+.pa-months button {
+  padding: 0;
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  color: #dddce2;
+  font-size: 12px;
+  text-align: center;
+  border-radius: 4px;
+}
+.pa-track {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  height: 85px;
+  border-bottom: 1px solid #67676b;
+  background: repeating-linear-gradient(
+    to bottom,
+    #3a3a3e 0 1px,
+    transparent 1px 50%
+  );
+}
+.pa-track i {
+  width: 68%;
+  max-width: 40px;
+  display: block;
+  background: #ffe2c8;
+  border-radius: 4px 4px 0 0;
+}
+.pa-months button[aria-pressed="true"] {
+  color: #ffa277;
+  font-weight: 700;
+}
+.pa-months button[aria-pressed="true"] i {
+  background: #ff824d;
+}
+.pa-months button:hover {
+  background: #39393d;
+}
+.pa-months button:focus-visible {
+  outline: 2px solid #d8efa0;
+  outline-offset: 1px;
+}
+@media (max-width: 600px) {
+  .pa-insights {
+    gap: 5px;
+  }
+  .pa-insights > div {
+    border-radius: 11px;
+    padding: 9px 7px;
+  }
+  .pa-insights span {
+    font-size: 12px;
+  }
+  .pa-chart {
+    padding: 14px 8px;
+  }
+  .pa-chart-heading {
+    font-size: 14px;
+  }
+  .pa-months {
+    gap: 1px;
+  }
+  .pa-months button {
+    font-size: 10px;
+    letter-spacing: -0.04em;
+  }
+}
+
+.pa-month-num {
+  display: none;
+}
+.pa-month-name {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .pa-month-num {
+    display: block;
+    font-size: 12px;
+  }
+  .pa-month-name {
+    display: none;
   }
 }

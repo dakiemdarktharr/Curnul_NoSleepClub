@@ -169,3 +169,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ## J05 · Chứng nhận sau khi rời nhóm
 
 J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi rời nhóm, nhân viên có thể lọc và tải riêng tại thiết bị. Chưa chứng minh danh tính, nơi làm việc hay trạng thái hiện tại. Cần thử mức độ hữu ích của ba trường công khai với người tuyển dụng trước khi mở rộng phạm vi dữ liệu.
+
+## C01–C02 · Lịch cá nhân 2D và 3D
+
+Đã đưa lịch 3D vào hồ sơ có đăng nhập. Người dùng chọn ngày từ cả lưới 2D và biểu đồ 3D. Thống kê theo tháng dùng cùng quyền và bộ lọc với chi tiết. Còn cần kiểm tra với người dùng thử về cách hiểu kết quả lặp giữa các tháng. Số ngày và tháng có hoạt động không đánh giá năng suất.

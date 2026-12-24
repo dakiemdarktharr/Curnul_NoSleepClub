@@ -1,0 +1,75 @@
+.pt-scroll {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #afc8bd transparent;
+  overscroll-behavior-x: contain;
+}
+.pt-chart {
+  isolation: isolate;
+  position: relative;
+  min-width: 780px;
+  color: #496159;
+  font-size: 11px;
+  line-height: 1;
+}
+.pt-weekday,
+.pt-month {
+  position: absolute;
+  pointer-events: none;
+}
+.pt-weekday {
+  transform: translate(-100%, -50%);
+}
+.pt-chart .pt-block {
+  position: absolute;
+  pointer-events: none;
+  border: 0;
+  padding: 0;
+  background: none;
+  outline: none;
+  line-height: 0;
+}
+.pt-block svg {
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pt-block path {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.pt-block[aria-pressed="true"]::before {
+  content: "";
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  border: 5px solid transparent;
+  border-top: 6px solid #b03f0b;
+}
+.pt-block[aria-pressed="true"] path {
+  stroke: #f88141;
+  stroke-width: 2px;
+}
+
+.pt-block:hover path {
+  stroke: #173c34;
+  stroke-width: 1.5px;
+}
+.pt-block[aria-pressed="true"],
+.pt-block:hover {
+  filter: drop-shadow(0 2px 2px #132f2833);
+}
+.pt-block:focus-visible path {
+  stroke: #2249aa;
+  stroke-width: 2px;
+}
+@media (pointer: coarse), (max-width: 700px) {
+  .pt-chart {
+    min-width: 1400px;
+    font-size: 13px;
+  }
+}

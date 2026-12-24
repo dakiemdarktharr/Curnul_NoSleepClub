@@ -175,3 +175,7 @@ Xem [lệnh watch](BACKEND.md) và [ca mất nguồn hai đích](QA.md). Chạy 
 ## J05 · Chứng nhận sau khi rời nhóm
 
 Khi còn quyền, chọn ký từng mục trong Hồ sơ và lưu tệp. Sau khi rời nhóm, mở /#wallet trước khi ngắt mạng, chọn tệp, lọc theo vai trò và tải riêng một mục. Người nhận kiểm tra cùng trang. Tệp cũ ký chung không hỗ trợ tách. Số liệu đếm dòng trong tệp. Các mục giống nhau không chứng minh nhiều kết quả độc lập. Chữ ký không xác nhận danh tính, quan hệ lao động hay quyền hiện tại.
+
+## C01–C02 · Lịch cá nhân 2D và 3D
+
+Đăng nhập nhóm giả lập, mở Hồ sơ của tôi. Mặc định 2D hiển thị mọi hoạt động trong phạm vi được phép. Chế độ 3D giữ lưới ngày bên dưới để chọn cả những ô bị cột khác che. Chọn một tháng để tới ngày hoạt động cuối tháng đó, hoặc ngày đầu tháng nếu trống. Bộ lọc đã xác minh áp dụng đồng thời cho ba chỉ số, biểu đồ, lịch và chi tiết.

@@ -15,7 +15,7 @@ export default defineConfig({
   },
   // Keep the session lifecycle suite on its own local process so the full
   // suite exercises production burst limits without sharing the same bucket.
-  webServer: [43173, 4174, 4175, 4176, 43180].map((port) => ({
+  webServer: [43173, 4174, 4175, 4176, 43180, 43174].map((port) => ({
     command: `node scripts/preview.mjs ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
