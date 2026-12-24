@@ -233,3 +233,7 @@ Khi thấy cảnh báo cài đặt khôi phục thay đổi, kiểm tra trạng 
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
 Đăng nhập chủ nhóm, tạo dự án có hạn mức và phiếu giả lập trong dự án. Lưu số tiền 50 triệu VND ở Đóng góp. Mở Dự án → Mô phỏng SOP. Đổi ≥ thành > tại cùng ngưỡng để thấy 2 → 1. Bấm thẻ để lọc, bấm lại để xem tất cả. Thẻ thiếu người theo ngưỡng sau có thể trùng với các nhóm khác. Làm mới trước khi đối chiếu quyền.
+
+## T4 · Ca duyệt theo từng phương án SOP
+
+Chọn Lịch duyệt trong Mô phỏng SOP. Cho hai người đủ hạn mức khai báo hai ca khác nhau và một ca chung. Phiếu đúng 50 triệu có thể bắt đầu sớm hơn khi đổi từ ≥ sang >. Bấm chú giải để lọc theo phương án sau. Khi số liệu hết hiệu lực, chọn Tải lại.

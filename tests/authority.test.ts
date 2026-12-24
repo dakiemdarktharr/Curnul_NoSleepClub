@@ -5,8 +5,16 @@ import type { Actor } from '../shared/work'
 import { mutateProject, projects, removeFromProjects } from '../server/projects'
 import { projectSopQueue } from '../server/authority'
 import { initWork, work, snapshot } from '../server/work'
-import { assignReviewer, setAmount } from '../server/scope'
-import { reserve, reservations, assignedSlots } from '../server/reservations'
+import { assignReviewer, setAmount, setDependency } from '../server/scope'
+import { availability, setAvailability } from '../server/availability'
+import { dependencyView } from '../server/dependencies'
+import {
+  reserve,
+  reservations,
+  assignedSlots,
+  declinedSlots,
+  replySlot,
+} from '../server/reservations'
 import { planReviews } from '../server/planReviews'
 import { activity } from '../server/activity'
 import { execute } from '../server/service'
@@ -425,6 +433,7 @@ it('drops grants on project demotion and workspace removal, and preserves indepe
 })
 
 function projected(actor = owner, suspendedReviewerIds: string[] = []) {
+  const items = snapshot(db, actor).items
   const data: Parameters<typeof projectSopQueue>[1] = {
     actor,
     suspendedReviewerIds,
@@ -432,10 +441,22 @@ function projected(actor = owner, suspendedReviewerIds: string[] = []) {
       .prepare('SELECT id, name, role FROM accounts WHERE enabled=1')
       .all() as unknown as Actor[],
     projects: projects(db, actor),
-    items: snapshot(db, actor).items,
+    items,
+    slots: reservations(db, actor),
+    availability: availability(db, actor),
+    declinedSlots: declinedSlots(db, actor, items, suspendedReviewerIds),
+    ...dependencyView(db, actor, items),
   }
   projectSopQueue(db, data)
   return (id: string) => data.projects.find((p) => p.id === id)!
+}
+
+function schedule(
+  single: number | null = null,
+  pair: number | null = null,
+  unknown = 0,
+) {
+  return { single, pair, unknown, blocked: false, primaryUnknown: false }
 }
 
 it('limits each owner SOP queue to its own pending rows and keeps missing amounts distinct from no eligible reviewer', () => {
@@ -463,12 +484,12 @@ it('limits each owner SOP queue to its own pending rows and keeps missing amount
   expect(view(p).sopQueue).toEqual(
     expect.arrayContaining([
       { id: missing, amount: null, eligible: null },
-      { id: above, amount: 101, eligible: 0 },
-      { id: wrong, amount: 100, eligible: 0 },
+      { id: above, amount: 101, eligible: 0, schedule: schedule() },
+      { id: wrong, amount: 100, eligible: 0, schedule: schedule() },
     ]),
   )
   expect(view(secondary).sopQueue).toEqual([
-    { id: elsewhere, amount: 100, eligible: 0 },
+    { id: elsewhere, amount: 100, eligible: 0, schedule: schedule() },
   ])
   expect(view(ordinary)).not.toHaveProperty('sopQueue')
   for (const actor of [author, reviewer, other])
@@ -486,8 +507,18 @@ it('counts independent current reviewers without reserving a slot or changing as
   assign(id)
   const row = (target: string, suspended: string[] = []) =>
     projected(owner, suspended)(p).sopQueue!.find((r) => r.id === target)
-  expect(row(id)).toEqual({ id, amount: 100, eligible: 2 })
-  expect(row(self)).toEqual({ id: self, amount: 100, eligible: 1 })
+  expect(row(id)).toEqual({
+    id,
+    amount: 100,
+    eligible: 2,
+    schedule: { ...schedule(null, null, 2), primaryUnknown: true },
+  })
+  expect(row(self)).toEqual({
+    id: self,
+    amount: 100,
+    eligible: 1,
+    schedule: schedule(null, null, 1),
+  })
   expect(row(id, [other.id])?.eligible).toBe(1)
   expect(row(self, [other.id])?.eligible).toBe(0)
   expect(item(id).assignedReviewer).toBe(reviewer.id)
@@ -534,6 +565,148 @@ it('ignores retained grants after loss of reviewer or contributor access', () =>
   expect(eligible()).toBe(1)
   localRole.run('viewer', p, author.id)
   expect(eligible()).toBe(0)
+})
+
+function declare(actor: Actor, starts: number[] | 'manual', revision = 0) {
+  setAvailability(db, actor, {
+    action: 'setAvailability',
+    revision,
+    ...(starts === 'manual' ? { manual: true } : { starts }),
+  })
+}
+
+function scheduling() {
+  const p = project()
+  const id = create(p)
+  amount(id)
+  const expires = now + 3 * 86400000
+  for (const uid of [reviewer.id, other.id]) grant(p, { uid, expires })
+  const read = () => projected()(p).sopQueue!.find((r) => r.id === id)!.schedule
+  return { p, id, read }
+}
+
+it('finds the first individual and shared half-hour, distinguishing paused, manual and stale declarations', () => {
+  const { p, id, read } = scheduling()
+  const late = end + 1800000
+  expect(read()).toEqual(schedule(null, null, 2))
+  declare(reviewer, [late, end])
+  expect(read()).toEqual(schedule(end, null, 1))
+  declare(other, [start])
+  expect(read()).toEqual(schedule(start))
+  declare(other, [late, start], 1)
+  expect(read()).toEqual(schedule(start, late))
+  expect(projected()(p).sopRefreshAt).toBe(start)
+  assign(id)
+  expect(read()).toEqual(schedule(end, late))
+  declare(reviewer, [], 1)
+  expect(read()).toEqual(schedule())
+  declare(reviewer, 'manual', 2)
+  expect(read()).toEqual({ ...schedule(null, null, 1), primaryUnknown: true })
+  const day = 86400000
+  const tomorrow = start + day
+  declare(reviewer, [tomorrow], 3)
+  declare(other, [tomorrow], 2)
+  expect(projected()(p).sopRefreshAt).toBe(now + day)
+  vi.mocked(Date.now).mockReturnValue(now + day - 1)
+  expect(read()).toEqual(schedule(tomorrow, tomorrow))
+  vi.mocked(Date.now).mockReturnValue(now + day)
+  expect(read()).toEqual({ ...schedule(null, null, 2), primaryUnknown: true })
+})
+
+it('requires authority and freshness through the entire shared slot and ignores blocked opportunities', () => {
+  const { p, id, read } = scheduling()
+  const requires = create(p, 'Prerequisite')
+  const edge = (enabled: boolean) =>
+    setDependency(db, owner, {
+      id,
+      version: 1,
+      revision: ref(id).revision,
+      requires,
+      enabled,
+    })
+  declare(reviewer, [start, end])
+  grant(p, { expires: end })
+  grant(p, { uid: other.id, expires: end - 1 })
+  edge(true)
+  expect(read()).toEqual({ ...schedule(null, null, 1), blocked: true })
+  declare(other, [start, end])
+  expect(read()).toEqual({ ...schedule(), blocked: true })
+  edge(false)
+  expect(read()).toEqual(schedule(start))
+  grant(p, { uid: other.id, expires: end + 3600000, maxAgeHours: 1 })
+  expect(read()).toEqual(schedule(start, start))
+  vi.mocked(Date.now).mockReturnValue(start)
+  // The second slot starts at the authority deadline and cannot be used.
+  expect(read()).toEqual(schedule())
+  expect(projected()(p).sopQueue!.find((r) => r.id === id)?.eligible).toBe(2)
+})
+
+it('excludes busy reviewers across projects, pins a hold to its declared time and honors declines', () => {
+  const { id, read } = scheduling()
+  const busy = create(project('Elsewhere', false))
+  const late = end + 1800000
+  for (const actor of [reviewer, other]) declare(actor, [start, end, late])
+  assign(busy)
+  booked(busy)
+  expect(read()).toEqual(schedule(start, end))
+  assign(id)
+  expect(read()).toEqual(schedule(end, end))
+  reserve(db, owner, { ...ref(id), action: 'reserve', start: late })
+  expect(read()).toEqual(schedule(late, late))
+  declare(reviewer, [end], 1)
+  expect(read()).toEqual(schedule())
+  const hold = reservations(db, owner).find((slot) => slot.item === id)!
+  expect(hold.start).toBe(late)
+  declare(reviewer, [start, end, late], 2)
+  replySlot(db, reviewer, {
+    action: 'replySlot',
+    id,
+    booking: hold.booking,
+    expected: 'pending',
+    response: 'declined',
+  })
+  declare(reviewer, [late], 3)
+  expect(read()).toEqual(schedule())
+  declare(reviewer, [end, late], 4)
+  expect(read()).toEqual(schedule(end, end))
+})
+
+it('does not substitute two alternatives for a required primary reviewer', () => {
+  const p = project()
+  const id = create(p, 'Owner authored', 'write', owner)
+  amount(id)
+  mutateProject(db, owner, {
+    action: 'setProjectRole',
+    projectId: p,
+    revision: current(p).revision,
+    uid: author.id,
+    role: 'reviewer',
+  })
+  for (const actor of [reviewer, author, other]) {
+    grant(p, { uid: actor.id, expires: end + 1800000 })
+    declare(actor, actor === reviewer ? [end] : [start, end])
+  }
+  const read = (suspended: string[] = []) =>
+    projected(owner, suspended)(p).sopQueue![0].schedule
+  expect(read()).toEqual(schedule(start, start))
+  assign(id)
+  expect(read()).toEqual(schedule(end, end))
+  expect(read([reviewer.id])).toEqual({ ...schedule(), primaryUnknown: true })
+  declare(reviewer, [], 1)
+  expect(read()).toEqual(schedule())
+})
+
+it('keeps an ongoing hold unavailable until its half-hour ends', () => {
+  const { p, id, read } = scheduling()
+  for (const actor of [reviewer, other]) declare(actor, [start, end + 1800000])
+  assign(id)
+  booked(id)
+  expect(read()).toEqual(schedule(start, start))
+  vi.mocked(Date.now).mockReturnValue(start)
+  expect(read()).toEqual(schedule())
+  expect(projected()(p).sopRefreshAt).toBe(end)
+  vi.mocked(Date.now).mockReturnValue(end)
+  expect(read()).toEqual(schedule(end + 1800000, end + 1800000))
 })
 
 it('records grant terms and amount changes in the owner audit log', async () => {
@@ -620,7 +793,9 @@ it('records grant terms and amount changes in the owner audit log', async () => 
     const value = { id, version: 1, revision: 1, amount: 100 }
     const changed = await call('setAmount', value)
     expect(JSON.parse(changed.workspace.audit[0].target)).toEqual(value)
-    const queue = [{ id, amount: 100, eligible: 1 }]
+    const queue = [
+      { id, amount: 100, eligible: 1, schedule: schedule(null, null, 1) },
+    ]
     expect(changed.workspace.projects[0].sopQueue).toEqual(queue)
     const assigned = await call('assignReviewer', {
       id,
@@ -628,11 +803,14 @@ it('records grant terms and amount changes in the owner audit log', async () => 
       version: 1,
       revision: 2,
     })
-    expect(assigned.workspace.projects[0].sopQueue).toEqual(queue)
+    expect(assigned.workspace.projects[0].sopQueue).toEqual([
+      { ...queue[0], schedule: { ...queue[0].schedule, primaryUnknown: true } },
+    ])
     const { body } = await execute({ action: 'state' }, joined.cookie, dir)
     if (!body.ok || !body.workspace) throw Error('reviewer state')
     expect(body.workspace.items[0].id).toBe(id)
     expect(body.workspace.projects[0]).not.toHaveProperty('sopQueue')
+    expect(body.workspace.projects[0]).not.toHaveProperty('sopRefreshAt')
     expect(JSON.stringify(body)).not.toContain('sopQueue')
     expect(JSON.stringify(assigned.workspace.audit)).not.toContain('sopQueue')
     const removed = await call('setRole', {
@@ -641,7 +819,7 @@ it('records grant terms and amount changes in the owner audit log', async () => 
     })
     expect(removed.workspace.projects[0].authorities).toEqual([])
     expect(removed.workspace.projects[0].sopQueue).toEqual([
-      { id, amount: 100, eligible: 0 },
+      { id, amount: 100, eligible: 0, schedule: schedule() },
     ])
     expect(removed.workspace.items[0].assignedReviewer).toBeUndefined()
   } finally {

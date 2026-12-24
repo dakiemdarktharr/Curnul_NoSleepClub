@@ -358,3 +358,7 @@ Chạy tests/accountRecovery.test.ts, tests/mfa.test.ts, tests/federation.test.t
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
 Chạy tests/authority.test.ts và e2e/authority.spec.ts. Kiểm tra quyền xem, phạm vi dự án, tác giả, tranh chấp, hạn quyền, đếm một lần, số tiền thiếu, ngưỡng 0 và hai phép so sánh tại biên. Thử lọc ở 320, 375 và 1220 px. Kiểm tra thao tác mô phỏng không đổi người nhận phiếu và quy tắc thu hồi vẫn chặn quyết định.
+
+## T4 · Ca duyệt theo từng phương án SOP
+
+Kiểm tra authority.test.ts, scheduleSlot.test.ts và authority.spec.ts. Thử quyền hết đúng cuối ca và sớm hơn 1 ms, hai lịch không giao nhau, người chính tạm dừng, người bổ sung chưa khai báo, lịch bị chiếm ở dự án khác, giờ từ chối, ca đang diễn ra và điều kiện chặn. Đối chiếu mỗi thanh với tổng phiếu, lọc theo kết quả sau và kiểm tra không phát sinh lịch mới.

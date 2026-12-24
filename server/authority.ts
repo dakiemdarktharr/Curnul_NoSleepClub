@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { WorkspaceData } from '../shared/session.js'
+import { sopScheduler, type ScheduleInput } from './sopSchedule.js'
 import type { Actor, Item, WorkRole } from '../shared/work.js'
 
 export type Authority = {
@@ -171,15 +172,18 @@ export function dropAuthorities(
 }
 
 // Shared by write checks and read-only projections, including old snapshots.
-function freshGrant(db: DatabaseSync, through?: '?' | 's.start+1800000') {
+function grantDeadline(db: DatabaseSync, now: number) {
   const columns = grantColumns(db)
-  const now = Date.now()
-  const deadline =
-    columns.has('checked_at') && columns.has('max_age_hours')
-      ? `CASE WHEN typeof(g.checked_at)='integer' AND g.checked_at BETWEEN 1 AND ${now}
+  return columns.has('checked_at') && columns.has('max_age_hours')
+    ? `CASE WHEN typeof(g.checked_at)='integer' AND g.checked_at BETWEEN 1 AND ${now}
     AND typeof(g.max_age_hours)='integer' AND g.max_age_hours BETWEEN 1 AND ${maxAge}
     THEN min(g.expires, g.checked_at + g.max_age_hours * 3600000) END`
-      : 'NULL'
+    : 'NULL'
+}
+
+function freshGrant(db: DatabaseSync, through?: '?' | 's.start+1800000') {
+  const now = Date.now()
+  const deadline = grantDeadline(db, now)
   // Integer milliseconds: still active now and valid through the slot end.
   return through
     ? `${deadline}>=max(${now + 1}, ${through})`
@@ -236,31 +240,42 @@ export function assignmentConflict(
 }
 
 // Use only the owner's visible pending items and effective project roles.
-// This is authority at the snapshot, not a check of a future booking window.
+// Eligibility is independent of the separate simulation of future bookings.
 export function projectSopQueue(
   db: DatabaseSync,
   data: Pick<
     WorkspaceData,
     'actor' | 'members' | 'projects' | 'items' | 'suspendedReviewerIds'
-  >,
+  > &
+    ScheduleInput,
 ) {
   if (data.actor.role !== 'owner') return
   const controlled = new Map(
     data.projects.filter((p) => p.controlled).map((p) => [p.id, p]),
   )
   if (!controlled.size) return
-  for (const project of controlled.values()) project.sopQueue = []
+  for (const project of controlled.values()) {
+    project.sopQueue = []
+    delete project.sopRefreshAt
+  }
+  const now = Date.now()
+  const schedule = sopScheduler(data, now)
   const active = new Set(data.members.map((m) => m.id))
   const suspended = new Set(data.suspendedReviewerIds)
-  const grants = new Map<string, Map<string, number>>()
+  const grants = new Map<
+    string,
+    Map<string, { limit: number; deadline: number }>
+  >()
   for (const row of db
     .prepare(
       `
-    SELECT project_id, uid, role, amount_limit FROM project_authorities g
-    WHERE ${freshGrant(db)}
+    SELECT * FROM (
+      SELECT project_id, uid, role, amount_limit, ${grantDeadline(db, now)} AS deadline
+      FROM project_authorities g
+    ) WHERE deadline > ?
   `,
     )
-    .iterate()) {
+    .iterate(now)) {
     const project = controlled.get(String(row.project_id))
     const uid = String(row.uid)
     if (
@@ -270,8 +285,11 @@ export function projectSopQueue(
     )
       continue
     const key = project.id + '/' + row.role
-    const limits = grants.get(key) ?? new Map<string, number>()
-    limits.set(uid, Number(row.amount_limit))
+    const limits = grants.get(key) ?? new Map()
+    limits.set(uid, {
+      limit: Number(row.amount_limit),
+      deadline: Number(row.deadline),
+    })
     grants.set(key, limits)
   }
   for (const item of data.items) {
@@ -283,17 +301,23 @@ export function projectSopQueue(
       project.sopQueue.push({ id, amount: null, eligible: null })
       continue
     }
-    let eligible = 0
+    const eligible = new Map<string, number>()
     const role = project.memberRoles?.[authorId]
     if (
       active.has(authorId) &&
       (authorId === data.actor.id || role === 'member' || role === 'reviewer')
     ) {
       const limits = grants.get(project.id + '/' + item.role)
-      for (const [uid, limit] of limits ?? []) {
-        if (limit >= amount && !assignmentConflict(item, uid)) eligible++
+      for (const [uid, grant] of limits ?? []) {
+        if (grant.limit >= amount && !assignmentConflict(item, uid))
+          eligible.set(uid, grant.deadline)
       }
     }
-    project.sopQueue.push({ id, amount, eligible })
+    project.sopQueue.push({
+      id,
+      amount,
+      eligible: eligible.size,
+      schedule: schedule(project, item, eligible),
+    })
   }
 }

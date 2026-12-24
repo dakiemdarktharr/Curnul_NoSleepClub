@@ -225,3 +225,7 @@ Trước khi gỡ quyền duyệt, kiểm tra cả tác động tới phiếu SO
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
 T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ. Cần đối chiếu kết quả với người vận hành độc lập trước khi đánh giá giá trị thực tế. Chưa thực thi quy trình hai chữ ký, chưa đo tỷ lệ khác biệt với đối thủ.
+
+## T4 · Ca duyệt theo từng phương án SOP
+
+Đã mô phỏng giờ sớm nhất cho một hoặc hai người theo từng phiếu, có tính lịch và điều kiện chặn. Cần kiểm chứng khả năng xếp nhiều phiếu cùng lúc và ảnh hưởng tới thời gian chờ thực tế trước khi đưa ra cam kết.

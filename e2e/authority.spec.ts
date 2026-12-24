@@ -129,12 +129,39 @@ test('Controlled projects block excess, allow the exact limit, and remove review
     await peer.goto(origin + '/#workspace')
     await expect(button(peer, 'Verify role')).toBeVisible()
     await fit(peer)
+    const slot = 1800000 * (Math.floor(Date.now() / 1800000) + 2)
+    await call(peer, {
+      action: 'setAvailability',
+      actorId: r.actor.id,
+      sessionTag: r.sessionTag,
+      revision: 0,
+      starts: [slot],
+    })
+    await button(page, 'Refresh').click()
     await button(page, 'Projects').click()
     const sop = page.locator('.sop')
     await sop.locator('summary').click()
     await field('Before VND').fill('500000')
     await field('After VND').fill('500000')
     await expect(sop.getByText('2 → 1')).toBeVisible()
+    await sop.getByRole('button', { name: 'Schedule', exact: true }).click()
+    await expect(sop.locator('tbody time')).toHaveAttribute(
+      'datetime',
+      new Date(slot).toISOString(),
+    )
+    await expect(sop.locator('tbody')).toContainText('Short')
+    await expect(
+      sop.getByRole('img', { name: /After · Slot found 1/ }),
+    ).toBeVisible()
+    await sop.getByRole('button', { name: /Unknown/ }).click()
+    await expect(sop.locator('tbody tr')).toHaveCount(0)
+    await sop.getByRole('button', { name: /Slot found/ }).click()
+    await expect(sop.locator('tbody tr')).toHaveCount(1)
+    for (const width of [320, 375, 1220]) {
+      await page.setViewportSize({ width, height: 740 })
+      await fit(page)
+    }
+    await sop.getByRole('button', { name: 'Authority', exact: true }).click()
     await field('After operator').selectOption('≥')
     await expect(sop.getByText('1 · Short')).toBeVisible()
     await field('Before VND').fill('10000000000000000')

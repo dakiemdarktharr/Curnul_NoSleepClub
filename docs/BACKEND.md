@@ -447,3 +447,7 @@ Khi còn việc đang xử lý, chỉ chủ nhóm nhận reviewImpact với tổ
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
 Máy chủ chỉ trả projects[].sopQueue cho chủ nhóm trong dự án có hạn mức. Mỗi phiếu đang chờ có mã, số tiền VND giả lập và số người đủ quyền riêng biệt. Thiếu số tiền hợp lệ thì hai giá trị cuối là null. Khi tác giả mất quyền đóng góp, số người đủ quyền duyệt phiếu là 0. Không trả thêm tên hay lịch.
+
+## T4 · Ca duyệt theo từng phương án SOP
+
+Với số tiền hợp lệ, schedule trả single và pair là giờ bắt đầu sớm nhất theo mili giây UTC cho một người và hai người khác nhau cùng ca. Giá trị null cần đọc cùng số người đủ quyền, trạng thái chặn, số lịch chưa rõ và tình trạng người đã phân công. Lịch thủ công, cũ hoặc thiếu chưa xác nhận ai rảnh. Danh sách rỗng còn mới là tạm dừng. Giữ chỗ hiện có cố định người và giờ, kể cả khi không còn lịch khai báo khớp. sopRefreshAt chặn hiển thị khi dữ liệu đến hạn. Không ghi lịch hoặc gửi thông báo.

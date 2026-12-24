@@ -335,6 +335,7 @@ export default function Projects({
               vi={vi}
               now={now}
               queue={project.sopQueue}
+              refreshAt={project.sopRefreshAt}
               authorities={project.authorities}
               clockOffset={clockOffset}
               items={data.items}

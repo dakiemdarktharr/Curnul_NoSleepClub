@@ -230,4 +230,8 @@ Phiên bản mã khôi phục gắn với tài khoản, hạn dùng, giá trị 
 
 ## T4 · Mô phỏng ngưỡng duyệt SOP
 
-projectSopQueue dùng quyền theo dự án, trạng thái tài khoản, hạn mức còn hiệu lực đúng vai trò và cùng quy tắc xung đột với assignReviewer. Người đang được giao được tính một lần nếu đủ quyền. SopImpact so sánh hai ngưỡng tại trình duyệt. Không ghi chính sách hay quyết định. Làm mới để lấy số liệu mới. Con số theo phiếu chưa xét lịch, điều kiện phụ thuộc hay khả năng phục vụ đồng thời.
+projectSopQueue dùng quyền theo dự án, trạng thái tài khoản, hạn mức còn hiệu lực đúng vai trò và cùng quy tắc xung đột với assignReviewer. Người đang được giao được tính một lần nếu đủ quyền. SopImpact so sánh hai ngưỡng tại trình duyệt. Không ghi chính sách hay quyết định. Làm mới để lấy số liệu mới. Thẻ Thẩm quyền chỉ đếm người đủ quyền.
+
+## T4 · Ca duyệt theo từng phương án SOP
+
+Thẻ Lịch duyệt xét ca 30 phút trong 14 ngày tới. Giờ bắt đầu hiển thị theo UTC+7. Máy chủ lập chỉ mục lịch đã khai báo trong 24 giờ qua, lịch đã giữ và giờ đã từ chối. Người được phân công phải có mặt, kể cả khi có hai người khác cùng rảnh. Mọi người phải có quyền đến hết ca. Mỗi phiếu được mô phỏng độc lập nên hai kết quả có thể dùng chung một người.
