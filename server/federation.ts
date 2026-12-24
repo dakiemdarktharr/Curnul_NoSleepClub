@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Actor } from "../shared/work.js";
 import { assertPublicText } from "../shared/privacy.js";
-import { organization } from "./organization.js";
+import { organization, pilotOrganization } from "./organization.js";
 
 function binding(issuer: string, clientId: string, sub: string) {
   return createHash("sha256")
@@ -51,6 +51,61 @@ function enabledStaff(db: DatabaseSync) {
 
 export function federatedIds(db: DatabaseSync): string[] {
   return enabledStaff(db).map((row) => String(row.uid));
+}
+
+// Only an authenticated owner locking the workspace can pin a legacy
+// database. Never adopt bindings from an unidentified source.
+export function pinLegacyWorkspace(db: DatabaseSync, workspace: string) {
+  if (!/^[a-f0-9]{20}$/.test(workspace)) throw Error("INVALID_STATE");
+  const columns = db
+    .prepare("SELECT name FROM pragma_table_info('meta')")
+    .all();
+  if (!columns.length || columns.some((c) => c.name === "workspace_code"))
+    return;
+  if (
+    db.prepare("SELECT 1 FROM meta LIMIT 2").all().length !== 1 ||
+    (initialized(db) && db.prepare("SELECT 1 FROM federated_accounts").get())
+  )
+    return;
+  db.exec("ALTER TABLE meta ADD COLUMN workspace_code TEXT");
+  db.prepare("UPDATE meta SET workspace_code=?").run(workspace);
+}
+
+// undefined means this workspace has no configured policy. An empty list
+// means the policy applies with no usable approver. Never match by name.
+export function organizationApprovers(
+  db: DatabaseSync,
+  workspace?: string,
+  required = false,
+): string[] | undefined {
+  if (!process.env.CURNUL_OIDC_CONFIG) return required ? [] : undefined;
+  // Select policy by the authenticated scope. Legacy or inconsistent
+  // metadata cannot be used to establish an approver's workspace binding.
+  const rows = db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('meta') WHERE name='workspace_code'",
+    )
+    .get()
+    ? db.prepare("SELECT workspace_code FROM meta LIMIT 2").all()
+    : [];
+  const stored = rows.length === 1 ? rows[0].workspace_code : undefined;
+  const code = workspace ?? stored;
+  if (typeof code !== "string" || !/^[a-f0-9]{20}$/.test(code)) return [];
+  const config = pilotOrganization(code);
+  if (config === undefined) return required ? [] : undefined;
+  if (config === null || stored !== code) return [];
+  const designated = new Set(
+    config.staff
+      .filter(
+        (staff) => staff.role === "member" && staff.pilotApprover === true,
+      )
+      .map((staff) => binding(config.issuer, config.clientId, staff.sub)),
+  );
+  return enabledStaff(db)
+    .filter(
+      (row) => row.role === "reviewer" && designated.has(String(row.binding)),
+    )
+    .map((row) => String(row.uid));
 }
 
 // Owner projection only. A member may hold a project-specific reviewer role,

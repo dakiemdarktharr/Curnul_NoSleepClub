@@ -976,3 +976,109 @@ it('preserves guarded publication on recovery but retires the pending request an
   expect(reviewer.w.pilot).toEqual({ locked: true, revision: 2 })
   expect(reviewer.w.pilotReview).toEqual(pending)
 }, 45000)
+
+it('retains organization-only approval across recovery without carrying over identities or a pending request', async () => {
+  const { owner, dir, code, auth, backup, restore, replacement } = await setup()
+  const issuer = 'https://issuer.example.invalid'
+  const clientId = 'synthetic-client'
+  const configure = (workspace: string, sub: string, name: string) => {
+    vi.stubEnv(
+      'CURNUL_OIDC_CONFIG',
+      JSON.stringify({
+        workspace,
+        issuer,
+        clientId,
+        appOrigin: 'https://demo.example.invalid',
+        authorize: issuer + '/authorize',
+        token: issuer + '/token',
+        jwks: issuer + '/keys',
+        clientSecret: randomUUID(),
+        flowKey: (randomUUID() + randomUUID()).replaceAll('-', ''),
+        pilotReview: 'organization',
+        staff: [{ sub, name, role: 'member', pilotApprover: true }],
+      }),
+    )
+  }
+  const promote = async (admin: typeof owner, sub: string) => {
+    await federatedLogin(issuer, clientId, sub, dir)
+    await admin.call('state')
+    expect(admin.w.federatedIds).toHaveLength(1)
+    await admin.call('setRole', {
+      id: admin.w.federatedIds![0],
+      role: 'reviewer',
+    })
+    return federatedLogin(issuer, clientId, sub, dir)
+  }
+  try {
+    configure(code, 'before-recovery', 'Original organization reviewer')
+    await promote(owner, 'before-recovery')
+    await owner.call('setPilot', {
+      revision: 0,
+      locked: true,
+      requireReview: false,
+    })
+    await owner.call('pilotDecision', { revision: 1, decision: 'request' })
+    expect(owner.w.pilotReview).toEqual({
+      organization: true,
+      eligible: 1,
+      pendingUntil: expect.any(Number),
+    })
+    backup()
+    vi.stubEnv('CURNUL_OIDC_CONFIG', undefined)
+    const fresh = restore()
+    const copy = await auth({
+      action: 'login',
+      name: 'Demo owner',
+      code: fresh,
+      password: replacement,
+    })
+    expect(copy.w.pilot).toEqual({ locked: true, revision: 3 })
+    expect(copy.w.pilotOrganization).toBe(true)
+    expect(copy.w.pilotReview).toEqual({
+      eligible: 0,
+      pendingUntil: null,
+      organization: true,
+    })
+    expect(copy.w.federatedIds).toEqual([])
+    await auth({
+      action: 'join',
+      name: 'Local reviewer',
+      invite: (await copy.call('invite', { role: 'reviewer' })).invite,
+    })
+    await expect(
+      copy.call('setPilot', { revision: 3, locked: false }),
+    ).rejects.toThrow('FORBIDDEN')
+    await expect(
+      copy.call('pilotDecision', { revision: 3, decision: 'replace' }),
+    ).rejects.toThrow('INVALID_STATE')
+    configure(fresh, 'after-recovery', 'Replacement organization reviewer')
+    const sid = await promote(copy, 'after-recovery')
+    await copy.call('pilotDecision', { revision: 3, decision: 'replace' })
+    expect(copy.w.pilotReview).toEqual({
+      eligible: 1,
+      pendingUntil: null,
+      organization: true,
+    })
+    await copy.call('pilotDecision', { revision: 4, decision: 'request' })
+    const { body } = await execute({ action: 'state' }, sid, dir)
+    if (!body.ok || !body.workspace) throw Error('Missing replacement reviewer')
+    const { actor, sessionTag } = body.workspace
+    await execute(
+      {
+        action: 'pilotDecision',
+        actorId: actor.id,
+        sessionTag,
+        revision: 5,
+        decision: 'approve',
+      },
+      sid,
+      dir,
+    )
+    await copy.call('state')
+    expect(copy.w.pilot).toEqual({ locked: false, revision: 6 })
+    await owner.call('state')
+    expect(owner.w.pilot).toEqual({ locked: true, revision: 2 })
+  } finally {
+    vi.unstubAllEnvs()
+  }
+}, 45000)

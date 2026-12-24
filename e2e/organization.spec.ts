@@ -192,6 +192,70 @@ test('Organization login requires a signed, bound identity and honors removal', 
     expect(staff.federated).toBe(true)
     expect(staff.actor.role).toBe('member')
     expect((await call(page, state)).federatedIds).toEqual([staff.actor.id])
+    // Upgrade a pre-existing solo lock without reopening it. A server-side
+    // designation and an active workspace reviewer role are both required.
+    const owner = { actorId: w.actor.id, sessionTag: w.sessionTag }
+    await call(page, {
+      ...owner,
+      action: 'setPilot',
+      locked: true,
+      revision: 0,
+    })
+    const configured = JSON.parse(process.env.CURNUL_OIDC_CONFIG!)
+    configured.pilotReview = 'organization'
+    configured.staff[0].pilotApprover = true
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify(configured)
+    const button = (p: Page, name: string) =>
+      p.getByRole('button', { name, exact: true })
+    const accept = async (p: Page, name: string) => {
+      p.once('dialog', (d) => d.accept())
+      await button(p, name).click()
+    }
+    await page.goto(origin + '/#workspace')
+    await button(page, 'Members').click()
+    const controls = page.locator('.pilot-controls')
+    await expect(controls).toContainText('Available · 0')
+    await expect(button(page, 'Unlock sharing and downloads')).toHaveCount(0)
+    await accept(page, 'Apply organization policy')
+    await expect(controls).toContainText('Revision 2')
+    await expect(button(page, 'Request unlock')).toHaveCount(0)
+    await call(page, {
+      ...owner,
+      action: 'setRole',
+      id: staff.actor.id,
+      role: 'reviewer',
+    })
+    await peer.goto('about:blank')
+    await peer.context().clearCookies()
+    await login()
+    await expect(button(peer, 'Account')).toBeVisible()
+    await page.reload()
+    await button(page, 'Members').click()
+    await expect(controls).toContainText('Available · 1')
+    await accept(page, 'Assign current reviewers')
+    await accept(page, 'Request unlock')
+    await expect(button(page, 'Cancel request')).toBeVisible()
+    await peer.reload()
+    const review = peer.locator('.pilot-controls')
+    await expect(review).toContainText('Organization approval')
+    await expect(review).not.toContainText('demo-user')
+    expect(
+      await peer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await accept(peer, 'Approve unlock')
+    await expect(peer.locator('[data-pilot]')).toHaveCount(0)
+    expect((await call(page, state)).pilot).toEqual({
+      locked: false,
+      revision: 5,
+    })
+    await page.reload()
+    await button(page, 'Audit log').click()
+    const audit = page.locator('.audit-grid')
+    await expect(audit).toContainText('Organization policy applied')
+    await expect(audit).toContainText('Revision 5 · OIDC')
+    await expect(audit).not.toContainText('demo-user')
     await call(page, {
       action: 'remove',
       id: staff.actor.id,

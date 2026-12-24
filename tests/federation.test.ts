@@ -493,3 +493,293 @@ it("budgets existing staff sessions separately from new identities and emergency
   await manage("revokeInvites", {});
   expect((await active(ownerSid)).audit).toEqual(after.audit);
 }, 30000);
+
+const designated = { ...first, pilotApprover: true };
+const alternate = { ...second, role: "member", pilotApprover: true };
+const orgPolicy = {
+  pilotReview: "organization",
+  staff: [designated, alternate],
+};
+const lockPilot = (revision: number, locked = true) =>
+  manage("setPilot", { revision, locked, requireReview: false });
+const pilotCommand = (decision: string, revision: number) =>
+  manage("pilotDecision", { decision, revision });
+
+async function promoteStaff(sub: string) {
+  const initial = await active(await login(sub));
+  await manage("setRole", { id: initial.actor.id, role: "reviewer" });
+  return login(sub);
+}
+
+async function localReviewer() {
+  const { body } = await manage("invite", { role: "reviewer" });
+  if (!body.ok || !body.invite) throw Error("Missing invitation");
+  const joined = await execute(
+    {
+      action: "join",
+      name: "Local Reviewer",
+      invite: body.invite,
+      password: randomUUID(),
+    },
+    "",
+    dir,
+  );
+  if (!joined.cookie || !joined.body.ok) throw Error("Join failed");
+  return joined.cookie;
+}
+
+it("accepts only the organization policy and boolean approver flags on eligible identities", () => {
+  for (const pilotReview of [true, false, null, "local", "Organization", 1]) {
+    config({ pilotReview });
+    expect(organization()).toBeUndefined();
+  }
+  for (const pilotApprover of [1, "true", null, {}]) {
+    config({ ...orgPolicy, staff: [{ ...first, pilotApprover }] });
+    expect(organization()).toBeUndefined();
+  }
+  config({ ...orgPolicy, staff: [{ ...second, pilotApprover: true }] });
+  expect(organization()).toBeUndefined();
+  config({
+    ...orgPolicy,
+    staff: [designated, { ...alternate, pilotApprover: false }],
+  });
+  expect(organization()?.pilotReview).toBe("organization");
+});
+
+it("requires a designated, promoted binding and freezes only current organization approvers", async () => {
+  const local = await localReviewer();
+  config({
+    ...orgPolicy,
+    staff: [designated, { ...alternate, pilotApprover: false }],
+  });
+  const ordinary = await promoteStaff(alternate.sub);
+  await login(designated.sub);
+  expect(await active(ownerSid)).toMatchObject({
+    pilotOrganization: true,
+    pilotCandidates: 0,
+  });
+  const selected = await promoteStaff(designated.sub);
+  expect((await active(ownerSid)).pilotCandidates).toBe(1);
+  await lockPilot(0);
+  await pilotCommand("request", 1);
+  const pending = {
+    organization: true,
+    eligible: 1,
+    pendingUntil: expect.any(Number),
+  };
+  expect((await active(ownerSid)).pilotReview).toEqual(pending);
+  const authorized = await active(selected);
+  expect(authorized.pilotReview).toEqual(pending);
+  expect(authorized.pilotOrganization).toBeUndefined();
+  expect(authorized.pilotCandidates).toBeUndefined();
+  config(orgPolicy);
+  for (const sid of [local, ordinary]) {
+    const reviewer = await active(sid);
+    expect(reviewer.pilotReview).toBeUndefined();
+    expect(reviewer.pilotCandidates).toBeUndefined();
+    await expect(
+      request(sid, reviewer, "pilotDecision", {
+        decision: "approve",
+        revision: 2,
+      }),
+    ).rejects.toThrow("FORBIDDEN");
+  }
+  await expect(lockPilot(2, false)).rejects.toThrow("FORBIDDEN");
+  await expect(pilotCommand("replace", 2)).rejects.toThrow("INVALID_STATE");
+  await request(selected, authorized, "pilotDecision", {
+    decision: "approve",
+    revision: 2,
+  });
+  const reopened = await active(ownerSid);
+  expect(reopened.pilot).toEqual({ locked: false, revision: 3 });
+  expect(reopened.pilotReview).toBeUndefined();
+  expect(reopened.pilotOrganization).toBe(true);
+  expect(reopened.pilotCandidates).toBe(2);
+  for (const value of [issuer, clientId, designated.sub, alternate.sub])
+    expect(JSON.stringify(reopened)).not.toContain(value);
+}, 15000);
+
+it("cannot downgrade an organization lock on configuration loss, switch, or designation withdrawal", async () => {
+  config(orgPolicy);
+  const local = await localReviewer();
+  const selected = await promoteStaff(first.sub);
+  await lockPilot(0);
+  await pilotCommand("request", 1);
+  const ticket = await active(selected);
+  for (const override of [
+    null,
+    { ...orgPolicy, workspace: "f".repeat(20) },
+    { ...orgPolicy, clientId: "different-client" },
+    { ...orgPolicy, pilotReview: undefined },
+    { ...orgPolicy, staff: [first, alternate] },
+  ]) {
+    if (override) config(override);
+    else vi.stubEnv(env, undefined);
+    const current = await active(ownerSid);
+    expect(current.pilot).toEqual({ locked: true, revision: 2 });
+    expect(current.pilotOrganization).toBe(true);
+    expect(current.pilotCandidates).toBe(0);
+    expect(current.pilotReview).toMatchObject({
+      organization: true,
+      eligible: 0,
+    });
+    await expect(lockPilot(2, false)).rejects.toThrow("FORBIDDEN");
+    await expect(pilotCommand("replace", 2)).rejects.toThrow("INVALID_STATE");
+    await expect(
+      request(selected, ticket, "pilotDecision", {
+        decision: "approve",
+        revision: 2,
+      }),
+    ).rejects.toThrow(/UNAUTHORIZED|FORBIDDEN/);
+  }
+  config({ ...orgPolicy, staff: [first, alternate] });
+  const replacement = await promoteStaff(alternate.sub);
+  expect((await active(ownerSid)).pilotCandidates).toBe(1);
+  await pilotCommand("replace", 2);
+  expect((await active(ownerSid)).pilotReview).toEqual({
+    organization: true,
+    eligible: 1,
+    pendingUntil: null,
+  });
+  expect((await active(local)).pilotReview).toBeUndefined();
+  await pilotCommand("request", 3);
+  await request(replacement, await active(replacement), "pilotDecision", {
+    decision: "approve",
+    revision: 4,
+  });
+  expect((await active(ownerSid)).pilot).toEqual({
+    locked: false,
+    revision: 5,
+  });
+}, 15000);
+
+it.each([false, true])(
+  "requires an explicit organization upgrade over a legacy lock (guarded %s)",
+  async (guarded) => {
+    const previous = guarded ? await localReviewer() : null;
+    config({ ...orgPolicy, workspace: "f".repeat(20) });
+    await lockPilot(0);
+    if (previous) await pilotCommand("request", 1);
+    const revision = previous ? 2 : 1;
+    config(orgPolicy);
+    const upgrade = await active(ownerSid);
+    expect(upgrade.pilotUpgrade).toBe(true);
+    expect(upgrade.pilotOrganization).toBe(true);
+    expect(upgrade.pilotReview).toBeUndefined();
+    await expect(lockPilot(revision, false)).rejects.toThrow("FORBIDDEN");
+    if (previous) {
+      const old = await active(previous);
+      expect(old.pilotReview).toBeUndefined();
+      await expect(
+        request(previous, old, "pilotDecision", {
+          decision: "approve",
+          revision,
+        }),
+      ).rejects.toThrow("FORBIDDEN");
+    }
+    await lockPilot(revision);
+    const guardedState = await active(ownerSid);
+    expect(guardedState.pilotUpgrade).toBeUndefined();
+    expect(guardedState.pilot).toEqual({
+      locked: true,
+      revision: revision + 1,
+    });
+    expect(guardedState.pilotReview).toEqual({
+      organization: true,
+      eligible: 0,
+      pendingUntil: null,
+    });
+    await expect(lockPilot(revision + 1, false)).rejects.toThrow("FORBIDDEN");
+    await expect(pilotCommand("request", revision + 1)).rejects.toThrow(
+      "INVALID_STATE",
+    );
+  },
+  15000,
+);
+
+it("keeps an identifiable organization policy restrictive when its staff flags are malformed", async () => {
+  const local = await localReviewer();
+  config({
+    ...orgPolicy,
+    staff: [{ ...designated, pilotApprover: "true" }],
+  });
+  expect(organization()).toBeUndefined();
+  await lockPilot(0);
+  const current = await active(ownerSid);
+  expect(current.pilotOrganization).toBe(true);
+  expect(current.pilotCandidates).toBe(0);
+  expect(current.pilotReview).toEqual({
+    eligible: 0,
+    organization: true,
+    pendingUntil: null,
+  });
+  expect((await active(local)).pilotReview).toBeUndefined();
+  await expect(lockPilot(1, false)).rejects.toThrow("FORBIDDEN");
+  await expect(pilotCommand("replace", 1)).rejects.toThrow("INVALID_STATE");
+  await expect(login()).rejects.toThrow("FORBIDDEN");
+}, 15000);
+
+it("upgrades a pre-workspace-code solo lock before the first organization approval", async () => {
+  await lockPilot(0);
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      db.exec("ALTER TABLE meta DROP COLUMN workspace_code");
+    },
+    dir,
+  );
+  config(orgPolicy);
+  expect(await active(ownerSid)).toMatchObject({
+    pilotUpgrade: true,
+    pilotOrganization: true,
+    pilotCandidates: 0,
+  });
+  await expect(lockPilot(1, false)).rejects.toThrow("FORBIDDEN");
+  await lockPilot(1);
+  expect((await active(ownerSid)).pilotReview).toMatchObject({
+    organization: true,
+    eligible: 0,
+  });
+  await expect(lockPilot(2, false)).rejects.toThrow("FORBIDDEN");
+  const selected = await promoteStaff(designated.sub);
+  await pilotCommand("replace", 2);
+  await pilotCommand("request", 3);
+  await request(selected, await active(selected), "pilotDecision", {
+    decision: "approve",
+    revision: 4,
+  });
+  expect((await active(ownerSid)).pilot).toEqual({
+    locked: false,
+    revision: 5,
+  });
+});
+
+it("does not overwrite conflicting scope metadata or permit a local unlock", async () => {
+  config(orgPolicy);
+  const other = "a".repeat(20);
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      db.prepare("UPDATE meta SET workspace_code=?").run(other);
+    },
+    dir,
+  );
+  await lockPilot(0);
+  await expect(lockPilot(1, false)).rejects.toThrow("FORBIDDEN");
+  expect((await active(ownerSid)).pilotReview).toMatchObject({
+    organization: true,
+    eligible: 0,
+  });
+  await access(
+    workspace,
+    false,
+    async (db) => {
+      expect(
+        db.prepare("SELECT workspace_code FROM meta").get()?.workspace_code,
+      ).toBe(other);
+    },
+    dir,
+  );
+});

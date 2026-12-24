@@ -2362,6 +2362,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         pilot={data.pilot}
                         review={data.pilotReview}
                         clockOffset={clockOffset}
+                        organization={data.pilotOrganization}
+                        upgrade={data.pilotUpgrade}
+                        candidates={data.pilotCandidates}
                         reviewers={
                           data.members.filter((m) => m.role === "reviewer")
                             .length

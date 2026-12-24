@@ -185,3 +185,7 @@ Hồ sơ tính lại thống kê từ các sự kiện thuộc phiếu còn hi�
 ## Mốc 5 · Duyệt mở lại chia sẻ
 
 Cột guard tùy chọn trong workspace_pilot phân biệt khóa demo cũ với khóa cần người duyệt, kể cả khi danh sách rỗng. Kiểm tra hạn, quyền và phiên bản trong giao dịch. Khôi phục giữ khóa có điều kiện, bỏ danh sách và yêu cầu cũ. Duyệt mở khóa không khôi phục quyền xuất và chia sẻ. Hai tài khoản có thể do cùng một người điều khiển, nhất là khi chủ nhóm cấp lời mời. Cần xác minh độc lập danh tính và giám sát thay người trước pilot.
+
+## Mốc 5 · Phê duyệt qua tổ chức
+
+Cấu hình đăng nhập tổ chức xác định danh sách do quản trị viên máy chủ phê chuẩn. Giao với danh sách người duyệt đang hoạt động trong nhóm rồi chốt khi khóa. Danh sách mới không được duyệt thay danh sách cũ trên cùng yêu cầu. Chỉ chủ nhóm được nâng cấp khóa cũ, không cần mở khóa ở giữa. Khôi phục giữ cờ organization, hủy yêu cầu và xóa danh sách cũ. Nguồn sao lưu chưa nâng cấp không chứa cờ này. Không thể suy ra hai cá nhân độc lập nếu bên quản lý danh tính cấp cho cùng người nhiều tài khoản.

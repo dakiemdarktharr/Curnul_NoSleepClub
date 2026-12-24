@@ -41,3 +41,22 @@
 .pilot-controls button {
   white-space: normal;
 }
+
+.pilot-org {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #222127;
+  color: #f9f8f5;
+  font-size: 14px;
+}
+.pilot-org svg {
+  color: #cebcff;
+}
+.pilot-org span {
+  color: #d9efad;
+  margin-left: auto;
+}

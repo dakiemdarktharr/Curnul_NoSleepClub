@@ -7,6 +7,9 @@ export default function PilotControls({
   vi,
   pilot,
   review,
+  organization = false,
+  upgrade = false,
+  candidates = 0,
   reviewers = 0,
   deciding = false,
   busy,
@@ -15,6 +18,9 @@ export default function PilotControls({
 }: {
   vi: boolean;
   review?: WorkspaceData["pilotReview"];
+  organization?: boolean;
+  upgrade?: boolean;
+  candidates?: number;
   reviewers?: number;
   deciding?: boolean;
   busy: boolean;
@@ -36,7 +42,24 @@ export default function PilotControls({
     return () => window.clearTimeout(timer);
   }, [deadline, clockOffset]);
   const pending = !!deadline && deadline > Date.now() + clockOffset;
-  const guarded = reviewers > 0 || requireReview;
+  const org = organization || upgrade || !!review?.organization;
+  const guarded = org || reviewers > 0 || requireReview;
+  const orgRule = t(
+    "Only reviewers designated by the organization can approve. Local accounts cannot approve.",
+    "Chỉ người duyệt do tổ chức chỉ định được mở khóa. Tài khoản cục bộ không được duyệt.",
+  );
+  const upgradeTitle = t(
+    "Apply organization policy",
+    "Áp dụng chính sách tổ chức",
+  );
+  const upgradeNotice = t(
+    "Sharing stays locked. This cancels any earlier request and updates the reviewer list.",
+    "Nhóm vẫn bị khóa. Thao tác này hủy yêu cầu cũ và cập nhật danh sách người duyệt.",
+  );
+  const setup = t(
+    "Ask the administrator to designate a staff account. After organization sign-in, grant it the reviewer role and refresh.",
+    "Nhờ quản trị viên chỉ định tài khoản nhân viên. Sau khi người đó đăng nhập qua tổ chức, cấp quyền duyệt trong nhóm rồi tải lại.",
+  );
   const button = locked
     ? t("Unlock sharing and downloads", "Mở khóa chia sẻ và tải xuống")
     : t("Lock sharing and downloads", "Khóa chia sẻ và tải xuống");
@@ -53,15 +76,17 @@ export default function PilotControls({
     "Internal reviews and credit confirmations remain intact. Previously downloaded files are unaffected.",
     "Kết quả duyệt nội bộ và xác nhận ghi công được giữ nguyên. Tệp đã tải trước đó không bị ảnh hưởng.",
   );
-  const rule = guarded
-    ? t(
-        "Unlocking will require a separate reviewer account. If none remain, appoint replacements first.",
-        "Mở khóa cần một tài khoản người duyệt khác. Nếu hết người duyệt, phải chỉ định người thay thế trước.",
-      )
-    : t(
-        "Demo mode · The owner can unlock alone if there are no reviewers at lock time.",
-        "Chế độ demo · Chủ nhóm có thể tự mở khóa nếu lúc khóa chưa có người duyệt.",
-      );
+  const rule = org
+    ? orgRule
+    : guarded
+      ? t(
+          "Unlocking will require a separate reviewer account. If none remain, appoint replacements first.",
+          "Mở khóa cần một tài khoản người duyệt khác. Nếu hết người duyệt, phải chỉ định người thay thế trước.",
+        )
+      : t(
+          "Demo mode · The owner can unlock alone if there are no reviewers at lock time.",
+          "Chế độ demo · Chủ nhóm có thể tự mở khóa nếu lúc khóa chưa có người duyệt.",
+        );
   const consequence = t(
     "Approval unlocks the whole workspace. Existing export grants and sharing stay revoked.",
     "Phê duyệt sẽ mở khóa toàn nhóm. Quyền xuất và chia sẻ cũ vẫn bị thu hồi.",
@@ -110,7 +135,44 @@ export default function PilotControls({
           ? t("Unlock request", "Yêu cầu mở khóa")
           : t("Pilot controls", "Kiểm soát thử nghiệm")}
       </h2>
-      {locked && review ? (
+      {org && (
+        <div className="pilot-org">
+          <ShieldCheck size={19} aria-hidden="true" />
+          <b>{t("Organization approval", "Phê duyệt qua tổ chức")}</b>
+          {!deciding && (!locked || upgrade || !review?.eligible) && (
+            <span>
+              {t("Available", "Sẵn sàng")} · {candidates}
+            </span>
+          )}
+        </div>
+      )}
+      {org && !deciding && !candidates && !review?.eligible && (
+        <small>{setup}</small>
+      )}
+      {locked && (upgrade || (org && !review)) ? (
+        <>
+          <small>
+            {upgradeNotice} {orgRule}
+          </small>
+          <div className="ws-row">
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !upgrade}
+              onClick={() => {
+                if (window.confirm(upgradeTitle + "? " + upgradeNotice))
+                  send("setPilot", {
+                    revision,
+                    locked: true,
+                    requireOrganization: true,
+                  });
+              }}
+            >
+              {upgradeTitle}
+            </button>
+          </div>
+        </>
+      ) : locked && review ? (
         <>
           <div className="pilot-review">
             <div>
@@ -157,13 +219,15 @@ export default function PilotControls({
           ) : (
             <>
               <small>
-                {t(
-                  "Invite a new reviewer, then refresh this page.",
-                  "Mời người duyệt mới rồi tải lại trang.",
-                )}{" "}
+                {org
+                  ? orgRule
+                  : t(
+                      "Invite a new reviewer, then refresh this page.",
+                      "Mời người duyệt mới rồi tải lại trang.",
+                    )}{" "}
                 {replacement}
               </small>
-              {reviewers > 0 && (
+              {(org ? candidates > 0 : reviewers > 0) && (
                 <div className="ws-row">{decision("replace", replacement)}</div>
               )}
             </>
@@ -172,7 +236,7 @@ export default function PilotControls({
       ) : (
         <>
           <small>{changes}</small>
-          {!locked && reviewers === 0 && (
+          {!locked && !org && reviewers === 0 && (
             <label className="pilot-choice">
               <input
                 type="checkbox"
@@ -204,6 +268,7 @@ export default function PilotControls({
                     locked: !locked,
                     revision,
                     ...(!locked && guarded ? { requireReview: true } : {}),
+                    ...(org ? { requireOrganization: true } : {}),
                   });
               }}
             >
@@ -228,7 +293,11 @@ export function auditLabels(
   try {
     const info = JSON.parse(target);
     if (!Number.isSafeInteger(info?.revision)) return entry;
-    const version = t("Revision", "Phiên bản") + " " + info.revision;
+    const version =
+      t("Revision", "Phiên bản") +
+      " " +
+      info.revision +
+      (info.organization === true ? " · OIDC" : "");
     if (action === "pilotReviewerRemoved")
       return {
         action: t(
@@ -243,9 +312,12 @@ export function auditLabels(
       Number.isSafeInteger(info.cleared)
     )
       return {
-        action: info.locked
-          ? t("Sharing locked", "Đã khóa chia sẻ")
-          : t("Owner unlocked sharing", "Chủ nhóm mở khóa"),
+        action:
+          info.upgrade === true
+            ? t("Organization policy applied", "Đã áp dụng chính sách tổ chức")
+            : info.locked
+              ? t("Sharing locked", "Đã khóa chia sẻ")
+              : t("Owner unlocked sharing", "Chủ nhóm mở khóa"),
         target: info.locked
           ? version +
             " · " +

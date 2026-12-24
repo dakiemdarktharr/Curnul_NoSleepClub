@@ -1,9 +1,14 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
 import { persistEvent } from './work.js'
-import { sessionAllowed } from './federation.js'
+import {
+  organizationApprovers,
+  pinLegacyWorkspace,
+  sessionAllowed,
+} from './federation.js'
 
 type Guard = {
+  organization?: true
   roster: string[]
   retired: string[]
   pendingUntil: number | null
@@ -14,8 +19,9 @@ function decodeGuard(value: unknown): Guard | null {
   if (value == null) return null
   try {
     const guard = JSON.parse(String(value))
-    const { roster, retired, pendingUntil } = guard
+    const { roster, retired, pendingUntil, organization } = guard
     if (
+      (organization === undefined || organization === true) &&
       Array.isArray(roster) &&
       Array.isArray(retired) &&
       [...roster, ...retired].every((id) => typeof id === 'string' && id) &&
@@ -24,7 +30,12 @@ function decodeGuard(value: unknown): Guard | null {
       (pendingUntil === null ||
         (Number.isSafeInteger(pendingUntil) && pendingUntil > 0))
     )
-      return { roster, retired, pendingUntil }
+      return {
+        roster,
+        retired,
+        pendingUntil,
+        ...(organization && { organization: true as const }),
+      }
   } catch {
     // A malformed guard must never be interpreted as a solo lock.
   }
@@ -82,19 +93,47 @@ function activeActor(db: DatabaseSync, actor: Actor) {
   )
 }
 
-export function pilotReview(db: DatabaseSync, actor: Actor) {
-  if (actor.role !== 'owner' && actor.role !== 'reviewer') return
-  const { guard } = state(db)
-  if (!guard || !activeActor(db, actor)) return
-  const eligible = activeReviewers(db).filter((id) => guard.roster.includes(id))
-  if (actor.role !== 'owner' && !eligible.includes(actor.id)) return
+export function pilotView(db: DatabaseSync, actor: Actor, workspace?: string) {
+  const { locked, revision, guard } = state(db)
+  const base = { pilot: { locked, revision } }
+  if (actor.role !== 'owner' && actor.role !== 'reviewer') return base
+  const designated = organizationApprovers(db, workspace, guard?.organization)
+  if (!guard && designated === undefined) return base
+  if (!activeActor(db, actor)) return base
+  const organization = guard?.organization || designated !== undefined
+  const upgrade = locked && organization && !guard?.organization
+  const ownerInfo =
+    actor.role === 'owner' && organization
+      ? {
+          pilotOrganization: true as const,
+          pilotCandidates: (designated ?? []).filter(
+            (id) => !guard?.retired.includes(id),
+          ).length,
+          ...(upgrade && { pilotUpgrade: true as const }),
+        }
+      : {}
+  // Never offer a decision on a request issued under a weaker policy.
+  if (!guard || upgrade) return { ...base, ...ownerInfo }
+  const active = organization ? (designated ?? []) : activeReviewers(db)
+  const eligible = active.filter((id) => guard.roster.includes(id))
+  if (actor.role !== 'owner' && !eligible.includes(actor.id)) return base
   return {
-    eligible: eligible.length,
-    pendingUntil:
-      guard.pendingUntil && guard.pendingUntil > Date.now()
-        ? guard.pendingUntil
-        : null,
+    ...base,
+    ...ownerInfo,
+    pilotReview: {
+      ...(organization && { organization: true as const }),
+      eligible: eligible.length,
+      pendingUntil:
+        guard.pendingUntil && guard.pendingUntil > Date.now()
+          ? guard.pendingUntil
+          : null,
+    },
   }
+}
+
+export function pilotReview(db: DatabaseSync, actor: Actor) {
+  const view = pilotView(db, actor)
+  return 'pilotReview' in view ? view.pilotReview : undefined
 }
 
 function writeState(
@@ -158,15 +197,18 @@ export function setPilot(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  workspace?: string,
 ) {
   db.exec('SAVEPOINT change_pilot')
   try {
     if (actor.role !== 'owner' || !activeActor(db, actor))
       throw Error('FORBIDDEN')
-    const { locked, revision, requireReview } = input
+    const { locked, revision, requireReview, requireOrganization } = input
     if (
       typeof locked !== 'boolean' ||
       (requireReview !== undefined && typeof requireReview !== 'boolean') ||
+      (requireOrganization !== undefined &&
+        typeof requireOrganization !== 'boolean') ||
       typeof revision !== 'number' ||
       !Number.isSafeInteger(revision) ||
       revision < 0
@@ -174,17 +216,41 @@ export function setPilot(
       throw Error('INVALID_INPUT')
     const previous = state(db)
     if (previous.revision !== revision) throw Error('STALE_VERSION')
-    if (previous.locked === locked) {
+    const designated = organizationApprovers(
+      db,
+      workspace,
+      previous.guard?.organization,
+    )
+    const organization =
+      designated !== undefined || requireOrganization === true
+    const upgrade =
+      locked && previous.locked && organization && !previous.guard?.organization
+    if (previous.locked === locked && !upgrade) {
       db.exec('RELEASE change_pilot')
       return
     }
-    if (previous.guard) throw Error('FORBIDDEN')
-    const roster = locked ? reviewerIds(db) : []
-    const guard =
-      locked && (roster.length || requireReview)
-        ? { roster, retired: [], pendingUntil: null }
+    if (!locked && (previous.guard || organization)) throw Error('FORBIDDEN')
+    if (locked && organization && workspace) pinLegacyWorkspace(db, workspace)
+    const retired = previous.guard?.retired ?? []
+    const roster = organization
+      ? (designated ?? []).filter((id) => !retired.includes(id))
+      : locked
+        ? reviewerIds(db)
+        : []
+    const guard: Guard | null =
+      locked && (organization || roster.length || requireReview)
+        ? {
+            roster,
+            retired,
+            pendingUntil: null,
+            ...(organization && { organization: true as const }),
+          }
         : null
-    const eligible = guard ? activeReviewers(db).length : 0
+    const eligible = organization
+      ? roster.length
+      : guard
+        ? activeReviewers(db).length
+        : 0
     writeState(db, revision, locked, guard)
     let cleared = 0
     if (locked) {
@@ -211,6 +277,8 @@ export function setPilot(
       revision: revision + 1,
       cleared,
       ...(guard && { guarded: true, eligible }),
+      ...(organization && { organization: true }),
+      ...(upgrade && { upgrade: true }),
     }
   } catch (error) {
     db.exec('ROLLBACK TO change_pilot; RELEASE change_pilot')
@@ -230,6 +298,7 @@ export function pilotDecision(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  workspace?: string,
 ) {
   db.exec('SAVEPOINT pilot_decision')
   try {
@@ -255,8 +324,11 @@ export function pilotDecision(
     const current = state(db)
     if (current.revision !== revision) throw Error('STALE_VERSION')
     const { guard } = current
+    const designated = organizationApprovers(db, workspace, guard?.organization)
+    if (current.locked && designated !== undefined && !guard?.organization)
+      throw Error('FORBIDDEN')
     if (!guard) throw Error('INVALID_STATE')
-    const active = activeReviewers(db)
+    const active = guard.organization ? (designated ?? []) : activeReviewers(db)
     const eligible = active.filter((id) => guard.roster.includes(id))
     if (review && !eligible.includes(actor.id)) throw Error('FORBIDDEN')
     const now = Date.now()
@@ -277,7 +349,12 @@ export function pilotDecision(
     const locked = decision !== 'approve'
     const next = writeState(db, revision, locked, locked ? guard : null)
     db.exec('RELEASE pilot_decision')
-    return { decision, locked, revision: next }
+    return {
+      decision,
+      locked,
+      revision: next,
+      ...(guard.organization && { organization: true }),
+    }
   } catch (error) {
     db.exec('ROLLBACK TO pilot_decision; RELEASE pilot_decision')
     throw error

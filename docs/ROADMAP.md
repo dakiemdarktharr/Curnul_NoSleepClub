@@ -177,3 +177,7 @@ J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi r�
 ## Mốc 5 · Duyệt mở lại chia sẻ
 
 Đã triển khai duyệt mở lại trong 24 giờ và thay người khi không còn ai đủ quyền. Khóa có điều kiện vẫn giữ sau khôi phục. Chưa xác minh người điều khiển hai tài khoản là hai người khác nhau. Kiểm tra quy trình cấp và thay tài khoản bằng danh tính tổ chức trước pilot. Khóa demo một tài khoản không đủ cho mốc này.
+
+## Mốc 5 · Phê duyệt qua tổ chức
+
+Đã có lựa chọn chỉ cho tài khoản do tổ chức chỉ định duyệt mở khóa. Đã thử với danh tính và nhà cung cấp mô phỏng. Còn cần đơn vị xác nhận danh tính thực, tách quyền quản trị cấu hình khỏi chủ nhóm, quy trình thu hồi, xử lý thay người và kiểm tra lịch sử quyết định trước khi nhận dữ liệu thực.

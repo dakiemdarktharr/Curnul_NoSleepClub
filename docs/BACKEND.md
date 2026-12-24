@@ -197,6 +197,8 @@ Tùy chọn cho một nhóm có sẵn và một nhà cung cấp thử nghiệm. 
 | `issuer`, `authorize`, `token`, `jwks` | URL cố định, không có thông tin đăng nhập, query hoặc fragment. Ba endpoint cùng origin với issuer. Ứng dụng và issuer dùng HTTPS với hai tên máy chủ khác nhau. Khi chạy thử HTTP ngoài Vercel, dùng `127.0.0.1` cho ứng dụng và `127.0.0.2` cho issuer. |
 | `clientId`, `clientSecret`, `flowKey` | Mã ứng dụng và bí mật do nhà cung cấp cấp. Bí mật dài 16–1.024 ký tự ASCII in được, không có khoảng trắng. Dùng khóa riêng cho luồng đăng nhập, sinh ngẫu nhiên 32 byte và mã hóa thành 64 ký tự hex thường. |
 | `staff` | Mảng 1–49 mục gồm `sub` duy nhất do issuer cấp, `name` giả duy nhất dài 2–50 ký tự và `role` ban đầu là `member` hoặc `viewer`. Tên trùng tài khoản sẵn có bị từ chối. Áp dụng giới hạn chung 50 tài khoản. |
+| `pilotReview` | Tùy chọn ở cấp gốc. Giá trị `"organization"` yêu cầu người duyệt mở khóa thuộc tổ chức cho đúng nhóm cấu hình. |
+| `staff[].pilotApprover` | Cờ boolean. Chỉ đặt true cho người được tổ chức chỉ định, có role ban đầu member. Còn cần quyền reviewer cấp nhóm. |
 
 Lần đăng nhập đầu tạo tài khoản riêng. Thay tên hay vai trò trong cấu hình không cập nhật tài khoản đã tạo. Chủ nhóm đổi quyền tại **Thành viên**. Tài khoản OIDC chỉ quản lý phiên trong Curnul. Mật khẩu, TOTP và mã khôi phục cục bộ không áp dụng. Đăng xuất Curnul vẫn có thể để phiên tại nhà cung cấp hoạt động.
 
@@ -385,3 +387,11 @@ Khi setPilot khóa, máy chủ chốt danh sách reviewer đang bật của nhó
 pilotDecision nhận actorId, sessionTag, revision mới nhất và decision. Chủ nhóm gửi request hoặc cancel. Người duyệt đủ quyền chọn approve để mở khóa ngay hoặc decline để giữ khóa. Sau 24 giờ kể từ lúc máy chủ nhận yêu cầu, khóa vẫn giữ nguyên và cần gửi lại. Mỗi thay đổi tăng phiên bản và ghi nhật ký. Hủy và từ chối có thể dùng dung lượng dự phòng. Phê duyệt cần dung lượng thường. Chỉ chủ nhóm và người duyệt đủ điều kiện nhận pilotReview gồm eligible và pendingUntil theo mili giây hoặc null.
 
 Khi gỡ hoặc hạ vai trò người duyệt trong danh sách, máy chủ hủy yêu cầu đang chờ. Cấp lại vai trò không phục hồi quyền duyệt của đợt này. Chỉ khi không còn ai đủ quyền, chủ nhóm dùng replace để chốt lại người duyệt đang hoạt động chưa bị loại rồi gửi yêu cầu mới. Nếu hết chỗ thêm người mới và không thể cấp quyền cho thành viên đủ điều kiện, giữ khóa và chuyển vận hành xử lý.
+
+## Mốc 5 · Phê duyệt qua tổ chức
+
+Với chính sách tổ chức, chỉ tài khoản đăng nhập qua OIDC có liên kết đúng issuer, client và subject, đang được chỉ định và đang có vai trò reviewer cấp nhóm mới đủ điều kiện. Thư mời cục bộ, tên giống nhau và quyền duyệt riêng dự án không thay thế được các điều kiện trên. Máy chủ tính lại quyền ở mỗi quyết định. Chủ nhóm thấy pilotOrganization và số pilotCandidates, không nhận subject hay khóa của nhà cung cấp.
+
+Khi bật chính sách trên khóa cũ, máy chủ chặn mở trực tiếp và chặn quyết định cũ. Chủ nhóm bấm Áp dụng chính sách tổ chức để ghi điều kiện vào cơ sở dữ liệu, tăng phiên bản và xóa yêu cầu đang chờ. Hoàn tất bước này trước khi sao lưu. Máy chủ có thể bổ sung mã nhóm từ phiên đã xác thực khi chỉ có một dòng meta thiếu cột workspace_code và chưa có liên kết tổ chức. Nếu mã xung đột, không ghi đè và không cho bất kỳ ai duyệt qua liên kết đó.
+
+Khi mất cấu hình, khóa đã ghi điều kiện tổ chức vẫn giữ nguyên. Nếu cấu hình không thể đọc hoặc không nhận diện được nhóm trước lần ghi đầu tiên, không thể dựa vào biến môi trường để bảo đảm nhóm đã được bảo vệ. Xác nhận nhãn phê duyệt tổ chức và trạng thái khóa thực tế trước khi bắt đầu. Nếu phải đổi cấu hình, hủy yêu cầu đang chờ trước. Khôi phục cấu hình giống hệt trong thời hạn có thể làm người cũ đủ quyền trở lại.

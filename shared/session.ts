@@ -26,7 +26,14 @@ export type ActivityEvent = {
 };
 export interface WorkspaceData extends WorkSnapshot {
   pilot: { locked: boolean; revision: number };
-  pilotReview?: { eligible: number; pendingUntil: number | null };
+  pilotReview?: {
+    eligible: number;
+    pendingUntil: number | null;
+    organization?: true;
+  };
+  pilotOrganization?: true;
+  pilotUpgrade?: true;
+  pilotCandidates?: number;
   storage?: {
     bytes: number;
     ordinaryLimit: number;

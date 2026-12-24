@@ -354,10 +354,58 @@ export async function resetForRestore(
         )
         .get()
     ) {
-      db.prepare(
-        `UPDATE workspace_pilot SET guard=?,revision=revision+1
-         WHERE guard IS NOT NULL`,
-      ).run(JSON.stringify({ roster: [], retired: [], pendingUntil: null }))
+      const current = db
+        .prepare('SELECT locked,revision,guard FROM workspace_pilot WHERE id=1')
+        .get()
+      if (
+        !current ||
+        (current.locked !== 0 && current.locked !== 1) ||
+        typeof current.revision !== 'number' ||
+        !Number.isSafeInteger(current.revision) ||
+        current.revision < 0
+      )
+        invalid()
+      if (current.guard !== null) {
+        if (!current.locked || !Number.isSafeInteger(current.revision + 1))
+          invalid()
+        let guard: unknown
+        try {
+          guard = JSON.parse(String(current.guard))
+        } catch {
+          invalid()
+        }
+        if (
+          !guard ||
+          typeof guard !== 'object' ||
+          Array.isArray(guard) ||
+          ('organization' in guard && guard.organization !== true)
+        )
+          invalid()
+        // Mirror pilot.ts validation here. The offline Node CLI cannot
+        // import the server's bundled module graph.
+        const { roster, retired, pendingUntil } = guard as Record<string, unknown>
+        if (
+          !Array.isArray(roster) ||
+          !Array.isArray(retired) ||
+          ![...roster, ...retired].every((id) => typeof id === 'string' && id) ||
+          new Set([...roster, ...retired]).size !== roster.length + retired.length ||
+          (pendingUntil !== null &&
+            (typeof pendingUntil !== 'number' ||
+              !Number.isSafeInteger(pendingUntil) ||
+              pendingUntil <= 0))
+        )
+          invalid()
+        db.prepare(
+          'UPDATE workspace_pilot SET guard=?,revision=revision+1 WHERE id=1',
+        ).run(
+          JSON.stringify({
+            roster: [],
+            retired: [],
+            pendingUntil: null,
+            ...('organization' in guard && { organization: true }),
+          }),
+        )
+      }
     }
     if (tables.has('status_passes')) db.exec('DELETE FROM status_passes')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')

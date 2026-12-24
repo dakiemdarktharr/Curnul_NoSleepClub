@@ -183,3 +183,7 @@ Khi còn quyền, chọn ký từng mục trong Hồ sơ và lưu tệp. Sau khi
 ## Mốc 5 · Duyệt mở lại chia sẻ
 
 Trong Thành viên, kiểm tra có người duyệt cấp nhóm hoặc chọn bắt buộc duyệt trước khi khóa. Kiểm tra bằng tài khoản người xem. Chủ nhóm gửi yêu cầu mở lại. Người duyệt tải lại trang, kiểm tra đúng nhóm và hạn UTC+7 rồi chọn Giữ khóa hoặc Duyệt mở khóa. Nếu chủ nhóm hủy, thay người hoặc hết hạn, cần yêu cầu mới. Sau khôi phục, mời người duyệt mới, tải lại, chỉ định và yêu cầu lại. Kiểm tra Nhật ký và cấp lại quyền xuất theo từng phiếu.
+
+## Mốc 5 · Phê duyệt qua tổ chức
+
+Dùng nhóm giả và nhà cung cấp giả lập để thử. Xem cấu hình trong BACKEND.md. Chủ nhóm kiểm tra mục Thành viên, chọn Áp dụng chính sách tổ chức nếu khóa cũ, rồi kiểm tra số người sẵn sàng. Người được chỉ định phải đăng nhập qua tổ chức, được cấp vai trò duyệt cấp nhóm rồi đăng nhập lại. Nếu danh sách đang trống, chỉ định lại và gửi yêu cầu mới. Khi khôi phục, cấu hình lại mã nhóm đích và bí danh mới vì tên tài khoản cũ đã được giữ chỗ. Không đổi sang người duyệt cục bộ. Nếu đổi quản trị viên hay danh tính bên ngoài, hủy yêu cầu trước khi đổi cấu hình.

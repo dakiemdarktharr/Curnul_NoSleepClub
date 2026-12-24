@@ -8,9 +8,8 @@ import {
 } from "./federation.js";
 import {
   checkPublication,
-  pilot,
   pilotDecision,
-  pilotReview,
+  pilotView,
   retirePilotReviewer,
   setPilot,
 } from "./pilot.js";
@@ -244,13 +243,10 @@ function view(
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
   const recoveryExpires = recoveryExpiry(db, actor.id);
-  const policy = pilot(db);
-  const reviewState = policy.locked ? pilotReview(db, actor) : undefined;
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
-    pilot: policy,
-    ...(reviewState && { pilotReview: reviewState }),
+    ...pilotView(db, actor, code),
     ...(roster
       ? { ...roster, storage: storageUsage(db) }
       : isFederated(db, actor.id)
@@ -560,8 +556,8 @@ export async function execute(
       if (a === "setPilot" || a === "pilotDecision") {
         const change =
           a === "setPilot"
-            ? setPilot(db, user, input)
-            : pilotDecision(db, user, input);
+            ? setPilot(db, user, input, code)
+            : pilotDecision(db, user, input, code);
         if (change) log(db, user.name, a, JSON.stringify(change));
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }

@@ -308,3 +308,7 @@ Chạy tests/activitySummary.test.ts với ngày nhuận, cùng kết quả qua 
 ## Mốc 5 · Duyệt mở lại chia sẻ
 
 Chạy tests/pilotDecision.test.ts, tests/statusPass.test.ts, tests/dr.test.ts và e2e/pilotDecision.spec.ts. Kiểm tra danh sách khi khóa, hết hạn đúng 24 giờ, tab cũ, hủy, từ chối, phê duyệt, mất quyền, thay người, phục hồi và quyền đã thu hồi. Dùng hai phiên tách biệt với đồng hồ người duyệt lệch hai ngày. Kiểm tra nhật ký hiển thị quyết định và phiên bản. Thử cả nhóm không có người duyệt.
+
+## Mốc 5 · Phê duyệt qua tổ chức
+
+npm run check giới hạn ba tiến trình Vitest để tránh tranh chấp CPU và tệp SQLite khi chạy đồng thời. Giữ nguyên thời hạn từng ca. Kiểm tra tests/federation.test.ts với người duyệt cục bộ, người được chỉ định muộn, cấu hình sai, mã nhóm thiếu hoặc xung đột. tests/dr.test.ts kiểm tra bản phục hồi khi mất cấu hình và thiết lập lại nhóm đích. e2e/organization.spec.ts thử nâng cấp khóa cũ, chuyển vai trò, đăng nhập lại qua nhà cung cấp giả, duyệt trên di động và tra nhật ký OIDC.

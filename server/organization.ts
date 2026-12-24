@@ -1,6 +1,11 @@
 import { privacyFindings } from '../shared/privacy.js'
 
-type Staff = { sub: string; name: string; role: 'member' | 'viewer' }
+type Staff = {
+  sub: string
+  name: string
+  role: 'member' | 'viewer'
+  pilotApprover?: boolean
+}
 export type Organization = {
   workspace: string
   issuer: string
@@ -11,6 +16,7 @@ export type Organization = {
   jwks: string
   clientSecret: string
   flowKey: string
+  pilotReview?: 'organization'
   staff: Staff[]
 }
 
@@ -49,6 +55,7 @@ export function organization(): Organization | undefined {
       typeof c.flowKey !== 'string' ||
       !/^[a-f0-9]{64}$/.test(c.flowKey) ||
       c.clientSecret === c.flowKey ||
+      (c.pilotReview !== undefined && c.pilotReview !== 'organization') ||
       !Array.isArray(c.staff) ||
       !c.staff.length ||
       c.staff.length > 49
@@ -83,7 +90,10 @@ export function organization(): Organization | undefined {
         /[\p{Cc}\p{Cf}\p{Cs}@]/u.test(user.name) ||
         privacyFindings(user.name).length ||
         names.has(user.name.toLowerCase()) ||
-        (user.role !== 'member' && user.role !== 'viewer')
+        (user.role !== 'member' && user.role !== 'viewer') ||
+        (user.pilotApprover !== undefined &&
+          typeof user.pilotApprover !== 'boolean') ||
+        (user.pilotApprover === true && user.role !== 'member')
       )
         return
       subs.add(user.sub)
@@ -92,5 +102,25 @@ export function organization(): Organization | undefined {
     return c
   } catch {
     return
+  }
+}
+
+// A recognizable policy in an otherwise invalid deployment can restrict
+// unlocking, but can never authorize a reviewer or enable sign-in.
+export function pilotOrganization(
+  workspace: string,
+): Organization | null | undefined {
+  const config = organization()
+  if (config)
+    return config.workspace === workspace &&
+      config.pilotReview === 'organization'
+      ? config
+      : undefined
+  try {
+    const raw = JSON.parse(process.env.CURNUL_OIDC_CONFIG ?? '')
+    if (raw?.workspace === workspace && Object.hasOwn(raw, 'pilotReview'))
+      return null
+  } catch {
+    // No workspace can be identified. Persisted organization locks stay guarded.
   }
 }
