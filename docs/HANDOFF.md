@@ -344,3 +344,7 @@ Dừng ghi và dùng [quy trình phục hồi có đối chiếu](BACKEND.md#ph�
 ## T10 · Từ phiếu đang chờ đến phiếu cần xem
 
 Trong **Đóng góp**, chủ nhóm tìm mục **Chuỗi điều kiện đang chờ** ở phiếu phụ thuộc nhiều bước. Chọn **Xem phiếu cần duyệt** để chuyển đến phiếu cuối. Với chuỗi dài, mở **Điều kiện duyệt** để xem đủ các bước. Sau khi xử lý một phiếu, quay lại kiểm tra các điều kiện còn lại. Nếu thấy vòng phụ thuộc, kiểm tra lại liên kết với người phụ trách trước khi gỡ.
+
+## Khi tác vụ theo dõi kết thúc lỗi dù đã in kết quả thành công
+
+Mỗi dòng `verified: true` ghi nhận một lần chụp đã qua kiểm tra tại thời điểm công bố. Chờ mã thoát của cả tác vụ. Nếu mã khác 0, giữ lại các thế hệ, kiểm tra đường dẫn, đồng hồ, dung lượng và chạy `inspect`. Đối chiếu nguồn và sổ trước khi chọn bản phục hồi. Khi chủ động ngắt theo dõi, kiểm tra riêng giao dịch cuối vì có thể còn thay đổi chưa sao lưu.

@@ -107,6 +107,50 @@ async function setup() {
     expect(bytes.includes('Demo owner')).toBe(false)
     return bytes
   }
+  function unseal(bytes: Buffer) {
+    const n = Buffer.byteLength('CURNUL-DR-1/')
+    const key = scryptSync(phrase, bytes.subarray(n, n + 16), 32, {
+      N: 131072,
+      r: 8,
+      p: 1,
+      maxmem: 180 * 1024 * 1024,
+    })
+    const cipher = createDecipheriv(
+      'aes-256-gcm',
+      key,
+      bytes.subarray(n + 16, n + 28),
+    )
+    cipher.setAAD(Buffer.from('CURNUL-DR-1/local/' + code))
+    cipher.setAuthTag(bytes.subarray(-16))
+    return Buffer.concat([
+      cipher.update(bytes.subarray(n + 28, -16)),
+      cipher.final(),
+    ])
+  }
+  // Build synthetic archives independently of the CLI.
+  const seal = (env: string, snapshot: Buffer) => {
+    const salt = randomBytes(16)
+    const iv = randomBytes(12)
+    const key = scryptSync(phrase, salt, 32, {
+      N: 131072,
+      r: 8,
+      p: 1,
+      maxmem: 180 * 1024 * 1024,
+    })
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    cipher.setAAD(Buffer.from('CURNUL-DR-1/' + env + '/' + code))
+    writeFileSync(
+      archive,
+      Buffer.concat([
+        Buffer.from('CURNUL-DR-1/'),
+        salt,
+        iv,
+        cipher.update(snapshot),
+        cipher.final(),
+        cipher.getAuthTag(),
+      ]),
+    )
+  }
   function restore() {
     const result = run('restore')
     expect(result.error).toBe('')
@@ -128,6 +172,8 @@ async function setup() {
     phrase,
     run,
     backup,
+    unseal,
+    seal,
     restore,
   }
 }
@@ -648,8 +694,82 @@ it('preserves the controlled project requirement without transferring review lim
   expect(owner.w.projects[0].authorities).toHaveLength(2)
 }, 45000)
 
+it('omits bookings, cancellation notices and limits before sealing and clears them on legacy restore', async () => {
+  const { owner, auth, file, dir, backup, unseal, seal, restore } =
+    await setup()
+  const reviewer = await auth({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+    name: 'Demo reviewer',
+  })
+  const uid = reviewer.w.actor.id
+  await owner.call('createProject', { name: 'Controlled', controlled: true })
+  const projectId = owner.w.projects[0].id
+  await owner.call('setProjectMember', {
+    projectId,
+    uid,
+    enabled: true,
+    revision: 1,
+  })
+  await owner.call('setAuthority', {
+    projectId,
+    uid,
+    revision: 2,
+    role: sample.role,
+    limit: 300,
+    expires: Date.now() + 86400000,
+  })
+  await owner.call('create', { ...sample, projectId })
+  await owner.call('setAmount', { ...ref(owner.w), amount: 100 })
+  await owner.call('assignReviewer', { ...ref(owner.w), reviewer: uid })
+  const request = {
+    ...ref(owner.w),
+    reviewer: uid,
+    start: (Math.floor(Date.now() / 1800000) + 2) * 1800000,
+  }
+  await owner.call('reserve', request)
+  await owner.call('release', { ...request, booking: owner.w.slots[0].booking })
+  await owner.call('reserve', { ...request, start: request.start + 1800000 })
+
+  function inspect(path: string) {
+    const db = new DatabaseSync(path, { readOnly: true })
+    try {
+      return {
+        slots: db.prepare('SELECT count(*) AS n FROM review_slots').get()?.n,
+        notices: db.prepare('SELECT count(*) AS n FROM review_notices').get()
+          ?.n,
+        limits: db
+          .prepare('SELECT count(*) AS n FROM project_authorities')
+          .get()?.n,
+        history: db.prepare('SELECT * FROM work_history ORDER BY seq').all(),
+        audit: db.prepare('SELECT * FROM auth_log ORDER BY rowid').all(),
+      }
+    } finally {
+      db.close()
+    }
+  }
+  const original = readFileSync(file())
+  const source = inspect(file())
+  expect(source).toMatchObject({ slots: 1, notices: 1, limits: 1 })
+  expect(source.history.length).toBeGreaterThan(0)
+  expect(source.audit.length).toBeGreaterThan(0)
+
+  // A successful restore alone can hide rows left in the sealed database.
+  const staged = join(dir, 'staged.sqlite')
+  writeFileSync(staged, unseal(backup()), { mode: 0o600, flag: 'wx' })
+  expect(readFileSync(file()).equals(original)).toBe(true)
+  const empty = { slots: 0, notices: 0, limits: 0 }
+  expect(inspect(staged)).toEqual({ ...source, ...empty })
+  expect(inspect(file(restore()))).toMatchObject(empty)
+
+  // Older archives may contain all three kinds of operational data.
+  seal('local', original)
+  expect(inspect(file(restore()))).toMatchObject(empty)
+  expect(readFileSync(file()).equals(original)).toBe(true)
+}, 45000)
+
 it('strips federated bindings before sealing and independently clears them when restoring an older snapshot', async () => {
-  const { dir, code, owner, file, backup, restore, phrase, replacement } =
+  const { dir, code, owner, file, backup, restore, unseal, replacement } =
     await setup()
   const issuer = 'https://issuer.example.invalid',
     clientId = 'synthetic-client',
@@ -692,26 +812,7 @@ it('strips federated bindings before sealing and independently clears them when 
   const original = readFileSync(file())
   expect(original.includes(binding)).toBe(true)
   const bytes = backup()
-  // Inspect the test archive in memory with its known passphrase. Checking only
-  // the final restore would miss a binding retained in the sealed snapshot.
-  const n = Buffer.byteLength('CURNUL-DR-1/')
-  const key = scryptSync(phrase, bytes.subarray(n, n + 16), 32, {
-    N: 131072,
-    r: 8,
-    p: 1,
-    maxmem: 180 * 1024 * 1024,
-  })
-  const cipher = createDecipheriv(
-    'aes-256-gcm',
-    key,
-    bytes.subarray(n + 16, n + 28),
-  )
-  cipher.setAAD(Buffer.from('CURNUL-DR-1/local/' + code))
-  cipher.setAuthTag(bytes.subarray(-16))
-  const staged = Buffer.concat([
-    cipher.update(bytes.subarray(n + 28, -16)),
-    cipher.final(),
-  ])
+  const staged = unseal(bytes)
   expect(staged.includes('SQLite format 3')).toBe(true)
   expect(staged.includes(binding)).toBe(false)
   const fresh = restore()
@@ -1034,7 +1135,8 @@ it('drops provider timing and reconciled charges with the original evaluation co
 }, 45000)
 
 it('verifies an archive offline without touching a source, publishing a workspace or requiring a new password', async () => {
-  const { owner, archive, code, dir, file, phrase, backup } = await setup()
+  const { owner, archive, code, dir, file, phrase, backup, seal } =
+    await setup()
   await owner.call('create', sample)
   const bytes = backup()
   const original = readFileSync(file())
@@ -1102,30 +1204,6 @@ it('verifies an archive offline without touching a source, publishing a workspac
   expect(verify('local')).toEqual(rejected)
   expect(readFileSync(archive).equals(truncated)).toBe(true)
 
-  // Build independent encrypted fixtures for remote namespaces without Blob.
-  const seal = (env: string, snapshot: Buffer) => {
-    const salt = randomBytes(16)
-    const iv = randomBytes(12)
-    const key = scryptSync(phrase, salt, 32, {
-      N: 131072,
-      r: 8,
-      p: 1,
-      maxmem: 180 * 1024 * 1024,
-    })
-    const cipher = createCipheriv('aes-256-gcm', key, iv)
-    cipher.setAAD(Buffer.from('CURNUL-DR-1/' + env + '/' + code))
-    writeFileSync(
-      archive,
-      Buffer.concat([
-        Buffer.from('CURNUL-DR-1/'),
-        salt,
-        iv,
-        cipher.update(snapshot),
-        cipher.final(),
-        cipher.getAuthTag(),
-      ]),
-    )
-  }
   for (const env of ['dev', 'prod']) {
     seal(env, original)
     verified(env)

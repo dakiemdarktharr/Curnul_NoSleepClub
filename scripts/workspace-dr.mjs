@@ -426,14 +426,17 @@ async function run(stage) {
           .get()
       )
         db.exec('DELETE FROM review_responses')
-      if (
-        db
-          .prepare(
-            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_availability'",
-          )
-          .get()
+      const hasTable = db.prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name=?",
       )
-        db.exec('DELETE FROM review_availability')
+      for (const table of [
+        'review_availability',
+        'review_slots',
+        'review_notices',
+        'project_authorities',
+      ]) {
+        if (hasTable.get(table)) db.exec('DELETE FROM ' + table)
+      }
       if (
         db
           .prepare(

@@ -532,3 +532,8 @@ Ngày 24/12, chạy riêng năm ca mới trên 0278ceb cho bốn lỗi. Ca từ 
 - `tests/dependencyPath.test.ts` kiểm tra thứ tự, nhánh bằng nhau, dữ liệu thiếu, vòng và chuỗi 12.000 phiếu. Đây là thử thuật toán, chưa đo tốc độ dựng 12.000 thẻ trên trình duyệt.
 - `e2e/dependencies.spec.ts` tạo A cần B và C, B cần D. Xác minh C và sửa E ngoài chuỗi. Tác giả A không nhận mã hay tên B và D. Chủ nhóm dùng Enter đến D, xác minh D chỉ mở B, xác minh B mới mở A. Kiểm tra thêm thu gọn và mở rộng năm phiếu.
 - `tests/competitionMatrix.test.ts` đảo thứ tự các phiếu ở bài E và chạy bài F với danh sách phiếu trống. Thử khôi phục bước duyệt bằng người dự phòng, rồi đảo thứ tự hai bước đồng thời và kiểm tra số suất thiếu bằng 0, 1 và 2.
+
+## Phục hồi · Kiểm tra trước khi đóng gói và khi kết thúc theo dõi
+
+- `tests/dr.test.ts` tạo một lịch đang giữ, một thông báo hủy và một hạn mức. Đọc bản SQLite trong bản sao giả lập bằng khóa của ca thử, trước khi gọi phục hồi. Bản 0de0829 còn một dòng ở mỗi bảng. Yêu cầu cả ba bảng rỗng, toàn bộ lịch sử phiếu và nhật ký khớp, tệp nguồn không đổi. Thử phục hồi cả định dạng cũ có đủ ba loại dữ liệu.
+- `tests/watchLoop.test.ts` thay tệp hoặc làm tệp biến mất trong lần đọc cuối, làm chậm bước đọc nguồn và kiểm tra tệp, thử đồng hồ lùi và đúng ngưỡng tuổi. Bảo đảm không chụp thêm để che lỗi, đóng nguồn đúng một lần. `tests/sourceLoss.test.ts` chạy tiến trình theo dõi thật với SQLite giả lập.

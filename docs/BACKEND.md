@@ -596,3 +596,9 @@ Sổ đối chiếu các sự kiện công việc và truy cập tại thời đ
 ## K06 · Phiên bản quản trị dự án
 
 Chỉ chủ nhóm nhận `workspace.projects[].revision` qua API. Khi đổi vai trò, thành viên hoặc hạn mức, lấy phiên bản từ phiên chủ nhóm hiện tại. Nếu máy chủ trả `STALE_VERSION`, đọc lại dự án và kiểm tra thay đổi trước khi gửi lệnh mới. Người duyệt vẫn thấy hạn mức của chính mình. Phiên bản phiếu và phiên bản lịch cá nhân giữ nguyên chức năng.
+
+## Sao lưu · Dữ liệu điều phối và lần kiểm tra cuối
+
+Trước khi mã hóa, lệnh `backup` xóa các dòng trong `review_slots`, `review_notices` và `project_authorities` trên bản SQLite tạm. Cả đường sao chép cục bộ và tải từ Blob đều đi qua bước này. Lịch sử phiếu và nhật ký truy cập vẫn được giữ để đối chiếu. Nhật ký `setAuthority` có thể chứa người được cấp quyền, hạn mức và thời hạn tại thời điểm ghi. Hạn chế người được đọc bản sao và giữ khóa tách biệt. Không coi bản sao là dữ liệu ẩn danh. Bản sao cũ không tự thay đổi.
+
+Khi chạy `watch` với số vòng hữu hạn, sau lần đọc phiên bản nguồn cuối, công cụ kiểm tra lại dấu nhận dạng tệp đã công bố và tuổi tính từ lúc bắt đầu chụp. Thiếu tệp, dấu nhận dạng khác, lỗi đọc thuộc tính, đồng hồ lùi về trước giờ chụp hoặc vượt ngưỡng tuổi đều khiến lệnh báo lỗi. Đúng bằng ngưỡng vẫn được chấp nhận. Đây là kiểm tra thuộc tính tệp tại thời điểm kết thúc. Dùng `inspect` để mở và thử phục hồi nội dung.

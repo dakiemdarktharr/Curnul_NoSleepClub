@@ -41,12 +41,21 @@ export async function watchLoop({
         startedAt = result.startedAt
         report(result)
       }
-      if (
-        n + 1 === cycles &&
-        !signal.aborted &&
-        (await source.version()) !== saved
-      )
-        throw Error('UNSAVED_CHANGES')
+      if (n + 1 === cycles && !signal.aborted) {
+        if ((await source.version()) !== saved) throw Error('UNSAVED_CHANGES')
+        if (signal.aborted) break
+        // The final source read and archive check can both take time.
+        let present
+        try {
+          present = await intact(last)
+        } catch {
+          throw Error('INVALID_CHECKPOINT')
+        }
+        const finalAge = now() - startedAt
+        if (finalAge < 0) throw Error('CLOCK_CHANGED')
+        if (!present || (maxAgeMs && finalAge > maxAgeMs))
+          throw Error('INVALID_CHECKPOINT')
+      }
       if (n + 1 < cycles && !signal.aborted) {
         try {
           await wait(intervalMs, undefined, { signal })
