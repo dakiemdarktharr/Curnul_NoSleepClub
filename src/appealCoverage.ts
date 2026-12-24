@@ -33,6 +33,7 @@ export function appealCoverage(
   let eligible = false;
   for (const member of data.members) {
     if (
+      data.suspendedReviewerIds?.includes(member.id) ||
       member.id === prior ||
       member.id === author.id ||
       member.id === data.actor.id ||

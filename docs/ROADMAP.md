@@ -133,3 +133,7 @@ Hai lượt đo cục bộ với 10 nhóm, mỗi nhóm 20 phiên, 5 vòng đã �
 ### J05 · Thẻ tra cứu chia sẻ
 
 Đã có thẻ tùy chọn để người xem được cấp quyền tra cứu trạng thái chia sẻ. Khi tác giả rời nhóm, hệ thống ngừng xác nhận trực tuyến và bản đã tải vẫn đọc ngoại tuyến. Cần chủ dữ liệu xác nhận chính sách thời hạn, đối tượng được tra cứu, quy trình khiếu nại và quy tắc giữ lịch sử trước khi áp dụng với người thật. Chưa xác thực quan hệ lao động hoặc mở cổng tra cứu công khai.
+
+### K07 và K05 · Xếp lịch duyệt
+
+K07 đã phân biệt tìm kiếm bị gián đoạn, phương án khả thi chưa chứng minh tối ưu và kết quả đã kiểm tra hết. Phạm vi chỉ gồm tối đa 12 phiếu trong một ca với người đã chọn. K05 kiểm tra thêm quyền đăng nhập liên kết khi giao và giữ lịch. Chưa đọc lịch doanh nghiệp, chưa xác nhận dữ liệu ủy quyền còn mới từ hệ thống ngoài.

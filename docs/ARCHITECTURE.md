@@ -153,3 +153,7 @@ Hai tiến trình có thể đọc cùng phiên bản Blob. Hàng đợi cục b
 Đọc tệp tại #wallet luôn ngoại tuyến. Tệp cá nhân cũ giữ nguyên định dạng và không tra cứu được. Thẻ tùy chọn curnul-status-v1 có chữ ký ràng buộc mã tra cứu và hạn sử dụng với một chứng nhận. Chữ ký không tự hết hiệu lực khi mã hết hạn. Chỉ người có vai trò xem phù hợp trong nhóm phát hành mới được hỏi trạng thái trực tuyến. Kết quả chỉ có ý nghĩa tại thời điểm kiểm tra.
 
 status_passes giữ tối đa một hàng mỗi phiếu, gồm id nội bộ, băm SHA-256 của mã, số thứ tự sự kiện gần nhất ngoài export và hạn. Bản tải riêng sau đó không đổi mốc. Ngừng chia sẻ rồi chia sẻ lại không làm sống lại thẻ cũ. Bảng không có khóa ngoại cứng để tương thích với bước thay bảng phiếu khi nâng cấp nhóm cũ. Tra cứu yêu cầu bản ghi, tác giả và sự kiện tương ứng cùng tồn tại. Xóa hàng trong bản sao trước khi đóng gói và khi phục hồi. Bản tải nằm ngoài máy chủ vẫn đọc được.
+
+### K07 và K05 · Xếp lịch duyệt
+
+Trình duyệt chạy quy hoạch động trong Web Worker cùng nguồn. Mỗi trạng thái là tập phiếu đã ghép. Mỗi người chỉ được dùng một lần. Trong cùng tập, giữ phương án có nhiều cặp có ít nhất một đóng góp đã xác minh cùng vai trò và dự án nhất. Không cộng điểm theo số lượng đóng góp. Lượt nhanh xét tối đa 8.192 phép ghép từ trạng thái hợp lệ. Lượt đầy đủ bỏ ngưỡng này. Cả hai có bộ hẹn giờ 10 giây trên trang. Đây là giới hạn thử nghiệm. Thay lựa chọn, đổi dữ liệu, hết ca hoặc rời màn hình sẽ hủy tác vụ. Kết quả chỉ dùng để xem trước.

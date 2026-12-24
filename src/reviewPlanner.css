@@ -72,3 +72,17 @@
     white-space: normal;
   }
 }
+
+.ws-planner .match-meter {
+  display: flex;
+  gap: 4px;
+}
+.ws-planner .match-meter span {
+  flex: 1;
+  height: 12px;
+  border-radius: 4px;
+  background: repeating-linear-gradient(120deg, #ded9d2 0 3px, #faf8f4 3px 6px);
+}
+.ws-planner .match-meter .paired {
+  background: #16705a;
+}

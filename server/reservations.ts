@@ -155,7 +155,7 @@ export function reserve(
   if (item.state !== 'pending') throw Error('INVALID_STATE')
   if (reviewer !== item.assigned) throw Error('FORBIDDEN')
   const project = item.project ? String(item.project) : undefined
-  requireReviewer(db, reviewer, project)
+  requireReviewer(db, reviewer, project, action)
   if (action === 'reserve')
     requireAuthority(
       db,

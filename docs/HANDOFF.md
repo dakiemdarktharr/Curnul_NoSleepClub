@@ -131,3 +131,7 @@ Mở Thành viên để xem dung lượng. Từ 3 MiB, tạm dừng tăng tải,
 ### J05 · Thẻ tra cứu chia sẻ
 
 Tác giả chọn Tải thẻ 7 ngày sau khi chia sẻ. Cấp thẻ khác sẽ thay thẻ cũ của cùng phiếu. Người có vai trò xem mở Đóng góp trong nhóm gốc rồi chọn tệp. Sau khi xác minh chữ ký tại thiết bị, bấm Tra cứu ngay để gửi mã cùng phiên. Không gửi tệp hoặc mã qua chat, báo lỗi hay nhật ký. Để dừng tra cứu, ngừng chia sẻ. Tác giả nghỉ việc giữ được bản đã tải. Bản cũ không chứng minh còn làm việc hoặc còn chia sẻ. Nếu máy chủ không trả lời, không kết luận chứng nhận bị bác bỏ.
+
+### K07 và K05 · Xếp lịch duyệt
+
+Chạy bộ kiểm thử reviewSearch, suspendedReviewer, planReviews và hai ca Playwright reviewSearch, scope. Giữ worker cùng nguồn khi đổi cấu hình build. Khi kết quả chưa đầy đủ, xem trạng thái tìm kiếm trước khi kết luận. Phải đối chiếu quyền trên máy chủ ngay cả khi trình duyệt đã ghép đủ.

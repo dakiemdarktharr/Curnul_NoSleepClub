@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useLayoutEffect, useEffect, useMemo, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
 import { canContribute, memberRole, ScopeName } from "./Projects";
-import { suggestReviews } from "./suggestReviews";
+import type { searchReviews } from "./suggestReviews";
 import { covers, hasAmount, money } from "./ReviewLimits";
 import "./reviewPlanner.css";
 
@@ -26,7 +26,43 @@ function blank(data: WorkspaceData) {
 export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [draft, setDraft] = useState(() => blank(data));
-  const [preview, setPreview] = useState<ReturnType<typeof suggestReviews>>();
+  type Result = ReturnType<typeof searchReviews>;
+  const [result, setPreview] = useState<
+    Result | "running" | "timeout" | "invalid"
+  >();
+  const preview = typeof result === "object" ? result : undefined;
+  const [job, setJob] = useState<object>();
+  useLayoutEffect(() => {
+    if (!job) return;
+    let worker: Worker;
+    try {
+      worker = new Worker(new URL("./review.worker.ts", import.meta.url), {
+        type: "module",
+      });
+    } catch {
+      setPreview("timeout");
+      setJob(undefined);
+      return;
+    }
+    const stop = () => {
+      worker.terminate();
+      setPreview("timeout");
+      setJob(undefined);
+    };
+    const timer = window.setTimeout(stop, 10000);
+    worker.onerror = worker.onmessageerror = stop;
+    worker.onmessage = ({ data }: MessageEvent<Result>) => {
+      // Both UI budgets are positive, so a real cutoff always visited an edge.
+      setPreview(!data.complete && !data.examined ? "invalid" : data);
+      setJob(undefined);
+    };
+    worker.postMessage(job);
+    return () => {
+      window.clearTimeout(timer);
+      worker.onmessage = worker.onerror = worker.onmessageerror = null;
+      worker.terminate();
+    };
+  }, [job]);
   const [notice, setNotice] = useState<
     "refresh" | "expired" | "failed" | "saved"
   >();
@@ -74,15 +110,18 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   // selected item IDs still exist. Never reuse a plan across snapshots.
   if (draft.data !== data) {
     setDraft(blank(data));
+    setJob(undefined);
     setPreview(undefined);
     if (start || ids.length) setNotice("refresh");
     else if (notice === "failed") setNotice(undefined);
   } else if (start && start < first) {
     setDraft({ ...draft, start: 0, candidates: [] });
+    setJob(undefined);
     setPreview(undefined);
     setNotice("expired");
   }
   const update = (patch: Partial<typeof draft>) => {
+    setJob(undefined);
     setPreview(undefined);
     setNotice(undefined);
     setDraft({ ...draft, ...patch });
@@ -101,6 +140,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const selected = pending.filter((item) => ids.includes(item.id));
   const people = data.members.filter(
     (m) =>
+      !data.suspendedReviewerIds?.includes(m.id) &&
       (m.role === "member" || m.role === "reviewer") &&
       (m.role === "reviewer" ||
         data.projects.some((p) => memberRole(p, m.id) === "reviewer")),
@@ -123,9 +163,10 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
     test: t("Tested", "Kiểm thử"),
     approve: t("Approved", "Phê duyệt"),
   };
-  const missing = selected.length - (preview?.length ?? 0);
+  const missing = selected.length - (preview?.links.length ?? 0);
   const ready =
     start &&
+    candidates.length &&
     ids.length &&
     ids.length === selected.length &&
     ids.length <= 12 &&
@@ -137,15 +178,50 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
     setNotice("expired");
     return false;
   };
+  function search(full: boolean) {
+    if (busy || job || !ready || !validTime()) return;
+
+    const minimal = (item: Item): Item => ({
+      ...item,
+      author: "",
+      title: "",
+      source: "",
+      evidence: "",
+      reviewer: "",
+      note: "",
+      history: [],
+    });
+
+    setPreview("running");
+    setJob({
+      items: selected.map(minimal),
+      candidates,
+      occupied,
+      allowed: new Map(
+        selected.map((item) => [
+          item.id,
+          new Set(candidates.filter((id) => eligible(item, id))),
+        ]),
+      ),
+      history: data.items
+        .filter((item) => item.state === "verified")
+        .map(minimal),
+      budget: full ? Number.MAX_SAFE_INTEGER : 8192,
+    });
+  }
   const confirm = async () => {
     if (busy || !ready || !preview || missing || !validTime()) return;
-    const entries = preview.map(({ item, reviewer }) => ({
-      id: item.id,
-      reviewer,
-      start,
-      version: item.version,
-      revision: item.history.length,
-    }));
+    const entries = preview.links.map(({ item: match, reviewer }) => {
+      const item = selected.find((i) => i.id === match.id)!;
+      return {
+        id: item.id,
+        reviewer,
+        start,
+        version: item.version,
+        revision: item.history.length,
+      };
+    });
+    setJob(undefined);
     setPreview(undefined);
     const saved = await send("planReviews", { entries });
     if (saved) setDraft(blank(data));
@@ -351,35 +427,94 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
           <button
             type="button"
             className="btn"
-            disabled={busy || !ready}
-            onClick={() => {
-              if (validTime())
-                setPreview(
-                  suggestReviews(
-                    selected,
-                    candidates,
-                    eligible,
-                    occupied,
-                    data.items,
-                  ),
-                );
-            }}
+            disabled={busy || !ready || !!job}
+            onClick={() => search(false)}
           >
             {t("Preview assignments", "Xem trước phân công")}
           </button>
+          {result === "invalid" && (
+            <p role="status">
+              {t(
+                "Incomplete inputs. Refresh and reselect.",
+                "Thiếu dữ liệu. Tải lại và chọn lại.",
+              )}
+            </p>
+          )}
+          {result === "running" && (
+            <p role="status">{t("Matching…", "Đang ghép phiếu…")}</p>
+          )}
+          {result === "timeout" && (
+            <p role="status">
+              {t(
+                "Search interrupted. No conclusion yet.",
+                "Tìm kiếm bị gián đoạn. Chưa thể kết luận.",
+              )}
+            </p>
+          )}
+          {(result === "timeout" || (preview && !preview.complete)) && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy || !ready}
+              onClick={() => search(true)}
+            >
+              {t("Run full search", "Tìm lại toàn bộ")}
+            </button>
+          )}
           {preview && (
             <section className="ws-stack ws-planner-preview" aria-live="polite">
               <h3>
-                {label(start)} · {preview.length}/{ids.length}
+                {label(start)} · {preview.links.length}/{ids.length}
               </h3>
+              <div className="match-meter" aria-hidden="true">
+                {selected.map((item) => (
+                  <span
+                    key={item.id}
+                    className={
+                      preview.links.some((link) => link.item.id === item.id)
+                        ? "paired"
+                        : ""
+                    }
+                  />
+                ))}
+              </div>
+              <strong role="status">
+                {preview.complete
+                  ? missing
+                    ? t(
+                        `At most ${preview.links.length} of ${ids.length} can be paired in this selection.`,
+                        `Ghép được tối đa ${preview.links.length}/${ids.length} phiếu với nhóm và ca đã chọn.`,
+                      )
+                    : t(
+                        "Full match · Experience check complete",
+                        "Đã ghép đủ · Đã tối ưu số cặp có kinh nghiệm",
+                      )
+                  : missing
+                    ? t(
+                        "Search limit reached. A full match may still exist.",
+                        "Đã chạm giới hạn tìm kiếm. Vẫn có thể có cách ghép đủ.",
+                      )
+                    : t(
+                        "Full match · Experience coverage may improve",
+                        "Đã ghép đủ · Có thể còn cách ghép sát kinh nghiệm hơn",
+                      )}
+              </strong>
               <small>
                 {t(
-                  "Experience counts verified contributions by this person in the same role and project, or in the same workspace scope. It does not certify expertise.",
-                  "Kinh nghiệm là số đóng góp đã xác minh của người này cùng vai trò và cùng dự án hoặc cùng phạm vi toàn không gian. Con số này không chứng nhận chuyên môn.",
-                )}
+                  "Pairs with matching verified work",
+                  "Cặp có đóng góp tương ứng đã xác minh",
+                )}{" "}
+                ·{" "}
+                {preview.links.length
+                  ? preview.links.filter((link) => link.experience > 0).length +
+                    "/" +
+                    preview.links.length
+                  : "—"}
               </small>
               {selected.map((item) => {
-                const match = preview.find((link) => link.item.id === item.id);
+                const match = preview.links.find(
+                  (link) => link.item.id === item.id,
+                );
                 return (
                   <div className="ws-planner-match" key={item.id}>
                     <span>
@@ -405,19 +540,23 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                       </span>
                     ) : (
                       <strong className="ws-danger">
-                        {t("Unmatched", "Chưa ghép")}
+                        {preview.complete
+                          ? t("Unmatched", "Chưa ghép")
+                          : t("Open", "Còn trống")}
                       </strong>
                     )}
                   </div>
                 );
               })}
               {missing ? (
-                <p role="status" className="ws-danger">
-                  {t(
-                    `Short by ${missing}. Add eligible reviewers or select fewer contributions. No bookings made.`,
-                    `Thiếu ${missing} người duyệt. Chọn thêm người đủ quyền hoặc bớt phiếu. Chưa giữ lịch.`,
-                  )}
-                </p>
+                preview.complete && (
+                  <p className="ws-danger">
+                    {t(
+                      "Add eligible reviewers or select fewer contributions.",
+                      "Chọn thêm người đủ quyền hoặc bớt phiếu.",
+                    )}
+                  </p>
+                )
               ) : (
                 <>
                   <p>

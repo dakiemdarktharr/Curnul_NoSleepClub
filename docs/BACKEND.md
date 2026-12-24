@@ -314,3 +314,7 @@ API chỉ trả X-Curnul-Write với giá trị rejected cho yêu cầu create c
 Chỉ máy chủ production có khóa ký đã ghim mới cấp thẻ. Tác giả gọi issueStatus với id, version, revision và pilotRevision bên cạnh actorId, sessionTag. Phiếu phải được duyệt, xác nhận, cấp quyền xuất, đang chia sẻ và qua kiểm tra tên. Máy chủ tạo mã ngẫu nhiên 32 byte, ghi sự kiện export và ký tệp curnul-status-v1 có đúng một chứng nhận, mã ngẫu nhiên, hạn 7 ngày, mã khóa và chữ ký. Khi ký thất bại, giao dịch bị hủy. Cấp lại thay mã cũ. Không tự thử cấp lại khi mất phản hồi.
 
 checkStatus dùng cùng POST và phiên đăng nhập, chỉ nhận thêm token. Máy chủ kiểm tra quyền xem tại phạm vi của phiếu, tài khoản tác giả, hạn, khóa pilot và sự kiện gần nhất ngoài export. Trả workspace null cùng statusCheck chứa tên, vai trò, phiên bản trong credential, expires và checkedAt khi đủ điều kiện. Các trường hợp không xác nhận được đều trả statusCheck null, không tiết lộ lý do hoặc mã nội bộ. Phiên không hợp lệ nhận 401. Không đưa token vào URL, nhật ký hoặc nội dung trao đổi giữa các tab.
+
+### K07 và K05 · Xếp lịch duyệt
+
+Chủ nhóm nhận danh sách ID tài khoản liên kết đang bật nhưng không còn được phép đăng nhập theo cấu hình hiện hành. Người dùng khác không nhận danh sách. Kiểm tra lại khi giao phiếu và giữ lịch, kể cả trong lô. Tạm dừng đăng nhập không tự hủy lịch hay gỡ phân công cũ. Chủ nhóm có thể hủy lịch, thay hoặc gỡ người duyệt. Nếu cấp lại đăng nhập, phân công còn giữ có thể hoạt động trở lại. Khi nghỉ việc, dùng quy trình gỡ tài khoản.

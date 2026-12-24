@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
 import { projects, projectRole } from './projects.js'
 import { initWork } from './work.js'
+import { sessionAllowed } from './federation.js'
 
 // Bind as a SQL parameter, including the original workspace scope.
 export function effectiveScopes(db: DatabaseSync, actor: Actor) {
@@ -24,11 +25,16 @@ export function requireReviewer(
   db: DatabaseSync,
   id: string,
   projectId?: string,
+  operation: 'reserve' | 'release' | 'assign' = 'assign',
 ) {
   const user = db
     .prepare('SELECT id,role FROM accounts WHERE id=? AND enabled=1')
     .get(id) as Actor | undefined
-  if (!user || projectRole(db, user, projectId) !== 'reviewer')
+  if (
+    !user ||
+    projectRole(db, user, projectId) !== 'reviewer' ||
+    (operation !== 'release' && !sessionAllowed(db, user))
+  )
     throw Error('FORBIDDEN')
 }
 export function projectChoice(db: DatabaseSync, actor: Actor, value: unknown) {

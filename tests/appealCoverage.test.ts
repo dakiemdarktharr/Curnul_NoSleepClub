@@ -77,3 +77,13 @@ it("respects scoped reviewer membership, controlled limits and exact expiry", ()
   project.memberRoles!.writer = "viewer";
   expect(appealCoverage(w, task)).toBe("author");
 });
+
+it("excludes suspended sign-ins from assigned and available appeal coverage", () => {
+  const w = setup();
+  w.suspendedReviewerIds = [reviewer.id];
+  const assigned = { ...item, assignedReviewer: reviewer.id };
+  expect(appealCoverage(w, item)).toBe("blocked");
+  expect(appealCoverage(w, assigned)).toBe("blocked");
+  w.members.push({ ...reviewer, id: "backup" });
+  expect(appealCoverage(w, assigned)).toBe("available");
+});

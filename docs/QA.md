@@ -248,3 +248,7 @@ Hàng đợi là điểm cần đo thêm. Các phân vị thuộc các phân ph�
 Chạy tests/receipt.test.ts, tests/statusPass.test.ts, tests/statusService.test.ts và tests/dr.test.ts. Kiểm tra thay đổi chữ ký, mã, hạn, phiên bản, thay thẻ, cấp thất bại, quyền theo dự án, mất nguồn, khóa pilot, thời điểm vừa hết hạn, nâng cấp nhóm cũ và phục hồi. Thử hai nhóm có người xem khác nhau. Tệp thông thường vẫn mở ngoại tuyến. Chọn thẻ sai không được gửi yêu cầu tra cứu.
 
 Trên bản có khóa ký, dùng tài khoản giả lập. Kiểm tra không gửi mã đến khi bấm tra cứu, chỉ gửi mã cùng thông tin phiên, tải lại giữ tệp cùng phạm vi và xóa kết quả trước. Ngừng chia sẻ rồi chia sẻ lại phải khiến thẻ cũ không xác nhận được. Gỡ tác giả phải dừng tra cứu. Khi phiên người xem bị hủy, lần tra cứu kế tiếp phải xóa màn hình nhóm cũ.
+
+### K07 và K05 · Xếp lịch duyệt
+
+Kiểm tra 729 ma trận nhỏ bằng cách liệt kê độc lập. Trên Chromium 375 px, dựng phản hồi giả với 10 phiếu và 10 người. Lượt nhanh chưa kết luận. Lượt đầy đủ phải ghép đủ 10. Với 8 phiếu và 12 người, lượt nhanh có thể xác nhận khi đã ghép đủ và phải nêu rõ chưa chứng minh tối ưu. Chặn tải worker để kiểm tra lỗi, đổi ca để loại kết quả cũ. Không gửi lệnh ghi trong ca này. Ca scope dùng máy chủ cục bộ để xác nhận xung đột đặt lịch và thử lại. Đối chiếu tài khoản OIDC giả bị tạm dừng giữa lúc xem và ghi, bao gồm quyền hủy lịch.

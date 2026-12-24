@@ -29,30 +29,64 @@ export function isFederated(db: DatabaseSync, uid: string) {
   return !!lookup(db, uid);
 }
 
-export function federatedIds(db: DatabaseSync): string[] {
+function allowedBindings(workspace: string) {
+  const config = organization();
+  if (!config || config.workspace !== workspace) return new Set<string>();
+  return new Set(
+    config.staff.map((staff) =>
+      binding(config.issuer, config.clientId, staff.sub),
+    ),
+  );
+}
+
+function enabledStaff(db: DatabaseSync) {
   if (!initialized(db)) return [];
   return db
     .prepare(
-      `SELECT f.uid FROM federated_accounts f JOIN accounts a ON a.id=f.uid
-    WHERE a.enabled=1 ORDER BY a.rowid`,
+      `SELECT f.uid,f.binding,a.role FROM federated_accounts f JOIN accounts a ON a.id=f.uid
+       WHERE a.enabled=1 ORDER BY a.rowid`,
     )
-    .all()
-    .map((row) => String(row.uid));
+    .all();
+}
+
+export function federatedIds(db: DatabaseSync): string[] {
+  return enabledStaff(db).map((row) => String(row.uid));
+}
+
+// Owner projection only. A member may hold a project-specific reviewer role,
+// so check every enabled binding rather than filtering by workspace role.
+export function federatedRoster(db: DatabaseSync, workspace: string) {
+  const rows = enabledStaff(db);
+  const allowed = rows.length ? allowedBindings(workspace) : new Set<string>();
+  return {
+    federatedIds: rows.map((row) => String(row.uid)),
+    suspendedReviewerIds: rows
+      .filter(
+        (row) => row.role === "owner" || !allowed.has(String(row.binding)),
+      )
+      .map((row) => String(row.uid)),
+  };
 }
 
 export function sessionAllowed(
   db: DatabaseSync,
   actor: Actor,
-  workspace: string,
+  workspace?: string,
 ) {
   const entry = lookup(db, actor.id);
   if (!entry) return true;
-  const config = organization();
-  if (!config || actor.role === "owner" || config.workspace !== workspace)
-    return false;
-  return config.staff.some(
-    (staff) =>
-      binding(config.issuer, config.clientId, staff.sub) === entry.binding,
+  if (actor.role === "owner") return false;
+  const code =
+    workspace ??
+    (db
+      .prepare(
+        "SELECT 1 FROM pragma_table_info('meta') WHERE name='workspace_code'",
+      )
+      .get()
+      ? db.prepare("SELECT workspace_code FROM meta").get()?.workspace_code
+      : undefined);
+  return (
+    typeof code === "string" && allowedBindings(code).has(String(entry.binding))
   );
 }
 

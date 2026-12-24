@@ -1188,7 +1188,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           covers(project, item, m.id),
       ) ?? [];
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
-    const candidates = reviewers.filter((m) => m.id !== item.assignedReviewer);
+    const suspended = (id: string) => data?.suspendedReviewerIds?.includes(id);
+    const paused = assigned && suspended(assigned.id);
+    const candidates = reviewers.filter(
+      (m) => m.id !== item.assignedReviewer && !suspended(m.id),
+    );
     const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
     const starts =
       owner && assigned && !slot && item.state === "pending"
@@ -1355,6 +1359,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     )
                   : t("No reviewer assigned", "Chưa phân công người duyệt")}
             </strong>
+            {paused && (
+              <strong className="ws-danger">
+                {t(
+                  "Organization sign-in suspended. Release the slot or replace the reviewer.",
+                  "Đăng nhập qua tổ chức đã tạm dừng. Hủy giữ lịch hoặc thay người duyệt.",
+                )}
+              </strong>
+            )}
             <small>
               {t(
                 "The reviewer can still see this contribution after a decision. Access ends when you replace or remove them, or the author revises the content. These changes also cancel the booking.",
@@ -1398,25 +1410,30 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               ) : (
                 !assigned && (
                   <small>
-                    {project?.controlled
-                      ? !hasAmount(item.amount)
-                        ? t(
-                            "Save an amount before assigning a reviewer.",
-                            "Lưu số tiền trước khi phân công người duyệt.",
-                          )
-                        : t(
-                            "No independent reviewer has a current limit covering this role and amount. Check Projects.",
-                            "Không có người duyệt độc lập với hạn mức còn hiệu lực cho vai trò và số tiền này. Hãy kiểm tra mục Dự án.",
-                          )
-                      : item.projectId
-                        ? t(
-                            "Add an independent reviewer to this project in Projects.",
-                            "Thêm người duyệt độc lập vào dự án ở mục Dự án.",
-                          )
-                        : t(
-                            "Invite an independent reviewer first.",
-                            "Hãy mời một người duyệt độc lập trước.",
-                          )}
+                    {reviewers.some((m) => suspended(m.id))
+                      ? t(
+                          "Eligible accounts have suspended sign-in. Check Members.",
+                          "Tài khoản đủ quyền đang bị tạm dừng đăng nhập. Kiểm tra mục Thành viên.",
+                        )
+                      : project?.controlled
+                        ? !hasAmount(item.amount)
+                          ? t(
+                              "Save an amount before assigning a reviewer.",
+                              "Lưu số tiền trước khi phân công người duyệt.",
+                            )
+                          : t(
+                              "No independent reviewer has a current limit covering this role and amount. Check Projects.",
+                              "Không có người duyệt độc lập với hạn mức còn hiệu lực cho vai trò và số tiền này. Hãy kiểm tra mục Dự án.",
+                            )
+                        : item.projectId
+                          ? t(
+                              "Add an independent reviewer to this project in Projects.",
+                              "Thêm người duyệt độc lập vào dự án ở mục Dự án.",
+                            )
+                          : t(
+                              "Invite an independent reviewer first.",
+                              "Hãy mời một người duyệt độc lập trước.",
+                            )}
                   </small>
                 )
               )}
@@ -1434,7 +1451,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </form>
           </div>
         )}
-        {owner && !authorLeft && pending && assigned && (
+        {owner && !authorLeft && pending && assigned && (!paused || slot) && (
           <details key={assigned.id}>
             <summary>
               {t("Book a reviewer", "Giữ lịch người duyệt")}
@@ -2246,7 +2263,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         <b>{m.name}</b> · {roles[m.role]}
                         {data.federatedIds?.includes(m.id) && (
                           <small className="ws-hint">
-                            {t("Organization sign-in", "Đăng nhập qua tổ chức")}{" "}
+                            {data.suspendedReviewerIds?.includes(m.id)
+                              ? t(
+                                  "Organization sign-in suspended",
+                                  "Đăng nhập qua tổ chức đã tạm dừng",
+                                )
+                              : t(
+                                  "Organization sign-in",
+                                  "Đăng nhập qua tổ chức",
+                                )}{" "}
                             ·{" "}
                             {t(
                               "Removal is permanent.",

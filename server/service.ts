@@ -1,5 +1,5 @@
 import {
-  federatedIds,
+  federatedRoster,
   isFederated,
   provisionStaff,
   requireAccountCapacity,
@@ -228,7 +228,7 @@ function view(
     sessions: sessions(db, actor.id, hash(sid)),
     pilot: pilot(db),
     ...(admin
-      ? { federatedIds: federatedIds(db), storage: storageUsage(db) }
+      ? { ...federatedRoster(db, code), storage: storageUsage(db) }
       : isFederated(db, actor.id)
         ? { federated: true }
         : {}),
