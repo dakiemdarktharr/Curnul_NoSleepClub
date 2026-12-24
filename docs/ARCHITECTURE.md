@@ -164,4 +164,8 @@ Mỗi hạn mức trong dự án có kiểm soát gắn với một người và
 
 ### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
 
-Một hàng review_availability cho mỗi tài khoản đã tự khai báo, với phiên bản tăng dần, mốc máy chủ và danh sách thời điểm bắt đầu theo UTC. Áp dụng theo tài khoản trong từng nhóm cho mọi dự án. Không có hàng nghĩa là chủ nhóm hỏi trực tiếp. Hàng rỗng nghĩa là chặn đặt mới. Kiểm tra lại trong giao dịch giữ lịch, bao gồm khi lập lô. Kiểm tra độ mới lúc đặt, tách biệt với hạn mức phải còn hiệu lực đến cuối ca. Đặt lại đúng lịch đã giữ không thay đổi lịch. Không hủy lịch cũ khi danh sách thay đổi.
+Một hàng review_availability cho mỗi tài khoản đã tự khai báo, với phiên bản tăng dần, mốc máy chủ và danh sách thời điểm bắt đầu theo UTC. Áp dụng theo tài khoản trong từng nhóm cho mọi dự án. Không có hàng nghĩa là chủ nhóm hỏi trực tiếp. Danh sách trống trong chế độ khai báo chặn đặt mới. Kiểm tra lại trong giao dịch giữ lịch, bao gồm khi lập lô. Kiểm tra độ mới lúc đặt, tách biệt với hạn mức phải còn hiệu lực đến cuối ca. Đặt lại đúng lịch đã giữ không thay đổi lịch. Không hủy lịch cũ khi danh sách thay đổi.
+
+### K06 · Quay lại xác nhận thủ công
+
+Cột manual được thêm khi ghi. Mặc định 0 để không tự đổi cách đặt ca của tài khoản cũ. Danh sách trống kèm manual bằng 0 chặn lịch mới. Khi người dùng chuyển sang thủ công, hệ thống xóa các ca đã chia sẻ, giữ hàng và tăng phiên bản. Nhờ đó phiên cũ không thể mở lại lịch chỉ bằng lệnh tạo lần đầu. Việc đặt lại lịch giống hệt và hủy lịch đã có không phụ thuộc chế độ mới.

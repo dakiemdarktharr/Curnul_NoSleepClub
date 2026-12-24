@@ -145,3 +145,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
 
 Đã có lịch do nhân viên chủ động chia sẻ với chủ nhóm. Thử nghiệm với ca 30 phút, tối đa 48 ca trong 14 ngày và yêu cầu xác nhận trong 24 giờ trước khi đặt mới. Đây là thông số thử nghiệm. Chưa đồng bộ lịch doanh nghiệp. Cần xác nhận chu kỳ, cơ chế rút khỏi chế độ tự khai báo, lưu dữ liệu và xử lý thay đổi khi đã nhận lịch với người tham gia thí điểm.
+
+### K06 · Quay lại xác nhận thủ công
+
+Đã cho phép quay lại đặt thủ công sau khi ngừng chia sẻ ca. Cần thử với người dùng để kiểm tra họ phân biệt được tạm dừng với xác nhận thủ công và có thể từ chối lịch mà không chịu áp lực. Hộp thoại của chủ nhóm không thay thế việc lấy ý kiến của nhân viên.

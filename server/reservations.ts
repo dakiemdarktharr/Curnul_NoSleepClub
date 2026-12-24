@@ -214,7 +214,7 @@ export function reserve(
       .get(id, reviewer, start)
   )
     return
-  requireAvailability(db, reviewer, start, now)
+  requireAvailability(db, reviewer, start, now, input.manualRevision)
   const inserted = db
     .prepare(
       `

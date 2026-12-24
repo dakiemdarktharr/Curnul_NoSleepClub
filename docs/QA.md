@@ -260,3 +260,7 @@ Kiểm tra K01 trong authority, authorityFreshness, appealCoverage và ca trình
 ### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
 
 Trong availability.test.ts thử sửa lịch hộ, nhập lý do, vượt số ca, mốc 24 giờ, chặn sau khi rút ca, phát lại lịch cũ và hoàn tác cả lô. Trong scope.spec.ts người duyệt chọn hai ca, chủ nhóm chỉ có thể đặt ca phù hợp, xác nhận lịch rồi người duyệt dừng nhận lịch mới. Trong reviewSearch.spec.ts kiểm tra khi ca đã chọn bị rút, biểu mẫu đặt riêng phải yêu cầu chọn lại. Thử sao lưu và khôi phục bằng dr.test.ts.
+
+### K06 · Quay lại xác nhận thủ công
+
+Thử chuyển từ đang chia sẻ và từ tạm dừng. Kiểm tra đóng hộp thoại không ghi dữ liệu, xóa các ca cũ khi đồng ý, giữ lịch đã đặt và có thể đăng lại ca rảnh. Thử một phiếu và cả lô với phiên bản cũ, đổi chế độ sau khi xem trước, thử hủy và phát lại đúng lịch. Tệp kiểm thử gồm tests/availability.test.ts và e2e/scope.spec.ts.

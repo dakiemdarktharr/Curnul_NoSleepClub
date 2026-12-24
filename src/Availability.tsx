@@ -9,12 +9,36 @@ import {
 } from "../shared/availability";
 import "./availability.css";
 
+export function confirmManual(vi: boolean, names: string[], start: number) {
+  if (!names.length) return true;
+  const clock = new Intl.DateTimeFormat(vi ? "vi-VN" : "en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "shortOffset",
+  });
+  return window.confirm(
+    [
+      vi
+        ? "Bạn đã hỏi trực tiếp và nhận được đồng ý cho ca này chưa?"
+        : "Have you confirmed this time directly with the following reviewers?",
+      names.join(", "),
+      clock.format(start) + " – " + clock.format(start + slotMs),
+      vi ? "Xác nhận để giữ lịch." : "Confirm to book.",
+    ].join("\n"),
+  );
+}
+
 // Keep the calendar and owner booking controls current in idle tabs.
 export function useAvailabilityClock(rows?: ReviewAvailability[]) {
   const [, tick] = useState(0);
   const now = Date.now();
   let next = (Math.floor(now / slotMs) + 1) * slotMs;
   for (const row of rows ?? []) {
+    if (row.manual) continue;
     const end = row.checkedAt + freshnessMs;
     if (end > now) next = Math.min(next, end);
   }
@@ -78,6 +102,18 @@ export default function Availability({
           minute: "2-digit",
           timeZoneName: "shortOffset",
         });
+  function returnToManual() {
+    if (!row || row.manual || busy) return;
+    if (
+      window.confirm(
+        t(
+          "Remove all offered slots and return to manual scheduling? The owner can book after confirming with you directly. Existing bookings remain.",
+          "Xóa toàn bộ giờ đã chia sẻ và chuyển sang xác nhận thủ công? Chủ nhóm có thể đặt ca sau khi hỏi trực tiếp và được bạn đồng ý. Lịch đã đặt vẫn giữ nguyên.",
+        ),
+      )
+    )
+      void send("setAvailability", { revision: row.revision, manual: true });
+  }
   function publish() {
     if (busy || upcoming.some((s) => s <= Date.now())) return;
     const summary = upcoming.length
@@ -87,8 +123,8 @@ export default function Availability({
         )
       : t("Block all new bookings?", "Chặn mọi lịch mới?");
     const rule = t(
-      "Only your declared slots can be booked from now on. Confirm again within 24 hours. Existing bookings stay in place.",
-      "Từ nay chỉ đặt được ca bạn đã chọn. Cần xác nhận lại trong 24 giờ. Lịch đã đặt vẫn giữ nguyên.",
+      "Only your declared slots can be booked while sharing. Confirm again within 24 hours. Existing bookings stay in place.",
+      "Khi chia sẻ, chỉ đặt được ca bạn đã chọn. Cần xác nhận lại trong 24 giờ. Lịch đã đặt vẫn giữ nguyên.",
     );
     if (window.confirm(summary + "\n" + rule))
       void send("setAvailability", {
@@ -113,13 +149,23 @@ export default function Availability({
         </div>
       </div>
       <div role="status">
-        {!row
+        {!row || row.manual
           ? t("Manual scheduling", "Chủ nhóm xác nhận thủ công")
           : !fresh(row.checkedAt, now) || !row.starts.some((s) => s > now)
             ? t("New bookings paused", "Đã chặn lịch mới")
             : t("Accepting bookings until ", "Nhận lịch mới đến ") +
               new Date(row.checkedAt + freshnessMs).toLocaleString(locale)}
       </div>
+      {row && !row.manual && (
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={returnToManual}
+        >
+          {t("Return to manual scheduling", "Chuyển sang xác nhận thủ công")}
+        </button>
+      )}
       <label>
         {t("Day", "Ngày")} · {dates.resolvedOptions().timeZone}
         <select value={selectedDay} onChange={(e) => setDay(e.target.value)}>

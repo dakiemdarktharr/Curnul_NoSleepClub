@@ -8,6 +8,7 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
   page,
   baseURL,
 }) => {
+  test.setTimeout(60000)
   const origin = 'http://127.0.0.1:4173'
   expect(baseURL).toBe(origin)
   const peer = await browser.newPage({
@@ -91,20 +92,30 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
     const offered = await times.nth(4).getAttribute('value')
     await times.nth(4).click()
     await times.nth(5).click()
-    expect(await peer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
-    const publish = async (name:string) => {
-      peer.once('dialog',d=>d.accept())
-      const saved=peer.waitForResponse(r=>r.url().endsWith('/api/workspace') && r.request().postDataJSON()?.action==='setAvailability')
-      await button(peer,name).click()
+    expect(
+      await peer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    const publish = async (name: string) => {
+      peer.once('dialog', (d) => d.accept())
+      const saved = peer.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/workspace') &&
+          r.request().postDataJSON()?.action === 'setAvailability',
+      )
+      await button(peer, name).click()
       expect((await saved).ok()).toBe(true)
     }
     await publish('Confirm availability')
     await expect(peer.getByText(/Accepting bookings until/)).toBeVisible()
     await button(page, 'Refresh').click()
     await button(page, 'Plan reviews').click()
-    const choice=page.getByLabel('Review window', { exact:true })
-    await choice.selectOption(String(Number(offered)-1800000))
-    await expect(page.getByLabel('Available Demo Peer',{exact:true})).toBeDisabled()
+    const choice = page.getByLabel('Review window', { exact: true })
+    await choice.selectOption(String(Number(offered) - 1800000))
+    await expect(
+      page.getByLabel('Available Demo Peer', { exact: true }),
+    ).toBeDisabled()
     await page.locator('.av-offers button').first().click()
     await expect(choice).toHaveValue(offered!)
     await page.getByLabel('Select ' + title, { exact: true }).check()
@@ -183,7 +194,15 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
     await button(peer, 'Clear selection').click()
     await publish('Pause new bookings')
     await expect(peer.getByText('New bookings paused')).toBeVisible()
-    await button(peer,'Contributions').click()
+    peer.once('dialog', (d) => d.dismiss())
+    await button(peer, 'Return to manual scheduling').click()
+    await expect(peer.getByText('New bookings paused')).toBeVisible()
+    await publish('Return to manual scheduling')
+    await expect(
+      peer.getByText('Manual scheduling', { exact: true }),
+    ).toBeVisible()
+    await expect(button(peer, 'Return to manual scheduling')).toHaveCount(0)
+    await button(peer, 'Contributions').click()
     await button(peer, 'Refresh').click()
     await expect(
       peer.getByRole('article').filter({ hasText: title }),
@@ -195,6 +214,74 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
           '"]',
       ),
     ).toBeVisible()
+    const returned = (await call(page, { action: 'state' })).workspace
+    expect(returned.availability[0].manual).toBe(true)
+    expect(returned.slots).toHaveLength(2)
+    const old = returned.slots[0]
+    const row = returned.items.find(
+      (item: { id: string }) => item.id === old.item,
+    )
+    await call(page, {
+      ...owner,
+      action: 'release',
+      id: row.id,
+      revision: row.history.length,
+      version: row.version,
+      start: old.start,
+      reviewer,
+      booking: old.booking,
+    })
+    await button(page, 'Refresh').click()
+    await button(page, 'Contributions').click()
+    const card = page.getByRole('article').filter({ hasText: row.title })
+    await card.getByText('Book a reviewer', { exact: true }).click()
+    await card.locator('select[name=start]').selectOption({ index: 3 })
+    const approvals: string[] = []
+    page.once('dialog', (d) => {
+      approvals.push(d.message())
+      return d.dismiss()
+    })
+    await button(page, 'Reserve slot').click()
+    expect(approvals[0]).toContain('Demo Peer')
+    expect(
+      (await call(page, { action: 'state' })).workspace.slots,
+    ).toHaveLength(1)
+    const submitManual = async (name: string, action: string) => {
+      const saved = page.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/workspace') &&
+          r.request().postDataJSON()?.action === action,
+      )
+      page.once('dialog', (d) => {
+        approvals.push(d.message())
+        return d.accept()
+      })
+      await button(page, name).click()
+      const res = await saved
+      expect(res.ok()).toBe(true)
+      expect(approvals.at(-1)).toContain('Demo Peer')
+      const payload = res.request().postDataJSON()
+      expect((payload.entries?.[0] ?? payload).manualRevision).toBe(
+        returned.availability[0].revision,
+      )
+    }
+    await submitManual('Reserve slot', 'reserve')
+    await call(page, {
+      ...owner,
+      action: 'create',
+      title: 'Manual review',
+      source: 'Example 04',
+      role: 'write',
+      evidence: 'Synthetic only',
+    })
+    await button(page, 'Refresh').click()
+    await button(page, 'Plan reviews').click()
+    await window.selectOption({ index: 6 })
+    await page.getByLabel('Select Manual review', { exact: true }).check()
+    await available.check()
+    await button(page, 'Preview assignments').click()
+    await expect(page.getByText(/Confirmed by reviewer/)).toHaveCount(0)
+    await submitManual('Confirm and book', 'planReviews')
   } finally {
     await peer.close()
   }

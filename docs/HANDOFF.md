@@ -142,4 +142,8 @@ Chủ nhóm vào Dự án, chọn người và vai trò, kiểm tra chu kỳ đ�
 
 ### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
 
-Dùng hai phiên độc lập. Thành viên mở Giờ rảnh, chọn ngày và ca, rồi xác nhận. Chủ nhóm tải lại Lên lịch duyệt để thấy ba ca gần nhất có người mở. Khi chọn phiếu, chỉ tính người đủ quyền cho ít nhất một phiếu trong số đó. Vẫn phải xem trước phương án. Chưa khai báo thì hỏi trực tiếp. Sau lần lưu đầu không tự quay lại chế độ thủ công. Bỏ chọn tất cả rồi bấm Chặn lịch mới để tạm dừng. Muốn nhận lại phải xác nhận giờ rảnh.
+Dùng hai phiên độc lập. Thành viên mở Giờ rảnh, chọn ngày và ca, rồi xác nhận. Chủ nhóm tải lại Lên lịch duyệt để thấy ba ca gần nhất có người mở. Khi chọn phiếu, chỉ tính người đủ quyền cho ít nhất một phiếu trong số đó. Vẫn phải xem trước phương án. Chưa khai báo thì hỏi trực tiếp. Sau lần lưu đầu không tự quay lại chế độ thủ công. Bỏ chọn tất cả rồi bấm Chặn lịch mới để tạm dừng. Có thể xác nhận lại giờ rảnh hoặc chuyển sang thủ công.
+
+### K06 · Quay lại xác nhận thủ công
+
+Để ngừng chia sẻ giờ và cho phép đặt sau khi trao đổi, vào Giờ rảnh rồi chọn Chuyển sang xác nhận thủ công. Muốn từ chối mọi lịch mới thì chọn Chặn lịch mới. Cả hai đều giữ lịch đã đặt. Nếu nhân viên đổi chế độ sau khi chủ nhóm xem trước, tải lại và kiểm tra lựa chọn với người duyệt trước khi đặt.

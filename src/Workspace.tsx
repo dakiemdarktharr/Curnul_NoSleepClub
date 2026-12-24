@@ -44,7 +44,10 @@ import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
 import ReviewPlanner from "./ReviewPlanner";
-import Availability, { useAvailabilityClock } from "./Availability";
+import Availability, {
+  confirmManual,
+  useAvailabilityClock,
+} from "./Availability";
 import { fresh, permits } from "../shared/availability";
 import {
   covers,
@@ -1220,7 +1223,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const starts =
       owner && assigned && !slot && item.state === "pending"
         ? (
-            declared?.starts ??
+            (declared?.manual ? undefined : declared?.starts) ??
             Array.from({ length: 96 }, (_, i) => firstStart + i * 1800000)
           ).filter(
             (start) =>
@@ -1528,8 +1531,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     setError("STALE_VERSION");
                     return;
                   }
+                  if (
+                    declared?.manual &&
+                    !confirmManual(vi, [assigned.name], start)
+                  )
+                    return;
                   void request("reserve", {
                     ...base,
+                    ...(declared?.manual
+                      ? { manualRevision: declared.revision }
+                      : {}),
                     reviewer: assigned.id,
                     start,
                   });
@@ -1553,7 +1564,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 </label>
                 <label>
                   {t("Start time", "Bắt đầu")}
-                  <select name="start" required defaultValue="">
+                  <select
+                    key={declared?.revision ?? 0}
+                    name="start"
+                    required
+                    defaultValue=""
+                  >
                     <option value="">{t("Choose a time", "Chọn giờ")}</option>
                     {starts.map((start) => (
                       <option key={start} value={start}>
@@ -2258,7 +2274,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <ReviewPlanner
                     key={JSON.stringify(
                       data.availability
-                        ?.filter((r) => !fresh(r.checkedAt, calendarNow))
+                        ?.filter(
+                          (r) => !r.manual && !fresh(r.checkedAt, calendarNow),
+                        )
                         .map((r) => r.uid),
                     )}
                     vi={vi}

@@ -826,7 +826,12 @@ export async function execute(
         );
       } else if (a === "setAvailability") {
         const revision = setAvailability(db, user, input);
-        log(db, user.name, a, String(revision));
+        log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ revision, manual: input.manual === true }),
+        );
       } else if (a === "reserve" || a === "release" || a === "planReviews") {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");

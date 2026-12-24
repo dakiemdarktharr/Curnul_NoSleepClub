@@ -5,6 +5,7 @@ export type ReviewAvailability = {
   revision: number;
   checkedAt: number;
   starts: number[];
+  manual?: true;
 };
 export type ActivityEvent = {
   day: string;

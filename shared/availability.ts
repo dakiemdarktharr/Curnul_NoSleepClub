@@ -14,8 +14,8 @@ export function fresh(checkedAt: number, now: number) {
   );
 }
 
-// Missing declaration means the owner checks availability manually.
-// An explicit empty declaration never falls back to manual confirmation.
+// An explicit empty declaration pauses bookings. Returning to manual
+// scheduling requires an opt-out and a revision check on each new booking.
 export function permits(
   row: ReviewAvailability | undefined,
   start: number,
@@ -23,6 +23,7 @@ export function permits(
 ) {
   return (
     row === undefined ||
+    row.manual === true ||
     (fresh(row.checkedAt, now) && row.starts.includes(start))
   );
 }

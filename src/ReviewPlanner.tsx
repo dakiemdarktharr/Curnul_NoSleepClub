@@ -1,4 +1,5 @@
 import { useLayoutEffect, useEffect, useMemo, useState } from "react";
+import { confirmManual } from "./Availability";
 import { fresh, permits } from "../shared/availability";
 import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
@@ -166,7 +167,11 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
     permits(availability.get(id), start, Date.now());
   const offers = new Map<number, number>();
   for (const row of availability.values()) {
-    if (!availableRoles.has(row.uid) || !fresh(row.checkedAt, Date.now()))
+    if (
+      row.manual ||
+      !availableRoles.has(row.uid) ||
+      !fresh(row.checkedAt, Date.now())
+    )
       continue;
     for (const at of row.starts) {
       if (
@@ -246,9 +251,15 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   }
   const confirm = async () => {
     if (busy || !ready || !preview || missing || !validTime()) return;
+    const manualNames = preview.links
+      .filter((link) => availability.get(link.reviewer)?.manual)
+      .map((link) => availableRoles.get(link.reviewer)!.name);
+    if (!confirmManual(vi, manualNames, start) || !validTime()) return;
     const entries = preview.links.map(({ item: match, reviewer }) => {
       const item = selected.find((i) => i.id === match.id)!;
+      const row = availability.get(reviewer);
       return {
+        ...(row?.manual ? { manualRevision: row.revision } : {}),
         id: item.id,
         reviewer,
         start,
@@ -475,18 +486,23 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                             ? t("Choose a window first", "Chọn khung giờ trước")
                             : booked
                               ? t("Already booked", "Đã có lịch")
-                              : declared &&
-                                  !fresh(declared.checkedAt, Date.now())
-                                ? t("Needs reconfirmation", "Cần xác nhận lại")
-                                : blocked
-                                  ? t("Slot not offered", "Không mở ca này")
-                                  : (declared
-                                      ? t("Offered · ", "Đã mở ca · ")
-                                      : "") +
-                                    t("Eligible for ", "Đủ quyền duyệt ") +
-                                    count +
-                                    "/" +
-                                    ids.length}
+                              : declared?.manual
+                                ? t("Confirm directly", "Hỏi trực tiếp")
+                                : declared &&
+                                    !fresh(declared.checkedAt, Date.now())
+                                  ? t(
+                                      "Needs reconfirmation",
+                                      "Cần xác nhận lại",
+                                    )
+                                  : blocked
+                                    ? t("Slot not offered", "Không mở ca này")
+                                    : (declared
+                                        ? t("Offered · ", "Đã mở ca · ")
+                                        : "") +
+                                      t("Eligible for ", "Đủ quyền duyệt ") +
+                                      count +
+                                      "/" +
+                                      ids.length}
                         </small>
                       </span>
                     </label>
@@ -586,7 +602,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                 const match = preview.links.find(
                   (link) => link.item.id === item.id,
                 );
-                const declared = match && availability.get(match.reviewer);
+                const row = match && availability.get(match.reviewer);
+                const declared = row?.manual ? undefined : row;
                 const grant =
                   match &&
                   project(item)?.authorities?.find(

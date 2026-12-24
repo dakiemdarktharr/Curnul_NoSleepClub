@@ -23,7 +23,8 @@ function decode(row: Record<string, unknown>): ReviewAvailability {
     uid: String(row.uid),
     revision: Number(row.revision),
     checkedAt: Number(row.checked_at),
-    starts: JSON.parse(String(row.starts)),
+    starts: row.manual === 1 ? [] : JSON.parse(String(row.starts)),
+    ...(row.manual === 1 && { manual: true }),
   }
 }
 
@@ -66,13 +67,7 @@ export function availability(
     })
 }
 
-const fields = new Set([
-  'action',
-  'actorId',
-  'sessionTag',
-  'revision',
-  'starts',
-])
+const fields = new Set(['action', 'actorId', 'sessionTag', 'revision'])
 
 export function setAvailability(
   db: DatabaseSync,
@@ -87,10 +82,14 @@ export function setAvailability(
     !sessionAllowed(db, actor)
   )
     throw Error('FORBIDDEN')
-  const { revision, starts } = input
+  const manual = input.manual === true
+  const { revision } = input
+  const starts = manual ? [] : input.starts
   if (
     input.action !== 'setAvailability' ||
-    Object.keys(input).some((key) => !fields.has(key)) ||
+    Object.keys(input).some(
+      (key) => key !== (manual ? 'manual' : 'starts') && !fields.has(key),
+    ) ||
     typeof revision !== 'number' ||
     !Number.isSafeInteger(revision) ||
     revision < 0 ||
@@ -110,12 +109,30 @@ export function setAvailability(
       throw Error('INVALID_INPUT')
   }
 
-  // Always retain the row, even for an empty list. Absence is reserved for
-  // accounts that have never opted in and still use manual scheduling.
+  // Keep the revision across opt-outs. Existing rows remain declarations
+  // (including paused ones) when an older snapshot is first written.
   db.exec(`CREATE TABLE IF NOT EXISTS review_availability (
     uid TEXT PRIMARY KEY, revision INTEGER NOT NULL,
-    checked_at INTEGER NOT NULL, starts TEXT NOT NULL
+    checked_at INTEGER NOT NULL, starts TEXT NOT NULL,
+    manual INTEGER NOT NULL DEFAULT 0 CHECK(manual IN (0,1))
   ) STRICT`)
+  if (
+    !db
+      .prepare(
+        "SELECT 1 FROM pragma_table_info('review_availability') WHERE name='manual'",
+      )
+      .get()
+  )
+    db.exec(
+      'ALTER TABLE review_availability ADD COLUMN manual INTEGER NOT NULL DEFAULT 0 CHECK(manual IN (0,1))',
+    )
+  if (manual) {
+    const previous = db
+      .prepare('SELECT revision, manual FROM review_availability WHERE uid=?')
+      .get(actor.id)
+    if ((previous?.revision ?? 0) !== revision) throw Error('STALE_VERSION')
+    if (!previous || previous.manual === 1) throw Error('INVALID_STATE')
+  }
   const sorted = JSON.stringify([...starts].sort((a, b) => a - b))
   const result =
     revision === 0
@@ -126,9 +143,9 @@ export function setAvailability(
           .run(actor.id, now, sorted)
       : db
           .prepare(
-            'UPDATE review_availability SET revision=revision+1, checked_at=?, starts=? WHERE uid=? AND revision=?',
+            'UPDATE review_availability SET revision=revision+1, checked_at=?, starts=?, manual=? WHERE uid=? AND revision=?',
           )
-          .run(now, sorted, actor.id, revision)
+          .run(now, sorted, Number(manual), actor.id, revision)
   if (!result.changes) throw Error('STALE_VERSION')
   return revision + 1
 }
@@ -138,10 +155,13 @@ export function requireAvailability(
   uid: string,
   start: number,
   now: number,
+  manualRevision?: unknown,
 ) {
-  if (!initialized(db)) return
-  const row = db
-    .prepare('SELECT * FROM review_availability WHERE uid=?')
-    .get(uid)
-  if (row && !permits(decode(row), start, now)) throw Error('CONFLICT')
+  const row = initialized(db)
+    ? db.prepare('SELECT * FROM review_availability WHERE uid=?').get(uid)
+    : undefined
+  const declaration = row && decode(row)
+  const expected = declaration?.manual ? declaration.revision : undefined
+  if (manualRevision !== expected || !permits(declaration, start, now))
+    throw Error('CONFLICT')
 }

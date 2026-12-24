@@ -1,3 +1,4 @@
+import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -39,6 +40,8 @@ async function account(name: string, fields: object, password = randomUUID()) {
     id: actor.id,
     call,
     state: () => call('state'),
+    manual: (revision: number) =>
+      call('setAvailability', { revision, manual: true }),
     set: (revision: number, starts: number[]) =>
       call('setAvailability', { revision, starts }),
     login: (): ReturnType<typeof account> =>
@@ -237,4 +240,156 @@ it('K05 rolls back the entire plan when the second reviewer changes availability
   })
   await other.set(2, [start])
   expect((await owner.call('planReviews', { entries })).slots).toHaveLength(2)
+})
+
+it('K06 lets only the declarer switch to manual scheduling and erases prior starts', async () => {
+  const { owner, reviewer, add } = await team()
+  const member = await add('Member', 'member')
+  await expect(member.manual(0)).rejects.toThrow('INVALID_STATE')
+  await member.set(0, [start])
+  await expect(owner.manual(1)).rejects.toThrow('FORBIDDEN')
+  for (const fields of [
+    { starts: [] },
+    { starts: [start] },
+    { manual: false, starts: [] },
+    { manual: 'true' },
+    { uid: reviewer.id },
+    { reason: 'Private sample' },
+  ]) {
+    await expect(
+      member.call('setAvailability', {
+        revision: 1,
+        manual: true,
+        ...fields,
+      }),
+    ).rejects.toThrow('INVALID_INPUT')
+  }
+  expect((await owner.state()).availability?.[0].starts).toEqual([start])
+  vi.mocked(Date.now).mockReturnValue(now + 1)
+  const manual = {
+    uid: member.id,
+    revision: 2,
+    starts: [],
+    checkedAt: now + 1,
+    manual: true,
+  }
+  expect((await member.manual(1)).availability).toEqual([manual])
+  await expect(member.manual(1)).rejects.toThrow('STALE_VERSION')
+  await expect(member.manual(2)).rejects.toThrow('INVALID_STATE')
+  await expect(member.set(1, [start])).rejects.toThrow('STALE_VERSION')
+  const current = await owner.state()
+  expect(current.availability).toEqual([manual])
+  expect(JSON.stringify(current)).not.toContain(String(start))
+  expect(
+    JSON.parse(
+      current.audit.find((row) => row.action === 'setAvailability')!.target,
+    ),
+  ).toEqual({ revision: 2, manual: true })
+  const peer = await reviewer.state()
+  expect(peer.availability ?? []).toEqual([])
+  expect(JSON.stringify(peer)).not.toContain('"manual":true')
+  expect((await member.set(2, [])).availability).toEqual([
+    { uid: member.id, revision: 3, checkedAt: now + 1, starts: [] },
+  ])
+})
+
+it('K05 binds manual bookings to the current opt-out through pauses, renewals and exact retries', async () => {
+  const { owner, reviewer, entry } = await team()
+  const item = await entry('manual-switch')
+  await owner.call('assignReviewer', item)
+  const request = { ...item, revision: 2 }
+  const confirmed = { ...request, manualRevision: 2 }
+  await expect(owner.call('reserve', confirmed)).rejects.toThrow('CONFLICT')
+  await reviewer.set(0, [])
+  await reviewer.manual(1)
+  for (const fields of [{}, { manualRevision: 1 }, { manualRevision: 3 }])
+    await expect(
+      owner.call('reserve', { ...request, ...fields }),
+    ).rejects.toThrow('CONFLICT')
+  const { slots } = await owner.call('reserve', confirmed)
+  expect(slots).toHaveLength(1)
+  await reviewer.set(2, [])
+  expect((await owner.call('reserve', confirmed)).slots).toEqual(slots)
+  await owner.call('release', { ...request, booking: slots[0].booking })
+  await expect(owner.call('reserve', request)).rejects.toThrow('CONFLICT')
+  await reviewer.set(3, [start])
+  await expect(owner.call('reserve', confirmed)).rejects.toThrow('CONFLICT')
+  await expect(
+    owner.call('reserve', { ...request, manualRevision: 4 }),
+  ).rejects.toThrow('CONFLICT')
+  await reviewer.manual(4)
+  await expect(owner.call('reserve', confirmed)).rejects.toThrow('CONFLICT')
+  expect(
+    (await owner.call('reserve', { ...request, manualRevision: 5 })).slots,
+  ).toHaveLength(1)
+})
+
+it('K05 validates manual confirmation per plan entry and rolls back a stale second entry', async () => {
+  const { owner, reviewer, add, entry } = await team()
+  const other = await add('Second', 'reviewer')
+  await reviewer.set(0, [start])
+  await reviewer.manual(1)
+  await other.set(0, [])
+  await other.set(1, [start])
+  await other.manual(2)
+  const first = { ...(await entry('first')), manualRevision: 2 }
+  const second = await entry('second', other.id)
+  const plan = (fields: object) =>
+    owner.call('planReviews', {
+      entries: [first, { ...second, ...fields }],
+    })
+  const before = await owner.state()
+  await expect(plan({})).rejects.toThrow('CONFLICT')
+  await expect(plan({ manualRevision: 2 })).rejects.toThrow('CONFLICT')
+  await other.set(3, [start])
+  await expect(plan({ manualRevision: 3 })).rejects.toThrow('CONFLICT')
+  const failed = await owner.state()
+  expect(failed.slots).toEqual([])
+  expect(failed.items).toEqual(before.items)
+  await other.manual(4)
+  expect((await plan({ manualRevision: 5 })).slots).toHaveLength(2)
+})
+
+it('reads pre-migration schedules without writing and upgrades only on mutation', async () => {
+  const { owner, reviewer, add } = await team()
+  const member = await add('Member', 'member')
+  const path = join(dir, (await owner.state()).code + '.sqlite')
+  const db = new DatabaseSync(path)
+  try {
+    db.exec(`CREATE TABLE review_availability (
+      uid TEXT PRIMARY KEY, revision INTEGER NOT NULL,
+      checked_at INTEGER NOT NULL, starts TEXT NOT NULL
+    ) STRICT`)
+    const insert = db.prepare('INSERT INTO review_availability VALUES(?,?,?,?)')
+    insert.run(reviewer.id, 7, now, JSON.stringify([start]))
+    insert.run(member.id, 2, now, '[]')
+    const columns = () =>
+      db
+        .prepare('PRAGMA table_info(review_availability)')
+        .all()
+        .map((row) => row.name)
+    const legacy = { uid: member.id, revision: 2, checkedAt: now, starts: [] }
+    expect((await member.state()).availability).toEqual([legacy])
+    expect((await reviewer.state()).availability).toEqual([
+      { uid: reviewer.id, revision: 7, checkedAt: now, starts: [start] },
+    ])
+    expect(columns()).not.toContain('manual')
+    await reviewer.manual(7)
+    expect(columns()).toContain('manual')
+    expect((await member.state()).availability).toEqual([legacy])
+    expect(
+      db
+        .prepare(
+          'SELECT manual,starts,revision FROM review_availability WHERE uid=?',
+        )
+        .get(reviewer.id),
+    ).toEqual({ manual: 1, starts: '[]', revision: 8 })
+    expect(
+      db
+        .prepare('SELECT manual FROM review_availability WHERE uid=?')
+        .get(member.id),
+    ).toEqual({ manual: 0 })
+  } finally {
+    db.close()
+  }
 })

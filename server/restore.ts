@@ -24,7 +24,7 @@ const known: Record<string, string> = {
   projects: 'id name revision controlled?',
   project_authorities: 'project_id uid role amount_limit expires checked_at? max_age_hours?',
   project_members: 'project_id uid role?',
-  review_availability: 'uid revision checked_at starts',
+  review_availability: 'uid revision checked_at starts manual?',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
   intake_links:

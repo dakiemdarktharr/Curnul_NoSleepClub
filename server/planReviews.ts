@@ -9,6 +9,7 @@ type Entry = {
   start: number
   version: number
   revision: number
+  manualRevision?: unknown
 }
 
 function parse(entries: unknown): Entry[] {
@@ -33,7 +34,16 @@ function parse(entries: unknown): Entry[] {
     )
       throw Error('INVALID_INPUT')
     ids.add(id)
-    result.push({ id, reviewer, start, version, revision })
+    result.push({
+      id,
+      reviewer,
+      start,
+      version,
+      revision,
+      ...(entry.manualRevision !== undefined && {
+        manualRevision: entry.manualRevision,
+      }),
+    })
   }
   return result
 }
