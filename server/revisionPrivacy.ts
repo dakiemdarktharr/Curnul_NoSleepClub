@@ -1,4 +1,6 @@
+import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import type { PrivacyKind } from '../shared/privacy.js'
 import { privacyInventory } from '../shared/privacyInventory.js'
 import type { RevisionPrivacy } from '../shared/revisionPrivacy.js'
 import type { Actor, Item } from '../shared/work.js'
@@ -52,6 +54,12 @@ export function revisionPrivacy(
   db: DatabaseSync,
   actor: Actor,
   items: readonly Item[],
+  onFlagged?: (
+    item: Item,
+    version: number,
+    kinds: PrivacyKind[],
+    digest: string,
+  ) => void,
 ): RevisionPrivacy {
   if (
     actor.role !== 'owner' ||
@@ -134,6 +142,13 @@ export function revisionPrivacy(
       report.flaggedRevisions++
       const kinds = new Set(finding.fields.flatMap((field) => field.kinds))
       for (const kind of kinds) report.categories[kind]++
+      if (onFlagged) {
+        const categories = [...kinds].sort()
+        const digest = createHash('sha256')
+          .update(JSON.stringify([row.revision, categories]))
+          .digest('hex')
+        onFlagged(item, version, categories, digest)
+      }
     }
     // Count absent rows too, without counting an invalid event version twice.
     report.unreadable += Math.max(0, item.version - versions.size - unversioned)

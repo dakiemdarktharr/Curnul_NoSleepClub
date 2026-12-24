@@ -1472,3 +1472,43 @@ it('compares two sealed generations before restore without publishing, including
   expect(compare(earlier, archive)).toEqual(rejected)
   expect(compare(archive, earlier)).toEqual(rejected)
 }, 60000)
+
+it('restores flagged evidence without transferring privacy decisions to the new owner', async () => {
+  const { owner, file, backup, restore } = await setup()
+  await owner.call('create', sample)
+  const { id } = owner.w.items[0]
+  const db = new DatabaseSync(file())
+  try {
+    db.prepare(
+      "UPDATE work_history SET revision=json_set(revision,'$.note','sample@example.invalid') WHERE item=?",
+    ).run(id)
+  } finally {
+    db.close()
+  }
+  await owner.call('privacyCases')
+  await owner.call('triagePrivacy', {
+    id,
+    token: owner.w.privacyCases![0].token,
+    version: 1,
+    currentVersion: 1,
+    revision: 0,
+    status: 'falseAlarm',
+  })
+  expect(owner.w.privacyCases?.[0].status).toBe('falseAlarm')
+  backup()
+  const copy = new DatabaseSync(file(restore()), { readOnly: true })
+  try {
+    expect(
+      copy.prepare('SELECT count(*) AS n FROM privacy_cases').get()?.n,
+    ).toBe(0)
+    expect(
+      copy
+        .prepare(
+          "SELECT json_extract(revision,'$.note') AS note FROM work_history WHERE item=? ORDER BY seq LIMIT 1",
+        )
+        .get(id)?.note,
+    ).toBe('sample@example.invalid')
+  } finally {
+    copy.close()
+  }
+}, 30000)

@@ -1,0 +1,60 @@
+.ws .privacy-cases {
+  margin-top: 18px;
+}
+.privacy-cases h3 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.privacy-cases form {
+  margin: 14px 0;
+  border-top: 1px solid #81797540;
+  padding-top: 14px;
+}
+.privacy-cases :is(.case-meta, .case-kinds, fieldset) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.privacy-cases .case-meta {
+  justify-content: space-between;
+}
+.privacy-cases [data-step] {
+  font-weight: 600;
+  font-size: 12px;
+  background: #ffdfbf;
+  color: #241d19;
+  padding: 6px 10px;
+  border-radius: 16px;
+}
+.privacy-cases [data-step='investigating'] {
+  background: #d8ceff;
+}
+.privacy-cases [data-step='escalated'] {
+  background: #ff976c;
+}
+.privacy-cases [data-step='falseAlarm'] {
+  background: #d2dcdf;
+}
+.privacy-cases .case-kinds {
+  margin-block: 12px;
+  font-size: 13px;
+}
+.privacy-cases .case-kinds span {
+  border-left: 3px solid #ea7739;
+  padding-left: 7px;
+}
+.privacy-cases fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.privacy-cases fieldset select {
+  flex: 1 1 145px;
+  min-width: 0;
+  max-width: 100%;
+}
+.privacy-cases fieldset:disabled {
+  opacity: 0.65;
+}

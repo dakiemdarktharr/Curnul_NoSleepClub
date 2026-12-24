@@ -15,6 +15,7 @@ const required = {
 }
 const known: Record<string, string> = {
   ...required,
+  privacy_cases: 'item version digest status revision',
   work_dependencies: 'item requires',
   status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
@@ -437,6 +438,8 @@ export async function resetForRestore(
         )
       }
     }
+    // A new owner must reassess saved findings in the restored workspace.
+    if (tables.has('privacy_cases')) db.exec('DELETE FROM privacy_cases')
     if (tables.has('status_passes')) db.exec('DELETE FROM status_passes')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')

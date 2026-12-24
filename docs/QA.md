@@ -454,3 +454,7 @@ Bản thử lưu theo SHA-256 của UTF-8 xuống dòng LF là `6ab956a4a9291e20
 ## K06 · Rà phiên bản lưu trên máy chủ
 
 Chạy tests/revisionPrivacy.test.ts, tests/simulateSop.test.ts và e2e/privacy.spec.ts. Kiểm tra quyền ba vai trò ngoài chủ nhóm, đăng xuất, sai ràng buộc phiên, đầu vào thừa, nội dung cũ bị thay thế, trùng phiên bản, bản thiếu và bản hỏng. Ba phiếu có năm bản hợp lệ cho kết quả hai phiếu và ba bản có cảnh báo. Kiểm tra byte SQLite trước và sau khi rà, kể cả lịch cũ cần sửa. Trình duyệt thử lệnh thật trên một phiếu sạch và mô phỏng phản hồi thiếu dữ liệu cùng lỗi máy chủ, kiểm tra xóa báo cáo cũ và chiều rộng 320 px.
+
+## K06 · Theo dõi cảnh báo từng phiên bản
+
+tests/privacyCases.test.ts kiểm tra quyền, đầu vào, cảnh báo trùng loại, ràng buộc phiên, thay nội dung cùng số phiên bản, phát lại quyết định và thay đổi đồng thời. tests/dr.test.ts kiểm tra bản phục hồi giữ nội dung cũ và không mang theo quyết định của chủ trước. e2e/privacyCases.spec.ts nối trình duyệt với dịch vụ execute qua CSDL giả tạm thời. Kiểm tra phiên bản đầu có email, phiên bản sau sạch, thay đổi trạng thái qua tải lại, giữ số cảnh báo khi đánh dấu nhầm, mở đúng phiếu ở 320 px và mất phản hồi 503 sau khi ghi. Không đưa dữ liệu lịch sử vào ảnh hoặc nhật ký.

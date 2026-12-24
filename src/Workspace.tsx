@@ -382,6 +382,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Sign-out could not be confirmed. Retry before leaving this device.",
       "Chưa xác nhận đăng xuất. Thử lại trước khi rời thiết bị.",
     ),
+    PRIVACY_UNCONFIRMED: t(
+      "Status update unconfirmed. Scan saved versions again before retrying.",
+      "Chưa xác nhận cập nhật trạng thái. Hãy rà lại phiên bản lưu trước khi thử lại.",
+    ),
     UNAVAILABLE: t(
       "Server unavailable. Check your connection or open the local demo.",
       "Máy chủ chưa sẵn sàng. Kiểm tra kết nối hoặc mở demo cục bộ.",
@@ -434,10 +438,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         action = comparisonOpen.current ? "trialState" : activePanel.current;
       lock.current = true;
       // Never keep stale counts visible while a repeat scan is pending or fails.
-      if (action === "revisionPrivacy")
+      if (["revisionPrivacy", "privacyCases", "triagePrivacy"].includes(action))
         setData((previous) =>
           previous?.revisionPrivacy
-            ? { ...previous, revisionPrivacy: undefined }
+            ? {
+                ...previous,
+                revisionPrivacy: undefined,
+                privacyCases: undefined,
+              }
             : previous,
         );
       setBusy(true);
@@ -504,6 +512,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           (accountMutation ||
             membershipWrite ||
             pilotWrite ||
+            action === "triagePrivacy" ||
             action === "issueStatus" ||
             action === "replySlot" ||
             action === "dismissSlotNotice" ||
@@ -784,6 +793,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         // Broadcast invalidation only. Each tab reloads its own authorized view.
         const affectsRecords =
+          action === "triagePrivacy" ||
           workAction ||
           [
             "issueStatus",
@@ -884,6 +894,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "triagePrivacy" && current) {
+          channel.current?.postMessage("records");
+          uncertain = "PRIVACY_UNCONFIRMED";
+          return false;
+        }
         if (membershipWrite && current) {
           clear();
           channel.current?.postMessage("records");
@@ -2244,8 +2259,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 <div className="ws-row ws-identity">
                   <h1>{data.organization}</h1>
                   <div className="ws-identity-meta">
-                    <span>{data.actor.name} · {roles[data.actor.role]}</span>
-                    <span>{t("Synthetic data only", "Chỉ dùng dữ liệu giả")}</span>
+                    <span>
+                      {data.actor.name} · {roles[data.actor.role]}
+                    </span>
+                    <span>
+                      {t("Synthetic data only", "Chỉ dùng dữ liệu giả")}
+                    </span>
                   </div>
                   <button className="btn" onClick={() => request("state")}>
                     <RefreshCw size={16} />
@@ -2466,6 +2485,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                                 : undefined
                             }
                             report={owner ? data.revisionPrivacy : undefined}
+                            cases={owner ? data.privacyCases : undefined}
+                            review={owner ? request : undefined}
                             busy={busy}
                             vi={vi}
                             onOpen={openRecord}

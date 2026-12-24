@@ -530,3 +530,9 @@ Quy tắc chung cho máy chủ và trình duyệt bổ sung tài khoản thụ h
 Chỉ nhận `revisionPrivacy` kèm actorId và sessionTag khớp phiên chủ nhóm đang hoạt động. Từ chối mọi trường khác, kể cả danh sách phiếu. Máy chủ dùng phạm vi phiếu của chính phiên đó. Phản hồi gồm workspace thông thường và revisionPrivacy chỉ có số liệu. Trường bổ sung không có nội dung phiên bản cũ, tên người, mã phiếu hay đoạn trích. Truy vấn state thông thường không trả báo cáo.
 
 Nếu lịch cũ cần sửa thì trả STALE_VERSION. Tải lại bằng state để xử lý lịch trước khi rà. Báo cáo không tự cấp quyền, sửa phiếu, thu hồi chứng nhận hay xóa lịch sử.
+
+## K06 · Theo dõi cảnh báo từng phiên bản
+
+Chủ nhóm gửi privacyCases kèm actorId và sessionTag để lấy danh sách cảnh báo trong phạm vi được xem. Mỗi dòng đại diện một phiên bản có cảnh báo, gồm mã phiếu hiện tại, số phiên bản lưu, phiên bản hiện hành, nhóm cảnh báo, trạng thái, số lần đổi trạng thái và mã xác nhận theo phiên. Không gửi văn bản cũ hoặc dấu kiểm tra nội bộ. Không lưu phản hồi vào bộ nhớ trình duyệt lâu dài.
+
+Lệnh triagePrivacy dùng id, version, currentVersion, revision, token và status mới. Chỉ nhận open, investigating, escalated hoặc falseAlarm. Máy chủ kiểm tra lại phiên, quyền, lịch, nội dung và trạng thái. Danh sách thiếu bản hoặc quyết định cũ không còn khớp sẽ chặn ghi. Khi không nhận được xác nhận, rà lại danh sách để đọc trạng thái đã lưu. Không tự gửi lại lệnh. Nhật ký ghi người thao tác, hành động, thời gian và trạng thái đích. Không ghi nội dung, token hoặc mã phiếu vào nhật ký này.

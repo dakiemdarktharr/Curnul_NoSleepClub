@@ -4,7 +4,8 @@ import {
   privacyInventory,
   type PrivacyField,
 } from "../shared/privacyInventory";
-import type { RevisionPrivacy } from "../shared/revisionPrivacy";
+import PrivacyCaseList from "./PrivacyCaseList";
+import type { PrivacyCase, RevisionPrivacy } from "../shared/revisionPrivacy";
 import type { PrivacyKind } from "../shared/privacy";
 import type { Item } from "../shared/work";
 import { categories } from "./Privacy";
@@ -26,10 +27,17 @@ export default function PrivacyInventory({
   onOpen,
   scan,
   report,
+  cases,
+  review,
   busy,
 }: {
   scan?: () => void;
   report?: RevisionPrivacy;
+  cases?: PrivacyCase[];
+  review?: (
+    action: string,
+    input?: Record<string, unknown>,
+  ) => Promise<boolean>;
   busy: boolean;
   items: Item[];
   vi: boolean;
@@ -143,6 +151,32 @@ export default function PrivacyInventory({
                   )}
                 </div>
               )}
+              {report &&
+                review &&
+                report.flaggedRevisions > 0 &&
+                (cases ? (
+                  <PrivacyCaseList
+                    rows={cases}
+                    incomplete={report.unreadable > 0}
+                    vi={vi}
+                    position={position}
+                    busy={busy}
+                    open={onOpen}
+                    send={review}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={busy}
+                    onClick={() => void review("privacyCases")}
+                  >
+                    {t(
+                      "Review flagged versions",
+                      "Xử lý phiên bản có cảnh báo",
+                    )}
+                  </button>
+                ))}
             </section>
           )}
           {matches.map(({ id, fields }) => (

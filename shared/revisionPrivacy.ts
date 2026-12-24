@@ -9,3 +9,16 @@ export interface RevisionPrivacy {
   unreadable: number
   categories: Record<PrivacyKind, number>
 }
+
+export type PrivacyStatus =
+  'open' | 'investigating' | 'escalated' | 'falseAlarm'
+export interface PrivacyCase {
+  id: string
+  version: number
+  currentVersion: number
+  kinds: PrivacyKind[]
+  status: PrivacyStatus
+  revision: number
+  token: string
+  changed?: true
+}

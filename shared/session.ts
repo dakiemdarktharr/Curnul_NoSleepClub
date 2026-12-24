@@ -121,6 +121,7 @@ export interface WorkspaceData extends WorkSnapshot {
   }[];
   costHistory?: import("./costScenario").CostSnapshot[];
   recognition?: import("./recognition").RecognitionRow[];
+  privacyCases?: import("./revisionPrivacy").PrivacyCase[];
   revisionPrivacy?: import("./revisionPrivacy").RevisionPrivacy;
   reviewReport?: import("./reviewReport").ReviewReport;
   assessment?: import("./assessment").Assessment;

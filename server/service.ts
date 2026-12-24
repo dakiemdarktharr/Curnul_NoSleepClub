@@ -18,6 +18,7 @@ import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { readCosts, readCostHistory, saveCosts } from "./costs.js";
 import { recognition } from "./recognition.js";
+import { privacyCases } from "./privacyCases.js";
 import { revisionPrivacy } from "./revisionPrivacy.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
@@ -596,6 +597,23 @@ export async function execute(
         return fail("UNAUTHORIZED");
       }
       if (a !== "state") checkBinding(user, cookie, input);
+      if (a === "privacyCases" || a === "triagePrivacy") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        if (staleApprovals(db).size || blockedHolds(db).length)
+          return fail("STALE_VERSION");
+        const result = privacyCases(
+          db,
+          user,
+          snapshot(db, user).items,
+          input,
+          cookie,
+        );
+        if (a === "triagePrivacy") log(db, user.name, a, String(input.status));
+        const workspace = view(db, user, code, cookie);
+        workspace.revisionPrivacy = result.report;
+        workspace.privacyCases = result.cases;
+        return { body: { ok: true, workspace } };
+      }
       if (a === "revisionPrivacy") {
         if (user.role !== "owner") return fail("FORBIDDEN");
         if (

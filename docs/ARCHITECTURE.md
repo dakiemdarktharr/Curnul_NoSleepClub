@@ -285,3 +285,7 @@ PrivacyInventory dùng cùng tập records với danh sách phiếu đã lọc q
 [revisionPrivacy.ts](../server/revisionPrivacy.ts) duyệt work_history theo item và seq, kiểm tra mã phiếu, tác giả, phiên bản, kiểu của sáu trường văn bản. create, revise, expireEvidence và restore cần bản lưu. dependencyReopen có thể tăng phiên bản mà không lưu lại nội dung. Tính một lần mỗi loại cảnh báo trên một bản, một lần mỗi phiếu có cảnh báo. Số bản đã rà gồm cả bản lưu mới nhất, không bao gồm bản thiếu hoặc sai cấu trúc. Đếm riêng khoảng trống, bản thiếu, trùng hoặc sai định dạng phát hiện được. Giả định bản ghi hiện hành và luồng sự kiện đọc được. Nếu mất phiếu hoặc cả nguồn, phép rà này không xác minh được tính đầy đủ.
 
 Lệnh dùng cùng giao dịch đọc và phạm vi phiếu với trạng thái nhóm. Chỉ chạy khi chủ nhóm yêu cầu. Chi phí tăng theo tổng độ dài văn bản và số phiên bản. Không gửi nội dung đến VNPT hay dịch vụ bên ngoài.
+
+## K06 · Theo dõi cảnh báo từng phiên bản
+
+[privacyCases.ts](../server/privacyCases.ts) dùng cùng phép duyệt bản lưu với báo cáo tổng hợp. Chỉ cấp danh sách theo yêu cầu riêng của chủ nhóm. Máy chủ ràng buộc lần đọc với phiên, mã phiếu, bản lưu, bản hiện hành, dấu kiểm tra nội dung cùng loại cảnh báo, trạng thái và bộ đếm thay đổi. Ghi quyết định trong giao dịch SQLite. Bảng privacy_cases được tạo khi lưu lần đầu và giữ quyết định gần nhất cho từng cặp phiếu và phiên bản. Khi khôi phục sang nhóm mới, xóa các quyết định để chủ mới rà lại. Cảnh báo vẫn được tính dù người dùng đánh dấu báo nhầm. Không thay đổi quyền chia sẻ hoặc dữ liệu nguồn.
