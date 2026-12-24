@@ -230,6 +230,10 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       )) {
         const card = mobile.locator('[data-pair="' + score.method + '"]')
         await expect(card).toContainText(size + ' cases')
+        const title = card.locator('.pair-title')
+        await expect(title).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+        await expect(title).toHaveCSS('color', 'rgb(250, 248, 242)')
+        await expect(card).toHaveCSS('background-color', 'rgb(33, 33, 37)')
         const p = score.paired!
         expect(p.improved).toBe(0)
         expect(p.regressed).toBe(0)

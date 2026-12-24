@@ -318,14 +318,14 @@
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.trial-pairs header,
+.trial-pairs .pair-title,
 .pair-key {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
   gap: 6px;
 }
-.trial-pairs header b {
+.trial-pairs .pair-title b {
   font-size: 16px;
 }
 .pair-track {

@@ -98,12 +98,12 @@ function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
           ] as const;
           return (
             <article key={method} data-pair={method}>
-              <header>
+              <div className="pair-title">
                 <b>{methods(vi)[method]}</b>
                 <span>
                   {total} {t("cases", "ca")}
                 </span>
-              </header>
+              </div>
               {!legacy && (
                 <>
                   <div className="pair-track" aria-hidden="true">
