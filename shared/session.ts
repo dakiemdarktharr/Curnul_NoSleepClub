@@ -131,6 +131,7 @@ export type ResponseData =
       totpSecret?: string;
       wallet?:
         | import("./wallet").Wallet
+        | import("./receipt").PortableReceipt
         | import("./receipt").Receipt
         | import("./receipt").StatusReceipt;
       statusCheck?: {

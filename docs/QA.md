@@ -296,3 +296,7 @@ Bài thử hiện tại mở rộng ca một đích ở trên. Chạy `npx vites
 Lần chạy đơn lẻ trên Windows ngày 24/12/2026 mất 6.465 ms cho cả hai lượt phục hồi và lần ghi mới. Bản chính còn dùng được bắt đầu chụp 19.165 ms trước sự cố và chỉ có 1/3 phiếu. Bản theo dõi bắt đầu chụp 3.289 ms trước sự cố, có 3/3 phiếu với mã duy nhất và mất 0 phiếu. Cả hai đích là thư mục tạm trên cùng máy. Đây là kết quả có điều kiện, chưa thử mất ổ đĩa, mất nguồn trước khi sao lưu xong hoặc Blob thật.
 
 Chạy `npx vitest run tests/watchLoop.test.ts tests/watchSource.test.ts tests/drBlob.test.ts` để kiểm tra giao dịch SQLite, tệp liên kết, khóa ghi ngắn và dài, lỗi nhà cung cấp giả lập, đổi phiên bản trong lần chụp, bản quá hạn và thay đổi đúng lượt cuối. Trên Windows không tạo được liên kết tượng trưng cho tệp thì dùng junction để thử từ chối đường dẫn.
+
+## J05 · Chứng nhận sau khi rời nhóm
+
+Chạy tests/portableReceipt.test.ts, e2e/workspace.spec.ts và e2e/savedProfile.spec.ts. Với nhóm giả lập, cấp quyền hai vai trò, xuất lô ký riêng, xóa thành viên rồi kiểm tra tệp khi ngắt mạng. Mở lại một mục vừa tách, kiểm tra chữ ký và bảo đảm không còn vai trò kia. Sửa phiên bản phải xóa hồ sơ và báo lỗi. Không cho tách tệp ký chung hay chưa ký.

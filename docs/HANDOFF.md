@@ -171,3 +171,7 @@ Xem [kiểm tra ngoại tuyến](BACKEND.md) và [diễn tập mất nguồn](QA
 ### Theo dõi một đích sao lưu khác
 
 Xem [lệnh watch](BACKEND.md) và [ca mất nguồn hai đích](QA.md). Chạy bằng tiến trình vận hành được cấp quyền. Không có dịch vụ tự chạy trên máy hay Vercel. Chỉ chọn bản đã xác minh, đối chiếu trước khi chuyển nhóm. Không tự động ghép hai tập phiếu.
+
+## J05 · Chứng nhận sau khi rời nhóm
+
+Khi còn quyền, chọn ký từng mục trong Hồ sơ và lưu tệp. Sau khi rời nhóm, mở /#wallet trước khi ngắt mạng, chọn tệp, lọc theo vai trò và tải riêng một mục. Người nhận kiểm tra cùng trang. Tệp cũ ký chung không hỗ trợ tách. Số liệu đếm dòng trong tệp. Các mục giống nhau không chứng minh nhiều kết quả độc lập. Chữ ký không xác nhận danh tính, quan hệ lao động hay quyền hiện tại.

@@ -276,7 +276,10 @@ test('Server workspace: private invitation, independent review, sharing and cros
     member.on('request', (r) => requests.push(r.url()))
     await context.setOffline(true)
     await member.getByLabel('Credential file').setInputFiles(path)
-    await expect(member.getByRole('listitem')).toContainText('Test Writer')
+    await expect(member.getByRole('heading', { name: 'Test Writer' })).toBeVisible()
+    await expect(member.getByRole('listitem')).toHaveText(
+      /^(Writing|Testing|Detection|Approval) · v[1-9][0-9]*$/,
+    )
     await expect(member.getByText(/Unsigned sample copy/)).toBeVisible()
     await expect(member.getByText(/Curnul signature verified/)).toHaveCount(0)
     await member.getByLabel('Credential file').setInputFiles({

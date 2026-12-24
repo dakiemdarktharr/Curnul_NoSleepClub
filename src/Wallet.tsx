@@ -1,3 +1,4 @@
+import { SavedProfile } from "./SavedProfile";
 import { ScopeName } from "./Projects";
 import { privacyFindings } from "../shared/privacy";
 import { BlockedCredential } from "./Privacy";
@@ -84,6 +85,7 @@ export function WalletExport({
   send: (action: string, input: Record<string, unknown>) => void;
 }) {
   const t = (a: string, b: string) => (vi ? b : a);
+  const [portable, setPortable] = useState(false);
   const [picks, setPicks] = useState<string[]>([]);
   const eligible = items.filter((i) => exportable(i, uid));
   const candidates = eligible.filter((i) => !privacyFindings(i.author).length);
@@ -161,11 +163,29 @@ export function WalletExport({
               />
             </>
           )}
+          {signing && (
+            <label className="portable-choice">
+              <input
+                type="checkbox"
+                checked={portable}
+                onChange={(e) => setPortable(e.target.checked)}
+              />
+              <span>
+                {t(
+                  "Sign each entry too, so I can save it separately later",
+                  "Ký thêm từng mục để tôi có thể tách riêng sau này",
+                )}
+              </span>
+            </label>
+          )}
           <button
             className="btn primary"
             disabled={!selected.length || selected.length !== picks.length}
             onClick={() => {
-              send("wallet", { selection: selected.map(reference) });
+              send("wallet", {
+                selection: selected.map(reference),
+                ...(signing && portable ? { portable: true } : {}),
+              });
               setPicks([]);
             }}
           >
@@ -230,7 +250,7 @@ export function WalletReader({
   }
   return (
     <div role="main" className="ws" lang={vi ? "vi" : "en"}>
-      <div className="ws-auth ws-wide ws-stack">
+      <div className="ws-auth ws-wide ws-stack saved-reader">
         <div className="ws-row">
           <a href="#workspace">← Curnul</a>
           <button className="btn" onClick={toggle}>
@@ -290,7 +310,12 @@ export function WalletReader({
           {result && typeof result === "object" && (
             <>
               <Notice vi={vi} mode={result.signed ? "verified" : "unsigned"} />
-              <Preview vi={vi} rows={result.credentials} />
+              <SavedProfile
+                key={version.current}
+                vi={vi}
+                rows={result.credentials}
+                singles={result.singles}
+              />
               {result.status && (
                 <p>
                   {t("Online check deadline", "Hạn tra cứu trực tuyến")} ·{" "}

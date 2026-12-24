@@ -769,7 +769,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           a.download =
             action === "issueStatus"
               ? "Curnul-status.json"
-              : "Curnul-private.json";
+              : result.wallet.format === "curnul-portable-v1"
+                ? "Curnul-portable.json"
+                : "Curnul-private.json";
           a.href =
             "data:application/json;charset=utf-8," +
             encodeURIComponent(JSON.stringify(result.wallet, null, 2));

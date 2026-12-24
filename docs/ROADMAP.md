@@ -165,3 +165,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### Mốc 6 · Bản sao theo thay đổi
 
 Đã thử đối chiếu hai thư mục cục bộ. Bản theo dõi đã chụp xong phiếu cuối trước khi mất nguồn và phục hồi 3/3 phiếu, giữ nguyên lịch sử và đóng quyền cũ. Bản chính cũ vẫn thiếu hai phiếu. Chưa có dịch vụ theo dõi thường trực, kho vật lý độc lập, đối chiếu giao dịch phát sinh sau lần chụp cuối hay diễn tập Blob thật.
+
+## J05 · Chứng nhận sau khi rời nhóm
+
+J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi rời nhóm, nhân viên có thể lọc và tải riêng tại thiết bị. Chưa chứng minh danh tính, nơi làm việc hay trạng thái hiện tại. Cần thử mức độ hữu ích của ba trường công khai với người tuyển dụng trước khi mở rộng phạm vi dữ liệu.

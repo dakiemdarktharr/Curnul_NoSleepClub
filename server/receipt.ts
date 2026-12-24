@@ -2,8 +2,10 @@ import { createPrivateKey, createPublicKey, sign } from 'node:crypto'
 import { currentReceiptKey, receiptKeys } from '../shared/receiptKeys.js'
 import {
   receiptBytes,
+  portablePayload,
   statusPayload,
   type Receipt,
+  type PortableReceipt,
   type StatusReceipt,
 } from '../shared/receipt.js'
 import type { Credential } from '../shared/work.js'
@@ -13,9 +15,7 @@ export function signingRequired() {
   return process.env.VERCEL_ENV === 'production'
 }
 
-function signPayload(
-  payload: Omit<Receipt, 'signature'> | Omit<StatusReceipt, 'signature'>,
-) {
+function signingKey() {
   const value = process.env.CURNUL_RECEIPT_V1_PKCS8
   if (!value) throw Error('UNAVAILABLE')
   try {
@@ -31,10 +31,17 @@ function signPayload(
         .toString('base64') !== receiptKeys[currentReceiptKey]
     )
       throw Error()
-    return sign(null, receiptBytes(payload), key).toString('base64')
+    return key
   } catch {
     throw Error('UNAVAILABLE')
   }
+}
+
+function signPayload(
+  payload: Parameters<typeof receiptBytes>[0],
+  key = signingKey(),
+) {
+  return sign(null, receiptBytes(payload), key).toString('base64')
 }
 
 // Inputs are always the authorized server projection. Never sign a caller's file.
@@ -47,6 +54,26 @@ export function issueReceipt(bundle: Wallet): Receipt | Wallet {
       credentials: readWallet(JSON.stringify(bundle)),
     }
     return { ...payload, signature: signPayload(payload) }
+  } catch {
+    throw Error('UNAVAILABLE')
+  }
+}
+
+export function issuePortableReceipt(bundle: Wallet): PortableReceipt {
+  if (!signingRequired()) throw Error('UNAVAILABLE')
+  try {
+    if (bundle.format !== 'curnul-private-v1') throw Error('UNAVAILABLE')
+    const credentials = readWallet(JSON.stringify(bundle))
+    const key = signingKey()
+    const keyId = currentReceiptKey
+    const signatures = credentials.map((credential) =>
+      signPayload(
+        { format: 'curnul-receipt-v1', keyId, credentials: [credential] },
+        key,
+      ),
+    )
+    const payload = portablePayload(keyId, credentials, signatures)
+    return { ...payload, signature: signPayload(payload, key) }
   } catch {
     throw Error('UNAVAILABLE')
   }

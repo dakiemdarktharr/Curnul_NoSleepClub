@@ -102,7 +102,7 @@ Chọn tối đa 50 phiếu đủ quyền và xem trước. Thao tác `wallet` k
 
 ## Chữ ký cho dữ liệu giả lập
 
-Trên Vercel production, cả `export` và `wallet` trả tệp trong trường `wallet` theo định dạng `curnul-receipt-v1`. Tệp gồm `format`, `keyId`, danh sách `credentials` và `signature`. Từng mục được cấp sau khi kiểm tra quyền xuất. Chữ ký Ed25519 bao phủ định dạng, mã khóa và nội dung từng mục theo thứ tự. Thay khoảng trắng trình bày JSON không làm thay đổi nội dung được ký. Tệp vẫn là văn bản đọc được. Chỉ chuyển tệp cho người bạn muốn chia sẻ.
+Theo mặc định trên Vercel production, cả `export` và `wallet` trả tệp trong trường `wallet` theo định dạng `curnul-receipt-v1`. Tệp gồm `format`, `keyId`, danh sách `credentials` và `signature`. Từng mục được cấp sau khi kiểm tra quyền xuất. Chữ ký Ed25519 bao phủ định dạng, mã khóa và nội dung từng mục theo thứ tự. Thay khoảng trắng trình bày JSON không làm thay đổi nội dung được ký. Tệp vẫn là văn bản đọc được. Chỉ chuyển tệp cho người bạn muốn chia sẻ.
 
 Trình đọc tại [#wallet](https://curnul.vercel.app/#wallet) dùng khóa công khai trong [danh sách tin cậy](../shared/receiptKeys.ts). Không nhận khóa từ tệp. Nếu tệp bị sửa, mã khóa không khớp hoặc trình duyệt không hỗ trợ xác minh, trình đọc không hiện chứng nhận đã xác minh. Tệp cũ và tệp xuất trong môi trường phát triển, preview chỉ có thể hiện trạng thái chưa ký. Bất kỳ ai cũng có thể tạo workspace giả lập. Chữ ký xác nhận dữ liệu do bản demo ký, không chứng thực doanh nghiệp, nhân viên, sự thật của tuyên bố hay hiệu lực hiện tại. Không có xác nhận của VNPT.
 
@@ -373,3 +373,7 @@ node scripts/checkpoints.mjs inspect local SOURCE MIRROR_DIR
 - Mỗi lần chụp tạo một tệp mã hóa hoàn chỉnh. Mã lượt nguồn chỉ dùng trong tiến trình. Thay đổi trong khi chụp có thể dẫn tới một lần chụp tiếp theo. Kết thúc hữu hạn kiểm tra lại nguồn, nếu còn thay đổi chưa ghi nhận thì thoát lỗi. Nhấn Ctrl+C để yêu cầu dừng, sau đó kiểm tra bằng inspect. Dừng tiến trình không bảo đảm đã chụp giao dịch cuối.
 - Theo dõi mã thoát và lịch sử bên ngoài. Nếu lỗi đọc, ghi, quá hạn lúc hoàn tất hoặc đường dẫn thay đổi bất thường, điều tra và kiểm tra từng đích trước khi khởi chạy lại. Không xem thiếu dòng log là dấu hiệu thành công. Chạy inspect độc lập, đặt cảnh báo nếu không có bản còn hạn. Bảo quản các thế hệ theo chính sách riêng, công cụ không xóa bản cũ hay cài dịch vụ hệ thống.
 - Khi phục hồi, đối chiếu các kho ở chế độ ngoại tuyến, chọn bản đã kiểm tra và đối chiếu mã phiếu cùng lịch sử trước khi cấp quyền. Không gộp hai bản SQLite bằng cách nối phiếu. Các lần ghi sau bản sao gần nhất vẫn có thể mất.
+
+## J05 · Chứng nhận sau khi rời nhóm
+
+Khi tác giả chọn ký từng mục, wallet nhận portable=true. Máy chủ áp dụng cùng kiểm tra cho toàn bộ lựa chọn, ký từng mục dưới dạng curnul-receipt-v1 rồi ký cả danh sách kèm các chữ ký trong curnul-portable-v1. Thiếu khóa sẽ dừng xuất theo chế độ này. Trình đọc kiểm tra cả hai cấp trước khi cho tải riêng tên, vai trò và phiên bản. Tệp cũ và tệp chưa ký giữ nguyên khả năng đọc.

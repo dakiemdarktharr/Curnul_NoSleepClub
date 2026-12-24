@@ -173,3 +173,7 @@ Cột manual được thêm khi ghi. Mặc định 0 để không tự đổi c�
 ### K05 và K06 · Người duyệt trả lời lịch hẹn
 
 Mỗi ca có mã riêng. Trạng thái mặc định là chờ trả lời. Bảng review_responses lưu phản hồi gần nhất cho phiếu. Từ chối hoặc rút xác nhận giải phóng chỗ trong cùng giao dịch, giữ nguyên phân công, quyền xem và lịch sử nội dung. Bảng review_declines giữ mốc giờ bị từ chối cho lượt phân công hiện tại, tránh phát lại yêu cầu cũ sau khi đặt rồi hủy một ca khác. Bản sao lưu và phục hồi xóa hai bảng phản hồi. Nhật ký nghiệp vụ vẫn có thể lưu quyết định.
+
+## J05 · Chứng nhận sau khi rời nhóm
+
+Tác giả tùy chọn ký từng mục khi tải theo lô. Chỉ sau khi kiểm tra chữ ký cả lô và từng mục của curnul-portable-v1, trình đọc mới tạo liên kết tải curnul-receipt-v1 tại thiết bị. Mỗi liên kết chỉ chứa một dòng đã ký. Không có mã tra cứu, dự án hay lịch sử nội bộ.

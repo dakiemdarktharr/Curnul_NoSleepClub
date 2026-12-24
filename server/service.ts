@@ -41,6 +41,7 @@ import { upgradeProjectScope } from "./projectPolicy.js";
 import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
 import { issueStatus, checkStatus } from "./statusPass.js";
 import {
+  issuePortableReceipt,
   issueReceipt,
   issueStatusReceipt,
   signingRequired,
@@ -648,11 +649,17 @@ export async function execute(
       }
       if (a === "profile" || a === "wallet") {
         if (user.role === "viewer") return fail("FORBIDDEN");
+        if (
+          a === "wallet" &&
+          input.portable !== undefined &&
+          typeof input.portable !== "boolean"
+        )
+          return fail("INVALID_INPUT");
+        const issue =
+          input.portable === true ? issuePortableReceipt : issueReceipt;
         const bundle =
           a === "wallet"
-            ? issueReceipt(
-                wallet(db, user, input.selection, input.pilotRevision),
-              )
+            ? issue(wallet(db, user, input.selection, input.pilotRevision))
             : undefined;
         const workspace = view(db, user, code, cookie);
         workspace.activity = activity(db, user);
