@@ -110,7 +110,15 @@ export type ResponseData =
       invite?: string;
       recoveryCode?: string;
       totpSecret?: string;
-      wallet?: import("./wallet").Wallet | import("./receipt").Receipt;
+      wallet?:
+        | import("./wallet").Wallet
+        | import("./receipt").Receipt
+        | import("./receipt").StatusReceipt;
+      statusCheck?: {
+        credential: Credential;
+        expires: number;
+        checkedAt: number;
+      } | null;
       credential?: Credential;
       ai?: string;
     }

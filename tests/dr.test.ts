@@ -13,6 +13,7 @@ import { tmpdir } from 'node:os'
 import { DatabaseSync } from 'node:sqlite'
 import { execute, federatedLogin } from '../server/service'
 import { resetForRestore } from '../server/restore'
+import { issueStatus } from '../server/statusPass'
 import { review } from '../server/review'
 import type { WorkspaceData } from '../shared/session'
 
@@ -163,6 +164,15 @@ it('restores an isolated operational workspace, preserving history and retiring 
   await owner.call('confirm', ref(owner.w))
   await owner.call('share', ref(owner.w))
   expect(owner.w.items[0].shared).toBe(true)
+  const statusDb = new DatabaseSync(file())
+  try {
+    issueStatus(statusDb, owner.w.actor, { ...ref(owner.w), pilotRevision: 0 })
+    expect(
+      statusDb.prepare('SELECT count(*) AS n FROM status_passes').get()?.n,
+    ).toBe(1)
+  } finally {
+    statusDb.close()
+  }
   await owner.call('create', { ...sample, projectId, source: 'New pending' })
   const item = owner.w.items.find((i) => i.source === 'New pending')!
   await owner.call('assignReviewer', {
@@ -218,6 +228,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
   const db = new DatabaseSync(file(fresh), { readOnly: true })
   try {
     for (const table of [
+      'status_passes',
       'account_totp',
       'account_recovery',
       'sessions',

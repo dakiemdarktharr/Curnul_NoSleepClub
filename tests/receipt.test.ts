@@ -2,6 +2,14 @@ import { generateKeyPairSync, sign } from 'node:crypto'
 import { afterEach, expect, it, vi } from 'vitest'
 import { openReceipt, receiptMessage, type Receipt } from '../shared/receipt'
 import type { Credential } from '../shared/work'
+import { issueStatusReceipt } from '../server/receipt'
+
+vi.mock('../shared/receiptKeys.js', () => ({
+  currentReceiptKey: 'sample',
+  get receiptKeys() {
+    return keys
+  },
+}))
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519')
 const spki = publicKey
@@ -27,7 +35,10 @@ async function invalid(value: unknown, map: Record<string, string> = keys) {
     'INVALID_RECEIPT',
   )
 }
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 it('signs a deterministic UTF-8 payload independently of object property order', () => {
   const reordered: Credential = { version: 1, role: 'write', name: first.name }
@@ -146,4 +157,126 @@ it('reports unavailable Ed25519 support separately from invalid files', async ()
   await expect(openReceipt(JSON.stringify(receipt()), keys)).rejects.toThrow(
     'UNSUPPORTED',
   )
+})
+
+const token = '09ab'.repeat(16)
+const expires = 1700000000000
+function enableSigning() {
+  vi.stubEnv('VERCEL_ENV', 'production')
+  vi.stubEnv(
+    'CURNUL_RECEIPT_V1_PKCS8',
+    privateKey.export({ format: 'der', type: 'pkcs8' }).toString('base64'),
+  )
+}
+
+it('binds one credential and the status fields and verifies offline after expiry', async () => {
+  enableSigning()
+  const fetch = vi.fn()
+  vi.stubGlobal('fetch', fetch)
+  const file = issueStatusReceipt(
+    { version: 1, role: 'write', name: first.name },
+    token,
+    expires,
+  )
+  const payload = {
+    format: 'curnul-status-v1',
+    keyId: 'sample',
+    credentials: [first],
+    token,
+    expires,
+  }
+  const signature = sign(
+    null,
+    Buffer.from(JSON.stringify(payload)),
+    privateKey,
+  ).toString('base64')
+  expect(file).toEqual({ ...payload, signature })
+  const raw = JSON.stringify({
+    signature,
+    expires,
+    token,
+    credentials: [first],
+    keyId: 'sample',
+    format: file.format,
+  })
+  expect(await openReceipt(raw, keys)).toEqual({
+    credentials: [first],
+    signed: true,
+    status: { token, expires },
+  })
+  expect(fetch).not.toHaveBeenCalled()
+  await invalid({ ...file, token: 'a'.repeat(64) })
+  await invalid({ ...file, expires: expires + 1 })
+  await invalid({ ...file, credentials: [second] })
+  await invalid({ ...file, keyId: 'other' }, { other: spki })
+  await invalid({ ...file, signature: undefined })
+  await invalid({ ...file, extra: true })
+  await invalid({ ...file, format, token: undefined, expires: undefined })
+  await invalid({
+    ...file,
+    signature: sign(
+      null,
+      receiptMessage('sample', [first]),
+      privateKey,
+    ).toString('base64'),
+  })
+})
+
+it('rejects malformed status payloads even with a valid test signature', async () => {
+  enableSigning()
+  const badTokens = [
+    token.toUpperCase(),
+    token.slice(1),
+    token + 'a',
+    'g'.repeat(64),
+    token + '\n',
+  ]
+  const badTimes = [0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1]
+  for (const bad of badTokens)
+    expect(() => issueStatusReceipt(first, bad, expires)).toThrow('UNAVAILABLE')
+  for (const bad of badTimes)
+    expect(() => issueStatusReceipt(first, token, bad)).toThrow('UNAVAILABLE')
+  for (const fields of [
+    ...badTokens.map((token) => ({ token })),
+    ...badTimes.map((expires) => ({ expires })),
+    { token: null },
+    { expires: String(expires) },
+    { credentials: [] },
+    { credentials: [first, first] },
+    { credentials: [{ ...first, source: 'private' }] },
+  ]) {
+    const payload = {
+      format: 'curnul-status-v1',
+      keyId: 'sample',
+      credentials: [first],
+      token,
+      expires,
+      ...fields,
+    }
+    await invalid({
+      ...payload,
+      signature: sign(
+        null,
+        Buffer.from(JSON.stringify(payload)),
+        privateKey,
+      ).toString('base64'),
+    })
+  }
+})
+
+it('never issues unsigned status files outside production or without the pinned key', () => {
+  const issue = () => issueStatusReceipt(first, token, expires)
+  enableSigning()
+  vi.stubEnv('VERCEL_ENV', 'preview')
+  expect(issue).toThrow('UNAVAILABLE')
+  vi.stubEnv('VERCEL_ENV', 'production')
+  vi.stubEnv('CURNUL_RECEIPT_V1_PKCS8', '')
+  expect(issue).toThrow('UNAVAILABLE')
+  vi.stubEnv(
+    'CURNUL_RECEIPT_V1_PKCS8',
+    generateKeyPairSync('ed25519')
+      .privateKey.export({ format: 'der', type: 'pkcs8' })
+      .toString('base64'),
+  )
+  expect(issue).toThrow('UNAVAILABLE')
 })

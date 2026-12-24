@@ -1,3 +1,4 @@
+import { StatusChecker } from "./StatusChecker";
 import { sendWorkspace } from "./sendWorkspace";
 import { BlockedCredential, PrivacyField, safeToSend } from "./Privacy";
 import { privacyFindings } from "../shared/privacy";
@@ -180,6 +181,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     APPEAL_SOURCE: t(
       "The original pair is unavailable or has been superseded. Check with the owner before requesting a new nomination.",
       "Cặp nguồn ban đầu không còn khả dụng hoặc đã được thay thế. Hãy trao đổi với chủ nhóm trước khi đề nghị được đề cử lại.",
+    ),
+    PASS_UNCONFIRMED: t(
+      "Pass issuance unconfirmed. Your previous pass may have been replaced. Refresh and issue another if needed.",
+      "Chưa xác nhận được việc cấp thẻ. Thẻ cũ có thể đã bị thay. Tải lại và cấp thẻ khác nếu cần.",
     ),
     STOP_UNCONFIRMED: t(
       "The stop was not confirmed. Check the comparison status before continuing.",
@@ -451,7 +456,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             current !== null,
         );
         if (
-          (accountMutation || action === "setPilot" || trialWrite) &&
+          (accountMutation ||
+            action === "setPilot" ||
+            action === "issueStatus" ||
+            trialWrite) &&
           res.status >= 500
         )
           throw Error("UNAVAILABLE");
@@ -680,6 +688,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         const affectsRecords =
           workAction ||
           [
+            "issueStatus",
             "acceptNomination",
             "assignReviewer",
             "planReviews",
@@ -736,7 +745,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (action === "setPilot") channel.current?.postMessage("pilot");
         if (result.wallet) {
           const a = document.createElement("a");
-          a.download = "Curnul-private.json";
+          a.download =
+            action === "issueStatus"
+              ? "Curnul-status.json"
+              : "Curnul-private.json";
           a.href =
             "data:application/json;charset=utf-8," +
             encodeURIComponent(JSON.stringify(result.wallet, null, 2));
@@ -761,6 +773,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "issueStatus" && current) {
+          missingRecord = "PASS_UNCONFIRMED";
+          channel.current?.postMessage("records");
+          return false;
+        }
         if (action === "saveCosts" && current) {
           missingRecord = "COST_UNCONFIRMED";
           return false;
@@ -1642,6 +1659,25 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     <>
                       {!item.shared && action("share")}
                       {action("export")}
+                      {data?.signing && item.shared && (
+                        <button
+                          className="btn"
+                          type="button"
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                t(
+                                  "Create a 7-day pass for authorized viewers? It replaces the previous pass. The signed file includes your name, role, version, expiry and a random code. Anyone holding it can read these fields offline.",
+                                  "Tạo thẻ 7 ngày cho người có quyền xem? Thẻ mới thay thẻ cũ. Bất kỳ ai giữ tệp đã ký đều có thể đọc tên, vai trò, phiên bản, hạn sử dụng và mã ngẫu nhiên khi ngoại tuyến.",
+                                ),
+                              )
+                            )
+                              sendCredential("issueStatus", base);
+                          }}
+                        >
+                          {t("Download 7-day pass", "Tải thẻ 7 ngày")}
+                        </button>
+                      )}
                     </>
                   )}
                 </>
@@ -2062,6 +2098,31 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </details>
                     )}
                     {records.map(record)}
+                    {!pilotLocked &&
+                      data.signing &&
+                      (data.actor.role === "viewer" ||
+                        projects.some((p) => p.role === "viewer")) && (
+                        <StatusChecker
+                          key={data.sessionTag + scopeKey + data.pilot.revision}
+                          data={data}
+                          vi={vi}
+                          refreshSession={() => {
+                            if (
+                              identity.current?.sessionTag !== data.sessionTag
+                            )
+                              return;
+                            setData(null);
+                            setInvite("");
+                            setAnswer("");
+                            setPanel("items");
+                            identity.current = null;
+                            retry.current = null;
+                            if (lock.current) stale.current = true;
+                            else void request("state");
+                          }}
+                          busy={busy}
+                        />
+                      )}
                     {credentials.length > 0 && (
                       <h2>
                         {t("Shared credentials", "Chứng nhận được chia sẻ")}

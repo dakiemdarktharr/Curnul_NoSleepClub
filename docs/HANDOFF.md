@@ -127,3 +127,7 @@ Bản 4 dùng [bốn trang JSON](https://github.com/dakiemdarktharr/Curnul_NoSle
 Mở Thành viên để xem dung lượng. Từ 3 MiB, tạm dừng tăng tải, giữ phiên chủ nhóm và thử sao lưu rồi khôi phục vào nhóm cách ly theo quy trình DR. Công cụ yêu cầu còn ít nhất 576 KiB trống sau phục hồi thử. Kích thước phục hồi thay đổi theo lịch sử. Nếu thất bại, dừng nhận thêm dữ liệu và chuyển người vận hành. Không tự xóa nhật ký hay thay ngưỡng. Khi bật khóa hoặc thu hồi thất bại, kiểm tra lại quyền thực tế trước khi tuyên bố đã chặn.
 
 Để đo xung đột, xem hướng dẫn trong QA. Bài tải mô phỏng không cần thông tin xác thực. Không dùng phép đo này làm SLA.
+
+### J05 · Thẻ tra cứu chia sẻ
+
+Tác giả chọn Tải thẻ 7 ngày sau khi chia sẻ. Cấp thẻ khác sẽ thay thẻ cũ của cùng phiếu. Người có vai trò xem mở Đóng góp trong nhóm gốc rồi chọn tệp. Sau khi xác minh chữ ký tại thiết bị, bấm Tra cứu ngay để gửi mã cùng phiên. Không gửi tệp hoặc mã qua chat, báo lỗi hay nhật ký. Để dừng tra cứu, ngừng chia sẻ. Tác giả nghỉ việc giữ được bản đã tải. Bản cũ không chứng minh còn làm việc hoặc còn chia sẻ. Nếu máy chủ không trả lời, không kết luận chứng nhận bị bác bỏ.

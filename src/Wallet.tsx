@@ -291,6 +291,19 @@ export function WalletReader({
             <>
               <Notice vi={vi} mode={result.signed ? "verified" : "unsigned"} />
               <Preview vi={vi} rows={result.credentials} />
+              {result.status && (
+                <p>
+                  {t("Online check deadline", "Hạn tra cứu trực tuyến")} ·{" "}
+                  {new Date(result.status.expires).toLocaleString(
+                    vi ? "vi-VN" : "en-GB",
+                  )}
+                  .{" "}
+                  {t(
+                    "Authorized viewers can check sharing in the original workspace.",
+                    "Người có quyền xem có thể kiểm tra chia sẻ tại nhóm đã cấp thẻ.",
+                  )}
+                </p>
+              )}
             </>
           )}
           {result && (

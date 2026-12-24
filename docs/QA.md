@@ -242,3 +242,9 @@ npm run load:replicas
 | Chỉ khi kho từ chối | 175 | 175 | 0 | 410,48 | 1219,96 | 1097,34 |
 
 Hàng đợi là điểm cần đo thêm. Các phân vị thuộc các phân phối riêng. Ở lượt sau, máy chủ giải quyết hết xung đột nên đường gửi lại trên trình duyệt được kiểm thử riêng bằng phản hồi 409 mô phỏng. Chưa thử kéo dài hoặc đo dịch vụ Blob thật.
+
+### J05 · Thẻ tra cứu chia sẻ
+
+Chạy tests/receipt.test.ts, tests/statusPass.test.ts, tests/statusService.test.ts và tests/dr.test.ts. Kiểm tra thay đổi chữ ký, mã, hạn, phiên bản, thay thẻ, cấp thất bại, quyền theo dự án, mất nguồn, khóa pilot, thời điểm vừa hết hạn, nâng cấp nhóm cũ và phục hồi. Thử hai nhóm có người xem khác nhau. Tệp thông thường vẫn mở ngoại tuyến. Chọn thẻ sai không được gửi yêu cầu tra cứu.
+
+Trên bản có khóa ký, dùng tài khoản giả lập. Kiểm tra không gửi mã đến khi bấm tra cứu, chỉ gửi mã cùng thông tin phiên, tải lại giữ tệp cùng phạm vi và xóa kết quả trước. Ngừng chia sẻ rồi chia sẻ lại phải khiến thẻ cũ không xác nhận được. Gỡ tác giả phải dừng tra cứu. Khi phiên người xem bị hủy, lần tra cứu kế tiếp phải xóa màn hình nhóm cũ.

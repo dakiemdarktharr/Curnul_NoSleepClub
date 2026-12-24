@@ -147,3 +147,9 @@ Tách tải mạng khỏi giao dịch ghi. Kiểm tra lại phiên, quyền, s�
 ### Mốc 6 · Ghi đồng thời và dự phòng dung lượng
 
 Hai tiến trình có thể đọc cùng phiên bản Blob. Hàng đợi cục bộ không khóa được tiến trình kia. Sau khi kho từ chối ghi theo ETag, máy chủ bỏ bản SQLite tạm và mở lại dữ liệu mới, kiểm tra phiên, quyền và phiên bản trước khi ghi lại các thao tác được phép. Giao dịch không thể phát lại dừng ở 409. Mất xác nhận từ kho là trạng thái chưa rõ. Bài đo hai bản dịch vụ dùng chung một tiến trình, hai bộ mô-đun độc lập và kho trong bộ nhớ, chưa đo mạng, thời gian khởi động hàm hoặc mức phí Vercel.
+
+### J05 · Thẻ tra cứu chia sẻ
+
+Đọc tệp tại #wallet luôn ngoại tuyến. Tệp cá nhân cũ giữ nguyên định dạng và không tra cứu được. Thẻ tùy chọn curnul-status-v1 có chữ ký ràng buộc mã tra cứu và hạn sử dụng với một chứng nhận. Chữ ký không tự hết hiệu lực khi mã hết hạn. Chỉ người có vai trò xem phù hợp trong nhóm phát hành mới được hỏi trạng thái trực tuyến. Kết quả chỉ có ý nghĩa tại thời điểm kiểm tra.
+
+status_passes giữ tối đa một hàng mỗi phiếu, gồm id nội bộ, băm SHA-256 của mã, số thứ tự sự kiện gần nhất ngoài export và hạn. Bản tải riêng sau đó không đổi mốc. Ngừng chia sẻ rồi chia sẻ lại không làm sống lại thẻ cũ. Bảng không có khóa ngoại cứng để tương thích với bước thay bảng phiếu khi nâng cấp nhóm cũ. Tra cứu yêu cầu bản ghi, tác giả và sự kiện tương ứng cùng tồn tại. Xóa hàng trong bản sao trước khi đóng gói và khi phục hồi. Bản tải nằm ngoài máy chủ vẫn đọc được.

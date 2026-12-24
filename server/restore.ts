@@ -15,6 +15,7 @@ const required = {
 }
 const known: Record<string, string> = {
   ...required,
+  status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
   workspace_pilot: 'id locked revision',
   account_recovery: 'uid digest expiry',
@@ -332,6 +333,7 @@ export async function resetForRestore(
     const at = new Date().toISOString()
     if (tables.has('federated_accounts'))
       db.exec('DELETE FROM federated_accounts')
+    if (tables.has('status_passes')) db.exec('DELETE FROM status_passes')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')
     db.exec(`

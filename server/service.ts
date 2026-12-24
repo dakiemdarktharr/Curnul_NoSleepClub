@@ -38,7 +38,12 @@ import { planReviews } from "./planReviews.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
 import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
-import { issueReceipt, signingRequired } from "./receipt.js";
+import { issueStatus, checkStatus } from "./statusPass.js";
+import {
+  issueReceipt,
+  issueStatusReceipt,
+  signingRequired,
+} from "./receipt.js";
 import { invalidateVotes } from "./assessment.js";
 import { review } from "./review.js";
 import { trials, invalidateTrialClaims, trialStopped } from "./trials.js";
@@ -458,6 +463,39 @@ export async function execute(
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       checkBinding(user, cookie, input);
+      if (a === "issueStatus" || a === "checkStatus") {
+        const fields =
+          a === "issueStatus"
+            ? ["id", "version", "revision", "pilotRevision"]
+            : ["token"];
+        const allowed = new Set(["action", "actorId", "sessionTag", ...fields]);
+        if (Object.keys(input).some((k) => !allowed.has(k)))
+          return fail("INVALID_INPUT");
+        if (a === "checkStatus") {
+          const status = checkStatus(db, user, input.token);
+          const checkedAt = Date.now();
+          return {
+            body: {
+              ok: true,
+              workspace: null,
+              statusCheck:
+                status && status.expires > checkedAt
+                  ? { ...status, checkedAt }
+                  : null,
+            },
+          };
+        }
+        if (!signingRequired()) return fail("UNAVAILABLE");
+        const issued = issueStatus(db, user, input);
+        const wallet = issueStatusReceipt(
+          issued.credential,
+          issued.token,
+          issued.expires,
+        );
+        return {
+          body: { ok: true, workspace: view(db, user, code, cookie), wallet },
+        };
+      }
       if (a === "costs" || a === "saveCosts") {
         if (user.role !== "owner") return fail("FORBIDDEN");
         if (a === "saveCosts") {

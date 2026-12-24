@@ -129,3 +129,7 @@ Mốc 3 đã có bài thử độc lập cho lỗi ở trang cuối của hai ng
 ### Mốc 6 · Đối chiếu ghi đồng thời
 
 Hai lượt đo cục bộ với 10 nhóm, mỗi nhóm 20 phiên, 5 vòng đã đối chiếu đủ 950 phiếu mỗi lượt. Xem [phương pháp và số liệu](QA.md). Chủ nhóm có cảnh báo dung lượng từ 3 MiB. Chưa có bằng chứng về độ trễ hoặc tải kéo dài trên nhiều máy thật. Phải đo lại trên môi trường được cấp phép, kiểm tra ảnh hưởng đến đăng nhập, thu hồi quyền và khả năng phục hồi trước khi mở thêm nhóm.
+
+### J05 · Thẻ tra cứu chia sẻ
+
+Đã có thẻ tùy chọn để người xem được cấp quyền tra cứu trạng thái chia sẻ. Khi tác giả rời nhóm, hệ thống ngừng xác nhận trực tuyến và bản đã tải vẫn đọc ngoại tuyến. Cần chủ dữ liệu xác nhận chính sách thời hạn, đối tượng được tra cứu, quy trình khiếu nại và quy tắc giữ lịch sử trước khi áp dụng với người thật. Chưa xác thực quan hệ lao động hoặc mở cổng tra cứu công khai.
