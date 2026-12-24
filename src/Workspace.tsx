@@ -2169,15 +2169,39 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   ))}
                 </div>
                 {mode === "login" && organization.available && (
-                  <div className="ws-hint ws-stack">
-                    <button
-                      type="button"
-                      className="btn"
-                      onClick={() => {
-                        setError("");
-                        void organization.signIn();
-                      }}
-                    >
+                  <form
+                    className="ws-hint ws-stack"
+                    method="post"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setError("");
+                      void organization.signIn(
+                        new FormData(event.currentTarget).get("workspace"),
+                      );
+                    }}
+                  >
+                    {organization.requiresWorkspace && (
+                      <label>
+                        {t(
+                          "Organization workspace code",
+                          "Mã không gian tổ chức",
+                        )}
+                        <input
+                          name="workspace"
+                          required
+                          pattern="[0-9a-f]{20}"
+                          maxLength={20}
+                          autoComplete="off"
+                          autoCapitalize="none"
+                          spellCheck={false}
+                          title={t(
+                            "20 characters, 0–9 and a–f",
+                            "20 ký tự từ 0–9 và a–f",
+                          )}
+                        />
+                      </label>
+                    )}
+                    <button type="submit" className="btn">
                       {t("Sign in with organization", "Đăng nhập qua tổ chức")}
                     </button>
                     <small>
@@ -2186,7 +2210,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         "Chỉ dùng tài khoản thử nghiệm do người vận hành cấp. Bạn sẽ được chuyển đến trang đăng nhập của tổ chức.",
                       )}
                     </small>
-                  </div>
+                  </form>
                 )}
                 {mode === "recover" ? (
                   <RecoverForm vi={vi} send={request} busy={busy} />

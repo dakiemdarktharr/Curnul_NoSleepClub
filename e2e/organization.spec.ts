@@ -151,6 +151,11 @@ test('Organization login requires a signed, bound identity and honors removal', 
       staff: [{ sub: 'demo-user', name: 'Demo Staff', role: 'member' }],
     })
     expect((await post(peer, {}, start, issuer)).status()).toBe(403)
+    const legacy = await peer.request.post(origin + start, {
+      headers: { Origin: origin, 'Content-Type': 'application/json' },
+    })
+    expect(legacy.status()).toBe(200)
+    await peer.context().clearCookies()
     const login = async () => {
       await peer.goto(origin + '/#workspace')
       await peer
@@ -257,6 +262,92 @@ test('Organization login requires a signed, bound identity and honors removal', 
     await expect(audit).toContainText('Organization policy applied')
     await expect(audit).toContainText('Revision 5 · OIDC')
     await expect(audit).not.toContainText('demo-user')
+    const secondOwner = await browser.newPage()
+    const second = await call(secondOwner, {
+      action: 'register',
+      name: 'Second Owner',
+      password: randomUUID(),
+      organization: 'Demo Studio',
+    })
+    const { workspace, staff: roster, pilotReview, ...provider } = configured
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify({
+      ...provider,
+      workspaces: [
+        {
+          workspace: second.code,
+          staff: [{ sub: 'demo-user', name: 'Demo Staff', role: 'viewer' }],
+        },
+        { workspace, staff: roster, pilotReview },
+      ],
+    })
+    expect(
+      await (
+        await peer.request.get(origin + '/api/organization/status')
+      ).json(),
+    ).toEqual({ available: true, requiresWorkspace: true })
+    expect((await post(peer, {}, start)).status()).toBe(400)
+    expect(
+      (await post(peer, { workspace, role: 'member' }, start)).status(),
+    ).toBe(400)
+    const prior = await call(peer, state)
+    expect(prior.code).toBe(w.code)
+    await button(peer, 'Sign out').click()
+    const enter = async (code: string) => {
+      await peer.getByLabel('Organization workspace code').fill(code)
+      await button(peer, 'Sign in with organization').click()
+    }
+    const unknown = randomBytes(10).toString('hex')
+    const before = exchanges
+    await enter(unknown)
+    await expect(peer.getByText(/Organization sign-in failed/)).toBeVisible()
+    expect(exchanges).toBe(before)
+    // A workspace removed during the redirect cannot fall back to the
+    // remaining singleton, even when the identity belongs to both.
+    const multi = process.env.CURNUL_OIDC_CONFIG
+    const initiated = await post(peer, { workspace: second.code }, start)
+    expect(initiated.status()).toBe(200)
+    const { url } = await initiated.json()
+    expect(url).not.toContain(second.code)
+    const grant = await peer.request.get(url, { maxRedirects: 0 })
+    expect(grant.status()).toBe(302)
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify(configured)
+    const denied = await peer.request.get(grant.headers().location, {
+      maxRedirects: 0,
+    })
+    expect(denied.headers().location).toBe('/?organization=failed#workspace')
+    expect(exchanges).toBe(before)
+    expect(await call(peer, state)).toBeFalsy()
+    const firstOnly = JSON.parse(multi)
+    firstOnly.workspaces[0].staff[0].sub = 'another-user'
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify(firstOnly)
+    await enter(second.code)
+    await expect(peer.getByText(/Organization sign-in failed/)).toBeVisible()
+    expect(exchanges).toBe(before + 1)
+    expect(await call(peer, state)).toBeFalsy()
+    expect((await call(secondOwner, state)).federatedIds).toEqual([])
+    process.env.CURNUL_OIDC_CONFIG = multi
+    await enter(second.code)
+    await expect(button(peer, 'Account')).toBeVisible()
+    const viewer = await call(peer, state)
+    expect(viewer.code).toBe(second.code)
+    expect(viewer.actor.role).toBe('viewer')
+    expect(viewer.actor.id).not.toBe(prior.actor.id)
+    expect(
+      (
+        await post(peer, {
+          action: 'logout',
+          actorId: prior.actor.id,
+          sessionTag: prior.sessionTag,
+        })
+      ).status(),
+    ).not.toBe(200)
+    expect((await call(peer, state)).code).toBe(second.code)
+    await button(peer, 'Sign out').click()
+    await enter(w.code)
+    await expect(button(peer, 'Account')).toBeVisible()
+    expect((await call(peer, state)).actor).toEqual(prior.actor)
+    await secondOwner.close()
+    process.env.CURNUL_OIDC_CONFIG = JSON.stringify(configured)
     await call(page, {
       action: 'remove',
       ...memberGuard(await call(page, state), staff.actor.id),

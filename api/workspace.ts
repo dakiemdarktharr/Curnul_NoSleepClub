@@ -1,3 +1,4 @@
+import { read } from "../server/readJson.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RejectedWrite } from "../server/storage.js";
 import { timedRequest } from "../server/requestTiming.js";
@@ -53,30 +54,6 @@ function checkBurst(req: IncomingMessage, action: unknown) {
   const entry = buckets.get(key) ?? { time: now + 60000, hits: 0 };
   if (++entry.hits > 15) throw Error("RATE_LIMITED");
   buckets.set(key, entry);
-}
-async function read(req: IncomingMessage & { body?: unknown }) {
-  if (Number(req.headers["content-length"]) > 16384)
-    throw Error("INVALID_INPUT");
-  let data = req.body;
-  if (data === undefined) {
-    const chunks: Buffer[] = [];
-    let size = 0;
-    for await (const part of req) {
-      size += part.length;
-      if (size > 16384) throw Error("INVALID_INPUT");
-      chunks.push(Buffer.from(part));
-    }
-    data = Buffer.concat(chunks).toString("utf8");
-  }
-  if (typeof data === "string") data = JSON.parse(data);
-  if (
-    !data ||
-    Array.isArray(data) ||
-    typeof data !== "object" ||
-    Buffer.byteLength(JSON.stringify(data), "utf8") > 16384
-  )
-    throw Error("INVALID_INPUT");
-  return data as Record<string, unknown>;
 }
 export default async function handler(
   req: IncomingMessage,

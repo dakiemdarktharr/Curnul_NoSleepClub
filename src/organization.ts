@@ -25,6 +25,7 @@ export function useOrganizationLogin(enabled: boolean) {
     () => new URLSearchParams(location.search).get("organization") === "failed",
   );
   const [available, setAvailable] = useState(false);
+  const [requiresWorkspace, setRequiresWorkspace] = useState(false);
   const [pending, setPending] = useState(false);
   const start = useRef<AbortController | null>(null);
 
@@ -55,7 +56,10 @@ export function useOrganizationLogin(enabled: boolean) {
       .then(async (response) => {
         if (!response.ok) return;
         const result = await response.json();
-        if (!probe.signal.aborted) setAvailable(result?.available === true);
+        if (!probe.signal.aborted) {
+          setRequiresWorkspace(result?.requiresWorkspace === true);
+          setAvailable(result?.available === true);
+        }
       })
       .catch(() => {
         // Local login stays available if the optional provider is offline.
@@ -68,7 +72,7 @@ export function useOrganizationLogin(enabled: boolean) {
     };
   }, [enabled]);
 
-  async function signIn() {
+  async function signIn(workspace: FormDataEntryValue | null) {
     if (!enabled || !available || start.current) return;
     const controller = new AbortController();
     start.current = controller;
@@ -81,7 +85,7 @@ export function useOrganizationLogin(enabled: boolean) {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: "{}",
+        body: requiresWorkspace ? JSON.stringify({ workspace }) : "{}",
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(30000),
@@ -102,6 +106,7 @@ export function useOrganizationLogin(enabled: boolean) {
 
   return {
     available,
+    requiresWorkspace,
     failed,
     pending,
     signIn,

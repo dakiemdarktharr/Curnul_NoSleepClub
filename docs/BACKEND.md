@@ -30,7 +30,7 @@ Dashboard ở / dùng dữ liệu mẫu trong trình duyệt. Những vai trò g
 
 ## Giới hạn và điều kiện nâng cấp
 
-Mức tối đa 50 tài khoản kể cả đã khóa, trừ danh tính lịch sử đã xóa thông tin đăng nhập khi phục hồi, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Xử lý cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Đã có TOTP tùy chọn cho tài khoản cục bộ và OIDC cho một nhóm thử. Chưa có phục hồi tự động, chính sách MFA bắt buộc, kiểm toán bất biến, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
+Mức tối đa 50 tài khoản kể cả đã khóa, trừ danh tính lịch sử đã xóa thông tin đăng nhập khi phục hồi, 4 MiB mỗi tệp gồm 512 KiB dự phòng cho thao tác quản trị, thu hồi và phiên. Dự phòng vẫn có thể hết. Xử lý cả tệp và ghi khi thay đổi, chưa phù hợp hệ thống đồng thời lớn. Giới hạn burst theo tiến trình, khóa tài khoản tạm 5 phút sau 5 lần nhập sai, chưa có rate limit phân tán. [Hạn mức Hobby](https://vercel.com/docs/vercel-blob/usage-and-pricing) có thể khiến kho tạm ngừng. Không coi ETag là cơ chế sao lưu. Đã có TOTP tùy chọn cho tài khoản cục bộ và OIDC cho tối đa 10 nhóm thử dùng chung nhà cung cấp. Chưa có phục hồi tự động, chính sách MFA bắt buộc, kiểm toán bất biến, phân quyền theo từng phòng hoặc xóa dữ liệu theo kỳ lưu.
 
 Trước pilot cần diễn tập khôi phục, xác nhận thời hạn lưu và quy trình đóng workspace, thử đồng thời, tách tài nguyên production khỏi preview, rà soát chi phí và chuyển sang cơ sở dữ liệu giao dịch quản lý nếu tải vượt giới hạn. K01–K08 đã duyệt hướng. Workspace bảo vệ dữ liệu đóng góp. Mô phỏng phân ca chưa đặt chỗ trong lịch doanh nghiệp.
 
@@ -185,7 +185,7 @@ Máy chủ từ chối phiên đã thu hồi ở lần yêu cầu kế tiếp. T
 
 ## Đăng nhập tổ chức bằng OIDC
 
-Tùy chọn cho một nhóm có sẵn và một nhà cung cấp thử nghiệm. Chưa kết nối nhà cung cấp thật hay xác minh nhân viên. Chủ nhóm giữ tài khoản cục bộ. Khi cấu hình thiếu, sai hoặc khác origin, nút đăng nhập tổ chức ẩn.
+Tùy chọn cho tối đa 10 nhóm có sẵn và một nhà cung cấp thử nghiệm. Chưa kết nối nhà cung cấp thật hay xác minh nhân viên. Chủ nhóm giữ tài khoản cục bộ. Khi cấu hình thiếu, sai hoặc khác origin, nút đăng nhập tổ chức ẩn.
 
 1. Đăng ký ứng dụng web với URL trả về chính xác `<appOrigin>/api/organization/callback`, luồng Authorization Code, PKCE S256, scope `openid`, `client_secret_basic` và ID token ký RS256. Curnul yêu cầu `aud` là chuỗi bằng `clientId`.
 2. Đặt **`CURNUL_OIDC_CONFIG`** trong kho bí mật của môi trường máy chủ, dưới dạng một đối tượng JSON tối đa 16.384 ký tự. Không đưa vào repo, biến `VITE_`, chat hay nhật ký. Xem [bộ kiểm tra cấu hình](../server/organization.ts).
@@ -197,7 +197,7 @@ Tùy chọn cho một nhóm có sẵn và một nhà cung cấp thử nghiệm. 
 | `issuer`, `authorize`, `token`, `jwks` | URL cố định, không có thông tin đăng nhập, query hoặc fragment. Ba endpoint cùng origin với issuer. Ứng dụng và issuer dùng HTTPS với hai tên máy chủ khác nhau. Khi chạy thử HTTP ngoài Vercel, dùng `127.0.0.1` cho ứng dụng và `127.0.0.2` cho issuer. |
 | `clientId`, `clientSecret`, `flowKey` | Mã ứng dụng và bí mật do nhà cung cấp cấp. Bí mật dài 16–1.024 ký tự ASCII in được, không có khoảng trắng. Dùng khóa riêng cho luồng đăng nhập, sinh ngẫu nhiên 32 byte và mã hóa thành 64 ký tự hex thường. |
 | `staff` | Mảng 1–49 mục gồm `sub` duy nhất do issuer cấp, `name` giả duy nhất dài 2–50 ký tự và `role` ban đầu là `member` hoặc `viewer`. Tên trùng tài khoản sẵn có bị từ chối. Áp dụng giới hạn chung 50 tài khoản. |
-| `pilotReview` | Tùy chọn ở cấp gốc. Giá trị `"organization"` yêu cầu người duyệt mở khóa thuộc tổ chức cho đúng nhóm cấu hình. |
+| `pilotReview` | Tùy chọn theo từng nhóm. Giá trị `"organization"` yêu cầu người duyệt mở khóa thuộc tổ chức cho đúng nhóm cấu hình. |
 | `staff[].pilotApprover` | Cờ boolean. Chỉ đặt true cho người được tổ chức chỉ định, có role ban đầu member. Còn cần quyền reviewer cấp nhóm. |
 
 Lần đăng nhập đầu tạo tài khoản riêng. Thay tên hay vai trò trong cấu hình không cập nhật tài khoản đã tạo. Chủ nhóm đổi quyền tại **Thành viên**. Tài khoản OIDC chỉ quản lý phiên trong Curnul. Mật khẩu, TOTP và mã khôi phục cục bộ không áp dụng. Đăng xuất Curnul vẫn có thể để phiên tại nhà cung cấp hoạt động.
@@ -544,3 +544,9 @@ triagePrivacy cho phép chuyển open, investigating hoặc escalated sang assig
 ## K06 · Hạn kiểm tra cảnh báo
 
 Chỉ khi triagePrivacy chuyển sang assigned, chủ nhóm có thể gửi dueHours là số 24, 48 hoặc 72. Bỏ trường này để giao không hạn. Máy chủ tính dueAt theo mili giây Unix từ lúc ghi. Không nhận ngày do trình duyệt tự đặt. Thời hạn nằm trong mã xác nhận của cả hai bên. Nếu hạn thay đổi, cần tải lại trước khi phản hồi. Xác nhận muộn vẫn hợp lệ. Không tự đóng, không gửi thông báo ngoài ứng dụng và không dùng thời hạn để chấm điểm.
+
+## Đăng nhập một tài khoản vào nhiều nhóm
+
+Với một nhóm, có thể giữ cấu hình cũ. Để dùng chung nhà cung cấp và client, chuyển workspace, staff và pilotReview vào từng phần tử của mảng workspaces. Giữ các trường kết nối và flowKey ở cấp gốc. Mảng có 1–10 nhóm với mã riêng, tổng cấu hình vẫn tối đa 16.384 ký tự. Không trộn hai định dạng. Một mục sai sẽ tắt đăng nhập tổ chức cho toàn bộ cấu hình. Kiểm tra trên môi trường tách biệt trước khi áp dụng.
+
+Khi có nhiều nhóm, GET /api/organization/status trả thêm requiresWorkspace bằng true. POST /api/organization/start nhận JSON chỉ gồm trường workspace là mã 20 ký tự hex thường. Với một nhóm, gửi {}. Giới hạn 256 byte. Mã hợp lệ về hình thức vẫn dẫn sang nhà cung cấp dù nhóm chưa được cấu hình. Máy chủ chỉ cấp phiên cho danh tính có trong danh sách của đúng nhóm. Không đưa mã nhóm vào URL đăng nhập.

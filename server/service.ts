@@ -232,14 +232,15 @@ export async function federatedLogin(
   clientId: string,
   sub: string,
   dir?: string,
+  selectedWorkspace?: string,
 ): Promise<string> {
-  const { workspace } = staffIdentity(issuer, clientId, sub);
+  const { workspace } = staffIdentity(issuer, clientId, sub, selectedWorkspace);
   let existing = false;
   return access(
     workspace,
     false,
     async (db) => {
-      const pinned = staffIdentity(issuer, clientId, sub);
+      const pinned = staffIdentity(issuer, clientId, sub, selectedWorkspace);
       if (pinned.workspace !== workspace) throw Error("FORBIDDEN");
       const account = provisionStaff(db, pinned);
       existing = account.existing;

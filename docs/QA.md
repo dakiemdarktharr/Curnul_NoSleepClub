@@ -476,3 +476,7 @@ tests/privacyHandoff.test.ts kiểm tra ba mốc, không đặt hạn, dữ li�
 ## Một tài khoản demo, nhiều không gian
 
 tests/demoSpaces.test.ts và e2e/demoAccount.spec.ts kiểm tra lịch cá nhân, thành viên, dữ liệu giả, thêm và đặt lại theo không gian, lọc ngày, phân công và thu hồi, hai thẻ cùng mở, cùng với điều hướng tiếng Việt ở 320 px. e2e/smoke.spec.ts tiếp tục chạy toàn bộ nghiệp vụ cũ ở #demo/company. Kiểm tra khác biệt giữa lịch của Gia Bình với tổng cả nhóm trước khi trình diễn.
+
+## Đăng nhập một tài khoản vào nhiều nhóm
+
+tests/orgScopes.test.ts kiểm tra giới hạn cấu hình, vai trò, phiên, người duyệt, thay thế người trùng tên và thu hồi riêng từng nhóm. e2e/organization.spec.ts dùng nhà cung cấp giả lập, đổi giữa hai nhóm, kiểm tra mã lạ, gỡ nhóm trong lúc chuyển hướng, từ chối yêu cầu mang phiên cũ và kiểm tra lại vai trò khi quay về.

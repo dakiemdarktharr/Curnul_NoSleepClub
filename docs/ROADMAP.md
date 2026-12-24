@@ -68,7 +68,7 @@ Người dùng có thể xem và thu hồi phiên của mình. Tài khoản cụ
 
 ### Điều kiện nghiệm thu OIDC
 
-Bản thử [OIDC](BACKEND.md#đăng-nhập-tổ-chức-bằng-oidc) giới hạn một nhóm và một nhà cung cấp. Trước khi qua mốc 2, thử với môi trường riêng của đơn vị, kiểm tra chính sách MFA, thay khóa và thu hồi khi nhân sự nghỉ việc. Dừng nếu phiên cũ dùng lại được sau khi đã chấm dứt quyền. Tạm loại tên khỏi danh sách cho phép chưa đủ để kết thúc phiên.
+Bản thử [OIDC](BACKEND.md#đăng-nhập-tổ-chức-bằng-oidc) giới hạn 10 nhóm và một nhà cung cấp. Trước khi qua mốc 2, thử với môi trường riêng của đơn vị, kiểm tra chính sách MFA, thay khóa và thu hồi khi nhân sự nghỉ việc. Dừng nếu phiên cũ dùng lại được sau khi đã chấm dứt quyền. Tạm loại tên khỏi danh sách cho phép chưa đủ để kết thúc phiên.
 
 ## Mã khôi phục tài khoản
 
@@ -293,3 +293,7 @@ Chủ nhóm đã có thể theo dõi phiên bản cần điều tra, cần chuy�
 ## Một tài khoản demo, nhiều không gian
 
 Bản demo cục bộ đã có hai dự án cá nhân, hai nhóm riêng và một nhóm công ty có vai trò quản lý. Cần kiểm chứng mô hình một người tham gia nhiều tổ chức bằng danh tính thật trên môi trường tách biệt trước khi dùng ngoài demo. Không được dùng tên trùng để ghép tài khoản giữa các nhóm.
+
+## Đăng nhập một tài khoản vào nhiều nhóm
+
+Đã kiểm thử một danh tính ở hai nhóm trên máy chủ cục bộ với nhà cung cấp giả lập. Trước khi dùng ngoài thử nghiệm, cần kiểm chứng nhà cung cấp của đơn vị, thu hồi quyền trên mọi nhóm và quy trình đổi nhóm trong nhiều thẻ. Chưa xác minh danh tính lao động hay kết nối nhiều nhà cung cấp.

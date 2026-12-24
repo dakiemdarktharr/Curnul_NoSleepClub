@@ -1,7 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import * as oidc from 'openid-client'
 import { EncryptJWT, jwtDecrypt } from 'jose'
-import { organization, type Organization } from '../../server/organization.js'
+import { read } from '../../server/readJson.js'
+import { organizations, type Organization } from '../../server/organization.js'
 import { federatedLogin, lifetime } from '../../server/service.js'
 
 const callback = '/api/organization/callback'
@@ -52,10 +53,17 @@ export default async function handler(
   const secure =
     !!process.env.VERCEL || !!(req.socket as { encrypted?: boolean }).encrypted
   const origin = (secure ? 'https://' : 'http://') + req.headers.host
-  const c = organization()
+  const scopes = organizations().filter((scope) => scope.appOrigin === origin)
+  const c = scopes[0]
+  const multiple = scopes.length > 1
   if (action === 'status' && req.method === 'GET')
-    return send(200, { available: !!c && c.appOrigin === origin })
-  if (!c || c.appOrigin !== origin) return send(404, { available: false })
+    return send(
+      200,
+      multiple
+        ? { available: true, requiresWorkspace: true }
+        : { available: !!c },
+    )
+  if (!c) return send(404, { available: false })
   const name = secure ? '__Host-curnul-oidc' : 'curnul-oidc-local'
   const attributes = '; Path=/; HttpOnly' + (secure ? '; Secure' : '')
   const flowCookie = (value: string) =>
@@ -66,18 +74,25 @@ export default async function handler(
     '; SameSite=Lax; Max-Age=' +
     (value ? 300 : 0)
   const key = Buffer.from(c.flowKey, 'hex')
-  const audience = JSON.stringify([
-    c.appOrigin,
-    c.workspace,
-    c.clientId,
-    c.issuer,
-  ])
+  const audience = (workspace: string) =>
+    JSON.stringify([c.appOrigin, workspace, c.clientId, c.issuer])
   if (action === 'start' && req.method === 'POST') {
     if (
       req.headers.origin !== origin ||
       !/^application\/json(?:;|$)/i.test(req.headers['content-type'] ?? '')
     )
       return send(403, { available: false })
+    const body = await read(req, 256, !multiple).catch(() => null)
+    if (!body) return send(400, { available: false })
+    // A well-formed unknown code follows the same provider redirect.
+    // Resolve membership only against the authenticated flow on return.
+    const workspace = multiple ? body.workspace : c.workspace
+    if (
+      Object.keys(body).length !== (multiple ? 1 : 0) ||
+      typeof workspace !== 'string' ||
+      !/^[a-f0-9]{20}$/.test(workspace)
+    )
+      return send(400, { available: false })
     try {
       const verifier = oidc.randomPKCECodeVerifier()
       const state = oidc.randomState(),
@@ -93,7 +108,7 @@ export default async function handler(
       })
       const flow = await new EncryptJWT({ verifier, state, nonce })
         .setProtectedHeader({ alg: 'dir', enc: 'A256GCM' })
-        .setAudience(audience)
+        .setAudience(audience(workspace))
         .setIssuedAt()
         .setExpirationTime('5m')
         .encrypt(key)
@@ -113,12 +128,14 @@ export default async function handler(
       ?.slice(name.length + 1)
     if (!cookie || !req.url || req.url.length > 4096) return redirect(false)
     const { payload: p } = await jwtDecrypt(cookie, key, {
-      audience,
+      audience: scopes.map((scope) => audience(scope.workspace)),
       keyManagementAlgorithms: ['dir'],
       contentEncryptionAlgorithms: ['A256GCM'],
       maxTokenAge: '5m',
     })
+    const selected = scopes.find((scope) => audience(scope.workspace) === p.aud)
     if (
+      !selected ||
       typeof p.nonce !== 'string' ||
       typeof p.verifier !== 'string' ||
       typeof p.state !== 'string'
@@ -149,7 +166,13 @@ export default async function handler(
       (claims.azp !== undefined && claims.azp !== c.clientId)
     )
       return redirect(false)
-    const sid = await federatedLogin(c.issuer, c.clientId, claims.sub)
+    const sid = await federatedLogin(
+      c.issuer,
+      c.clientId,
+      claims.sub,
+      undefined,
+      selected.workspace,
+    )
     res.setHeader('Set-Cookie', [
       flowCookie(''),
       (secure ? '__Host-curnul' : 'curnul-local') +

@@ -303,3 +303,7 @@ Lần giao có hạn đầu tiên thêm cột due_at nullable vào privacy_cases
 ## Một tài khoản demo, nhiều không gian
 
 DemoAccount.tsx và SpaceDetail.tsx dựng giao diện từ demoSpaces.ts. Đường dẫn #demo/folio, #demo/atlas, #demo/studio, #demo/club và #demo/company chọn một không gian. Công ty tiếp tục đọc curnul.demo.v1. Mỗi dự án và nhóm riêng có khóa riêng theo mã không gian. Ghi phiếu công ty đối chiếu dữ liệu hiện tại và dùng Web Locks nếu có. Phạm vi hiển thị trong demo chỉ mô phỏng trải nghiệm. Người có quyền trên trình duyệt có thể đọc hoặc sửa dữ liệu mẫu. Không dùng để lưu nội dung thật. Không tạo tài khoản thật, không gửi thông báo và không đồng bộ lên máy chủ.
+
+## Đăng nhập một tài khoản vào nhiều nhóm
+
+Một nhà cung cấp OIDC có thể phục vụ nhiều nhóm. Cookie đăng nhập mã hóa ràng buộc origin, mã nhóm, client và issuer. Khi người dùng trở về, máy chủ đối chiếu nhóm với cấu hình hiện hành rồi kiểm tra danh tính trong đúng cơ sở dữ liệu. Không dùng tên để nối hồ sơ, không chọn nhóm khác nếu nhóm đích biến mất. Một trình duyệt chỉ giữ một phiên Curnul đang hoạt động tại một thời điểm.

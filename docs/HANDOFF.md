@@ -307,3 +307,7 @@ Mở danh sách phiên bản bị cảnh báo, chọn “Giao tác giả” rồ
 ## Một tài khoản demo, nhiều không gian
 
 Trang chủ và #demo mở hồ sơ Gia Bình. Lịch mặc định gộp đóng góp của Bình từ năm không gian, loại phiếu bị từ chối. Tên, chức vụ và thành viên đều là dữ liệu mẫu. Chọn ngày hoặc lọc theo không gian để xem từng hoạt động. Nhấn thẻ để vào Folio, Atlas, Pixel Studio, NoSleep Club hoặc Northstar Bank. Ở công ty, mở Hàng đợi duyệt, chọn phiếu của Minh An, giao Lan Chi rồi tải lại để kiểm tra. Muốn tự duyệt phiếu của An, thu hồi phân công trước. Với phiếu của chính Bình, chỉ thử được quyết định của một người khác qua mô phỏng. Mở #workspace để thử phân quyền máy chủ bằng các tài khoản riêng.
+
+## Đăng nhập một tài khoản vào nhiều nhóm
+
+Mở #workspace và chọn đăng nhập tổ chức. Nếu có nhiều nhóm, nhập mã do người vận hành cung cấp. Đăng xuất trước khi vào nhóm khác. Mỗi nhóm quản lý vai trò, phiên và quyền mở khóa riêng. Muốn chấm dứt toàn bộ quyền của một người, cần xóa tài khoản trong từng nhóm liên quan. Chủ nhóm vẫn dùng tài khoản cục bộ.

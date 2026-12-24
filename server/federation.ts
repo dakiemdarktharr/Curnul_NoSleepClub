@@ -29,9 +29,24 @@ export function isFederated(db: DatabaseSync, uid: string) {
   return !!lookup(db, uid);
 }
 
-function allowedBindings(workspace: string) {
-  const config = organization();
-  if (!config || config.workspace !== workspace) return new Set<string>();
+function storedWorkspace(db: DatabaseSync) {
+  const rows = db
+    .prepare(
+      "SELECT 1 FROM pragma_table_info('meta') WHERE name='workspace_code'",
+    )
+    .get()
+    ? db.prepare("SELECT workspace_code FROM meta LIMIT 2").all()
+    : [];
+  const code = rows.length === 1 ? rows[0].workspace_code : undefined;
+  return typeof code === "string" ? code : undefined;
+}
+
+function allowedBindings(db: DatabaseSync, workspace?: string) {
+  const stored = storedWorkspace(db);
+  if (!stored || (workspace !== undefined && workspace !== stored))
+    return new Set<string>();
+  const config = organization(stored);
+  if (!config) return new Set<string>();
   return new Set(
     config.staff.map((staff) =>
       binding(config.issuer, config.clientId, staff.sub),
@@ -81,14 +96,7 @@ export function organizationApprovers(
   if (!process.env.CURNUL_OIDC_CONFIG) return required ? [] : undefined;
   // Select policy by the authenticated scope. Legacy or inconsistent
   // metadata cannot be used to establish an approver's workspace binding.
-  const rows = db
-    .prepare(
-      "SELECT 1 FROM pragma_table_info('meta') WHERE name='workspace_code'",
-    )
-    .get()
-    ? db.prepare("SELECT workspace_code FROM meta LIMIT 2").all()
-    : [];
-  const stored = rows.length === 1 ? rows[0].workspace_code : undefined;
+  const stored = storedWorkspace(db);
   const code = workspace ?? stored;
   if (typeof code !== "string" || !/^[a-f0-9]{20}$/.test(code)) return [];
   const config = pilotOrganization(code);
@@ -112,7 +120,9 @@ export function organizationApprovers(
 // so check every enabled binding rather than filtering by workspace role.
 export function federatedRoster(db: DatabaseSync, workspace: string) {
   const rows = enabledStaff(db);
-  const allowed = rows.length ? allowedBindings(workspace) : new Set<string>();
+  const allowed = rows.length
+    ? allowedBindings(db, workspace)
+    : new Set<string>();
   return {
     federatedIds: rows.map((row) => String(row.uid)),
     suspendedReviewerIds: rows
@@ -131,22 +141,16 @@ export function sessionAllowed(
   const entry = lookup(db, actor.id);
   if (!entry) return true;
   if (actor.role === "owner") return false;
-  const code =
-    workspace ??
-    (db
-      .prepare(
-        "SELECT 1 FROM pragma_table_info('meta') WHERE name='workspace_code'",
-      )
-      .get()
-      ? db.prepare("SELECT workspace_code FROM meta").get()?.workspace_code
-      : undefined);
-  return (
-    typeof code === "string" && allowedBindings(code).has(String(entry.binding))
-  );
+  return allowedBindings(db, workspace).has(String(entry.binding));
 }
 
-export function staffIdentity(issuer: string, clientId: string, sub: string) {
-  const config = organization();
+export function staffIdentity(
+  issuer: string,
+  clientId: string,
+  sub: string,
+  workspace?: string,
+) {
+  const config = organization(workspace);
   if (
     !config ||
     config.issuer !== issuer ||
@@ -197,11 +201,7 @@ export function provisionStaff(
   db: DatabaseSync,
   identity: ReturnType<typeof staffIdentity>,
 ) {
-  if (
-    db.prepare("SELECT workspace_code FROM meta").get()?.workspace_code !==
-    identity.workspace
-  )
-    throw Error("FORBIDDEN");
+  if (storedWorkspace(db) !== identity.workspace) throw Error("FORBIDDEN");
   db.exec(`CREATE TABLE IF NOT EXISTS federated_accounts (
     uid TEXT PRIMARY KEY REFERENCES accounts(id),binding TEXT UNIQUE NOT NULL
   ) STRICT`);
