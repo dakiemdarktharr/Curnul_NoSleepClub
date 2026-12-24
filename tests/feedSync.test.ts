@@ -1,18 +1,26 @@
 import { memberGuard } from './memberGuard'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { DatabaseSync } from 'node:sqlite'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { vi, it, expect, afterEach, beforeEach } from 'vitest'
 import { execute } from '../server/service'
 import { access } from '../server/storage'
 import { fetchFeeds } from '../server/feeds'
-import type { Sample } from '../shared/import'
+import { resetForRestore } from '../server/restore'
+import type { FeedRow, Sample } from '../shared/import'
 
 vi.mock('../server/feeds.js', () => ({ fetchFeeds: vi.fn() }))
 
 const ids = { ticket: 'DEMO-T-091', sop: 'DEMO-S-092' }
+function receipt(version: number, outcome: FeedRow['outcome'], storedVersion = version): FeedRow[] {
+  return (['ticket', 'sop'] as const).map((source) => ({
+    source, id: ids[source], version, outcome, storedVersion,
+    withdrawn: version === 3, storedWithdrawn: storedVersion === 3,
+  }))
+}
 const mock = vi.mocked(fetchFeeds)
 function feeds(version: 1 | 2 | 3) {
   const sample = (source: Sample['source']): Sample => ({
@@ -39,7 +47,7 @@ async function client(
     organization: 'Example',
   },
 ) {
-  const result = await execute({ ...input, password }, '', dir)
+  const result = await execute({ password, ...input }, '', dir)
   if (!result.cookie || !result.body.ok || !result.body.workspace)
     throw Error('login')
   const { actor, sessionTag, code } = result.body.workspace
@@ -130,10 +138,18 @@ it('checks identity, ownership, revision and the closed request shape before any
   expect(result.feedSync).toEqual({
     release: 1,
     at: expect.any(String),
+    rows: receipt(1, 'added'),
     ticket: { added: 1, updated: 0, unchanged: 0, older: 0 },
     sop: { added: 1, updated: 0, unchanged: 0, older: 0 },
   })
   expect(JSON.stringify(result.audit)).not.toContain(ids.ticket)
+  expect(JSON.stringify(result.audit)).not.toContain(ids.sop)
+  const log = result.audit.find((event) => event.action === 'pullFeeds')!
+  expect(JSON.parse(log.target)).toEqual({
+    release: 1,
+    ticket: result.feedSync!.ticket,
+    sop: result.feedSync!.sop,
+  })
   expect(JSON.stringify(result.audit)).not.toContain('Demo sop')
   const limited = await person.state()
   expect(limited).not.toHaveProperty('feedSync')
@@ -158,8 +174,10 @@ it('reconciles accepted nominations once, preserves the newest versions on repla
   const same = await owner.pull(1, 1, 2)
   expect(same.inbox?.links).toEqual([link])
   expect(same.feedSync?.ticket.unchanged).toBe(1)
+  expect(same.feedSync?.rows).toEqual(receipt(1, 'unchanged'))
   expect(same.items[0].state).toBe('pending')
   const newer = await owner.pull(2, 1, 2)
+  expect(newer.feedSync?.rows).toEqual(receipt(2, 'updated'))
   expect(newer.feedSync).toMatchObject({
     release: 2,
     ticket: { updated: 1 },
@@ -171,11 +189,13 @@ it('reconciles accepted nominations once, preserves the newest versions on repla
   expect(newer.items[0].state).toBe('expired')
   expect(newer.nominations[0].state).toBe('expired')
   const replay = await owner.pull(2, 3, 2)
+  expect(replay.feedSync?.rows).toEqual(receipt(2, 'unchanged'))
   expect(replay.feedSync).toMatchObject({
     ticket: { unchanged: 1 },
     sop: { unchanged: 1 },
   })
   const older = await owner.pull(1, 3, 2)
+  expect(older.feedSync?.rows).toEqual(receipt(1, 'older', 2))
   expect(older.feedSync).toMatchObject({
     release: 1,
     ticket: { older: 1 },
@@ -330,6 +350,8 @@ it('retires shared evidence atomically and refuses replay of withdrawn releases'
   await expect(owner.pull(3, 1, 2)).rejects.toThrow('CONFLICT')
   expect((await viewer.state()).credentials).toHaveLength(1)
   const result = await owner.pull(3, 1, 2)
+  expect(result.feedSync?.rows).toEqual(receipt(3, 'updated'))
+  expect(await viewer.state()).not.toHaveProperty('feedSync')
   expect(result.inbox?.withdrawn).toHaveLength(2)
   expect(result.inbox?.links).toEqual([])
   expect(result.inbox?.pending).toEqual([])
@@ -351,8 +373,10 @@ it('retires shared evidence atomically and refuses replay of withdrawn releases'
   ).rejects.toThrow('INVALID_STATE')
   await expect(owner.pull(3, 3, 0)).rejects.toThrow('STALE_VERSION')
   const replay = await owner.pull(3, 3, 2)
+  expect(replay.feedSync?.rows).toEqual(receipt(3, 'unchanged'))
   expect(replay.inbox).toEqual(result.inbox)
   const older = await owner.pull(2, 3, 2)
+  expect(older.feedSync?.rows).toEqual(receipt(2, 'older', 3))
   expect(older.inbox).toEqual(result.inbox)
   expect(older.items).toEqual(result.items)
 }, 15000)
@@ -613,6 +637,14 @@ it('restores an earlier link on final-page conflict, then expires exactly once o
   newer.sop[1].rows[11].version = 2
   mock.mockResolvedValueOnce(newer)
   const saved = await owner.pull(4, 1, 2)
+  const expected = [...newer.ticket, ...newer.sop].flatMap(({ source, rows }) =>
+    rows.map(({ id, version, withdrawn }) => ({
+      source, id, version, withdrawn: !!withdrawn, storedVersion: version,
+      storedWithdrawn: !!withdrawn, outcome: id === ticket || id === sop ? 'updated' : 'added',
+    })),
+  )
+  expect(saved.feedSync?.rows).toEqual(expected)
+  expect(JSON.stringify(saved.audit.find((e) => e.action === 'pullFeeds'))).not.toMatch(/DEMO-[ST]-|Demo previous/)
   expect(saved.inbox?.revision).toBe(3)
   expect(saved.inbox?.pending).toHaveLength(46)
   expect(saved.inbox?.withdrawn).toHaveLength(2)
@@ -625,6 +657,9 @@ it('restores an earlier link on final-page conflict, then expires exactly once o
   expect(saved.audit.filter((e) => e.action === 'pullFeeds')).toHaveLength(1)
   expect(saved.nominations[0].state).toBe('expired')
   const replay = await owner.pull(4, 3, 48)
+  expect(replay.feedSync?.rows).toEqual(expected.map((row) =>
+    row.id === sop ? { ...row, outcome: 'older', version: 1 } : { ...row, outcome: 'unchanged' },
+  ))
   expect(replay.feedSync).toMatchObject({
     ticket: { unchanged: 24 },
     sop: { unchanged: 23, older: 1 },
@@ -711,4 +746,115 @@ it('reopens a verified dependent exactly once when a feed update expires its evi
     owner.call('verify', { id, version: 2, revision: 7 }),
   ).rejects.toThrow('DEPENDENCY_BLOCKED')
   expect((await owner.pull(2, 3, 2)).items).toEqual(next.items)
+}, 15000)
+
+it('preserves the original pull receipt through manual edits and limits rows to the owner', async () => {
+  const initial = await owner.pull(3, 0, 0)
+  expect(initial.feedSync?.rows).toEqual(receipt(3, 'added'))
+  const manual = await owner.call('import', {
+    batch: { source: 'ticket', rows: [{ id: ids.ticket, version: 4, title: 'Demo returned' }] },
+  })
+  expect(manual.workspace.feedSync).toEqual(initial.feedSync)
+  const current = await owner.pull(3, 1, 2)
+  const [ticket, sop] = receipt(3, 'unchanged')
+  expect(current.feedSync?.rows).toEqual([
+    { ...ticket, outcome: 'older', storedVersion: 4, storedWithdrawn: false },
+    sop,
+  ])
+  const reviewer = await client({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+    name: 'Demo reviewer',
+  })
+  const limited = await reviewer.call('profile')
+  expect(limited.workspace).not.toHaveProperty('feedSync')
+  for (const value of [ids.ticket, ids.sop, 'Demo returned'])
+    expect(JSON.stringify(limited)).not.toContain(value)
+  expect((await owner.state()).feedSync).toEqual(current.feedSync)
+  expect(mock).toHaveBeenCalledTimes(2)
+}, 15000)
+
+it('discards malformed, stale and mismatched row details while retaining the audit summary', async () => {
+  const initial = await owner.pull(1, 0, 0)
+  const { rows, ...summary } = initial.feedSync!
+  expect(rows).toEqual(receipt(1, 'added'))
+  const [ticket, sop] = rows!
+  const db = new DatabaseSync(join(dir, owner.code + '.sqlite'))
+  try {
+    const original = db.prepare('SELECT log_id,release,rows FROM feed_receipt').get()!
+    expect(JSON.parse(String(original.rows))).toEqual(rows)
+    const replace = db.prepare('UPDATE feed_receipt SET rows=?')
+    const invalid = [
+      'malformed-json', 'null', '{}', '[]',
+      JSON.stringify([ticket, ticket]),
+      JSON.stringify([ticket, sop, ticket]),
+      ...[
+        { source: 'sop' }, { id: 'private-identifier' }, { title: 'Demo leaked title' },
+        { outcome: 'updated' }, { outcome: 'other' }, { version: 0, storedVersion: 0 },
+        { version: 1.5, storedVersion: 1.5 }, { version: 10000, storedVersion: 10000 },
+        { storedVersion: 2 }, { storedWithdrawn: true }, { withdrawn: 0 },
+      ].map((changes) => JSON.stringify([{ ...ticket, ...changes }, sop])),
+    ]
+    for (const value of invalid) {
+      replace.run(value)
+      expect((await owner.state()).feedSync).toEqual(summary)
+    }
+    replace.run(original.rows)
+    db.exec('UPDATE feed_receipt SET release=2')
+    expect((await owner.state()).feedSync).toEqual(summary)
+    db.exec('UPDATE feed_receipt SET release=1')
+    // Even another successful pull with the same summary and timestamp
+    // must not inherit details written for a different audit record.
+    db.exec(`INSERT INTO auth_log SELECT * FROM auth_log WHERE action='pullFeeds'`)
+    expect((await owner.state()).feedSync).toEqual(summary)
+    db.exec('DROP TABLE feed_receipt')
+    expect((await owner.state()).feedSync).toEqual(summary)
+  } finally {
+    db.close()
+  }
+  const next = await owner.pull(1, 0, 2)
+  expect(next.feedSync?.rows).toEqual(receipt(1, 'unchanged'))
+}, 15000)
+
+it('rolls back both source updates and the audit result if receipt persistence fails', async () => {
+  const first = await owner.pull(1, 0, 0)
+  const linked = (await owner.call('link', { ...ids, revision: 0 })).workspace
+  const db = new DatabaseSync(join(dir, first.code + '.sqlite'))
+  try {
+    for (const action of ['INSERT', 'UPDATE'])
+      db.exec(`CREATE TRIGGER fail_receipt_${action} BEFORE ${action} ON feed_receipt
+        BEGIN SELECT RAISE(ABORT,'synthetic receipt write failure'); END`)
+    await expect(owner.pull(2, 1, 2)).rejects.toThrow()
+    const after = await owner.state()
+    expect(after.feedSync).toEqual(first.feedSync)
+    expect(after.audit).toEqual(linked.audit)
+    expect(after.inbox).toEqual(linked.inbox)
+    db.exec('DROP TRIGGER fail_receipt_INSERT; DROP TRIGGER fail_receipt_UPDATE')
+    const saved = await owner.pull(2, 1, 2)
+    expect(saved.feedSync?.rows).toEqual(receipt(2, 'updated'))
+    expect(db.prepare('SELECT count(*) n FROM feed_receipt').get()!.n).toBe(1)
+  } finally {
+    db.close()
+  }
+}, 15000)
+
+it('strips prior receipt details on restore and records a fresh receipt for the restored owner', async () => {
+  const initial = await owner.pull(1, 0, 0)
+  const code = randomUUID().replaceAll('-', '').slice(0, 20)
+  const next = join(dir, code + '.sqlite')
+  const replacement = randomUUID()
+  await copyFile(join(dir, owner.code + '.sqlite'), next)
+  const db = new DatabaseSync(next)
+  try {
+    expect(db.prepare('SELECT count(*) n FROM feed_receipt').get()!.n).toBe(1)
+    await resetForRestore(db, owner.code, code, replacement)
+    expect(db.prepare('SELECT * FROM feed_receipt').all()).toEqual([])
+  } finally {
+    db.close()
+  }
+  const restored = await client({ action: 'login', code, name: owner.actor.name, password: replacement })
+  expect(await restored.state()).not.toHaveProperty('feedSync')
+  const pulled = await restored.pull(1, 0, 2)
+  expect(pulled.feedSync?.rows).toEqual(receipt(1, 'unchanged'))
+  expect((await owner.state()).feedSync).toEqual(initial.feedSync)
 }, 15000)

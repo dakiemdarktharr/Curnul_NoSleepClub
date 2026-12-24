@@ -431,3 +431,7 @@ Khi chủ nhóm thao tác trên thành viên hợp lệ, thiếu một hoặc c�
 ## Đối chiếu kết quả theo hồ sơ
 
 Máy chủ chỉ trả tổng hợp automation cho chủ tổ chức khi hoàn thành đủ 90 quyết định hợp lệ và thử nghiệm chưa dừng. Không trả kết quả bot khi cấu hình thay đổi hoặc chưa chốt lô. Khi khôi phục, lịch sử bot thiếu an toàn chặn công bố điểm của lô.
+
+## Mốc 3 · Đối chiếu từng mã nguồn
+
+Chỉ chủ nhóm nhận feedSync.rows cho lần pullFeeds thành công gần nhất. Mỗi dòng có source, id, version, withdrawn, outcome, storedVersion và storedWithdrawn. Hai trường cuối phản ánh thời điểm nhập. Khi nhận bản cũ, trạng thái rút ở nguồn có thể khác bản lưu. Không cộng số đã rút như kết quả thứ năm vì đây là thuộc tính của phiên bản. Nếu chi tiết thiếu hoặc sai, không suy ra từng dòng từ bảng tổng.

@@ -1,12 +1,14 @@
 import type { DatabaseSync } from "node:sqlite";
 import {
   parseSample,
+  type FeedRow,
   type ImportStats,
   type Sample,
 } from "../shared/import.js";
 import type { Actor } from "../shared/work.js";
 import { inbox, intake } from "./intake.js";
 import { reconcile } from "./nominations.js";
+import { readFeedReceipt } from "./feedReceipt.js";
 
 const fields = new Set([
   "action",
@@ -98,10 +100,11 @@ export function importFeeds(
   // Validate both batches before staging. Preserve the manual import ceiling per page.
   const ticket = pages("ticket");
   const sop = pages("sop");
+  const rows: FeedRow[] = [];
   const stage = (batch: Sample[]) => {
     const total = { added: 0, updated: 0, unchanged: 0, older: 0 };
     for (const sample of batch) {
-      const result = intake(db, actor, { action: "import", ...sample });
+      const result = intake(db, actor, { action: "import", ...sample }, rows);
       if (!result) throw Error("INVALID_STATE");
       const { added, updated, unchanged, older } = stats(result);
       if (added + updated + unchanged + older !== sample.rows.length)
@@ -115,7 +118,7 @@ export function importFeeds(
   };
   const result = { ticket: stage(ticket), sop: stage(sop) };
   reconcile(db, actor);
-  return result;
+  return { summary: result, rows };
 }
 
 function stats(value: ImportStats) {
@@ -130,12 +133,12 @@ function stats(value: ImportStats) {
 }
 
 // A restored copy has its own sync history. Read beyond the visible audit page
-// and expose only the allowlisted summary from the latest successful pull.
+// and attach details only if they match the latest successful pull.
 export function latestFeedSync(db: DatabaseSync, actor: Actor) {
   if (actor.role !== "owner") return;
   const row = db
     .prepare(
-      "SELECT at,action,target FROM auth_log WHERE action IN ('pullFeeds','restore') ORDER BY rowid DESC LIMIT 1",
+      "SELECT rowid AS log_id,at,action,target FROM auth_log WHERE action IN ('pullFeeds','restore') ORDER BY rowid DESC LIMIT 1",
     )
     .get();
   if (row?.action !== "pullFeeds") return;
@@ -143,11 +146,13 @@ export function latestFeedSync(db: DatabaseSync, actor: Actor) {
     const { release, ticket, sop } = JSON.parse(String(row.target));
     if (release !== 1 && release !== 2 && release !== 3 && release !== 4)
       return;
+    const summary = { ticket: stats(ticket), sop: stats(sop) };
+    const rows = readFeedReceipt(db, Number(row.log_id), release, summary);
     return {
       release: release as 1 | 2 | 3 | 4,
       at: String(row.at),
-      ticket: stats(ticket),
-      sop: stats(sop),
+      ...summary,
+      ...(rows && { rows }),
     };
   } catch {
     return;

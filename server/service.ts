@@ -25,6 +25,7 @@ import {
   importFeeds,
   latestFeedSync,
 } from "./feedSync.js";
+import { saveFeedReceipt } from "./feedReceipt.js";
 import {
   beginTotp,
   clearPending,
@@ -183,12 +184,10 @@ function init(db: DatabaseSync, org: string, code: string) {
   initWork(db);
 }
 function log(db: DatabaseSync, actor: string, action: string, target: string) {
-  db.prepare("INSERT INTO auth_log VALUES (?,?,?,?)").run(
-    new Date().toISOString(),
-    actor,
-    action,
-    target,
-  );
+  const result = db
+    .prepare("INSERT INTO auth_log VALUES (?,?,?,?)")
+    .run(new Date().toISOString(), actor, action, target);
+  return Number(result.lastInsertRowid);
 }
 export const lifetime = 12 * 60 * 60;
 function allowedAI(code: string) {
@@ -854,8 +853,14 @@ export async function execute(
       if (a === "pullFeeds") {
         const release = checkPull(db, user, input);
         if (!fetched) return fail("PROVIDER_ERROR");
-        const summary = importFeeds(db, user, fetched, release);
-        log(db, user.name, a, JSON.stringify({ release, ...summary }));
+        const { summary, rows } = importFeeds(db, user, fetched, release);
+        const logId = log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ release, ...summary }),
+        );
+        saveFeedReceipt(db, logId, release, summary, rows);
       } else if (
         [
           "nominate",

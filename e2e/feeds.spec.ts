@@ -98,6 +98,26 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   await expect(
     results.getByRole('row', { name: /Older ignored/ }).getByRole('cell'),
   ).toHaveText(['1', '1'])
+  const receipt = page.locator('.fr-versions')
+  const versions = receipt.getByRole('table')
+  const showVersions = async () => {
+    if (!(await versions.isVisible())) await receipt.locator('summary').click()
+  }
+  await showVersions()
+  const filter = receipt.getByLabel('Import outcome')
+  const byId = receipt.getByRole('searchbox')
+  const rowFor = (id: string) =>
+    versions.getByRole('row').filter({ hasText: id })
+  await expect(versions.locator('tbody tr')).toHaveCount(6)
+  await filter.selectOption('older')
+  await expect(versions.locator('tbody tr')).toHaveCount(2)
+  await expect(rowFor('DEMO-T-801').getByRole('cell')).toHaveText(['v1', 'v2'])
+  await byId.fill('demo-s-802')
+  await expect(versions.locator('tbody tr')).toHaveCount(1)
+  await receipt.getByLabel('Import source').selectOption('ticket')
+  await expect(receipt.getByText('No matching records')).toBeVisible()
+  await button('Clear filters').click()
+  await expect(versions.locator('tbody tr')).toHaveCount(6)
   await fit()
   const withdrawn = (await pull(3)).workspace
   expect(withdrawn.inbox.pending).toHaveLength(6)
@@ -110,6 +130,14 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   await fit()
   expect((await pull(3)).workspace.inbox).toEqual(withdrawn.inbox)
   expect((await pull(2)).workspace.inbox).toEqual(withdrawn.inbox)
+  await showVersions()
+  await filter.selectOption('withdrawn')
+  await expect(versions.locator('tbody tr')).toHaveCount(2)
+  await expect(rowFor('DEMO-T-801').getByRole('cell')).toHaveText([
+    'v2',
+    'v3Withdrawn',
+  ])
+  await expect(rowFor('DEMO-T-801')).toContainText('Older ignored')
   if (outage) {
     let writes = 0
     await page.route('**/api/workspace', async (route) => {
@@ -166,7 +194,28 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   await expect(page.locator('option[value="DEMO-T-801"]')).toHaveCount(0)
   await expect(page.locator('option[value="DEMO-S-802"]')).toHaveCount(0)
   await fit()
+  await showVersions()
+  await expect(versions.locator('tbody tr')).toHaveCount(48)
+  await expect(rowFor('DEMO-S-802').getByRole('cell')).toHaveText([
+    'v3Withdrawn',
+    'v3Withdrawn',
+  ])
+  await filter.selectOption('added')
+  await receipt.getByLabel('Import source').selectOption('sop')
+  await expect(versions.locator('tbody tr')).toHaveCount(20)
+  for (const width of [320, 375, 1220]) {
+    await page.setViewportSize({ width, height: 780 })
+    await fit()
+    expect(
+      await receipt
+        .locator('.fr-viewport')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+  }
+  await page.setViewportSize({ width: 375, height: 740 })
   const repeated = (await pull(4)).workspace
+  await showVersions()
+  await expect(versions.locator('tbody tr')).toHaveCount(48)
   expect(repeated.inbox).toEqual(paged.inbox)
   for (const source of ['ticket', 'sop'])
     expect(repeated.feedSync[source]).toEqual({
@@ -193,6 +242,10 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   page.once('dialog', (d) => d.accept())
   const local = await submit('Import JSON', 'import')
   expect(local.workspace.inbox.withdrawn).toHaveLength(3)
+  await showVersions()
+  await filter.selectOption('withdrawn')
+  await expect(versions.locator('tbody tr')).toHaveCount(2)
+  await expect(rowFor('DEMO-T-803')).toHaveCount(0)
   await fit()
   await call({
     action: 'logout',

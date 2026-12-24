@@ -1,4 +1,4 @@
-import type { ImportStats } from "./import";
+import type { FeedRow, ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential, WorkRole } from "./work";
 export type SlotReply = {
   item: string;
@@ -53,6 +53,7 @@ export interface WorkspaceData extends WorkSnapshot {
     at: string;
     ticket: ImportStats;
     sop: ImportStats;
+    rows?: FeedRow[];
   };
   projects: {
     id: string;

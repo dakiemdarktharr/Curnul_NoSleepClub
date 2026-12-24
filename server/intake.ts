@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
+import type { FeedRow } from '../shared/import.js'
 import type { Actor } from '../shared/work.js'
 
 type Source = 'ticket' | 'sop'
@@ -219,6 +220,7 @@ function stage(
   actor: Actor,
   source: Source,
   rows: unknown,
+  receipt?: FeedRow[],
 ): IntakeStats {
   if (!Array.isArray(rows)) throw Error('INVALID_INPUT')
   const stats = { added: 0, updated: 0, unchanged: 0, older: 0 }
@@ -245,14 +247,19 @@ function stage(
   for (const row of rows) {
     const { id, title, version } = storedRow(row)
     const prior = find.get(source, id)
+    let outcome: keyof IntakeStats
+    let storedVersion = version
+    let storedWithdrawn = title === ''
     if (!prior) {
       add.run(source, id, title, version)
-      stats.added++
+      outcome = 'added'
     } else if (version < Number(prior.version)) {
-      stats.older++
+      outcome = 'older'
+      storedVersion = Number(prior.version)
+      storedWithdrawn = prior.title === ''
     } else if (version === prior.version) {
       if (title !== prior.title) throw Error('CONFLICT')
-      stats.unchanged++
+      outcome = 'unchanged'
     } else {
       const pair = linked.get(id)
       archive.run(
@@ -272,8 +279,18 @@ function stage(
       )
       if (pair) remove.run(pair.link_id)
       update.run(title, version, source, id)
-      stats.updated++
+      outcome = 'updated'
     }
+    stats[outcome]++
+    receipt?.push({
+      source,
+      id,
+      version,
+      withdrawn: title === '',
+      outcome,
+      storedVersion,
+      storedWithdrawn,
+    })
   }
   if (stats.added) {
     const imported = db
@@ -367,6 +384,7 @@ export function intake(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  receipt?: FeedRow[],
 ): IntakeStats | void {
   if (actor.role !== 'owner') throw Error('FORBIDDEN')
   const { action, source, reverse, edition = 1 } = input
@@ -376,7 +394,8 @@ export function intake(
     ensureSchema(db)
     if (action === 'sync' || action === 'import') {
       if (source !== 'ticket' && source !== 'sop') throw Error('INVALID_INPUT')
-      if (action === 'import') stats = stage(db, actor, source, input.rows)
+      if (action === 'import')
+        stats = stage(db, actor, source, input.rows, receipt)
       else {
         if (
           (edition !== 1 && edition !== 2) ||

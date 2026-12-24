@@ -205,3 +205,7 @@ Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tả
 ## Đối chiếu kết quả theo hồ sơ
 
 Đã có biểu đồ luồng và bảng đối chiếu nghiệp vụ × vai trò ở trang Thành viên của demo. Mốc 4 đã có phép so sánh theo từng ca giả lập. Còn thiếu kết quả thử nghiệm người thật và tích hợp VNPT được xác nhận.
+
+## Mốc 3 · Đối chiếu từng mã nguồn
+
+Mốc 3 có thể đối chiếu từng mã của hai nguồn mẫu sau lần lấy thành công gần nhất. Thử rút nguồn rồi phát lại bản cũ và ngắt ở trang cuối. Vẫn cần đơn vị xác nhận số liệu với hai hệ thống thử riêng, quy trình khôi phục và người chịu trách nhiệm khi có sai lệch.

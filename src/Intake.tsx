@@ -1,4 +1,5 @@
 import "./feedReceipt.css";
+import { FeedVersions, outcomeNames } from "./FeedVersions";
 import { useId, useRef, useState } from "react";
 import { privacyFindings, type PrivacyKind } from "../shared/privacy";
 import { PrivacyWarning } from "./Privacy";
@@ -165,14 +166,7 @@ function GitHubSamples({
                   <tr key={key}>
                     <th scope="row">
                       <i data-stat={key} />
-                      {
-                        {
-                          added: t("Added", "Thêm mới"),
-                          updated: t("Updated", "Cập nhật"),
-                          unchanged: t("Unchanged", "Giữ nguyên"),
-                          older: t("Older ignored", "Bỏ qua bản cũ"),
-                        }[key]
-                      }
+                      {outcomeNames[key][+vi]}
                     </th>
                     <td>{feedSync.ticket[key]}</td>
                     <td>{feedSync.sop[key]}</td>
@@ -182,6 +176,9 @@ function GitHubSamples({
             </tbody>
           </table>
         </div>
+      )}
+      {feedSync?.rows && (
+        <FeedVersions key={feedSync.at} vi={vi} rows={feedSync.rows} />
       )}
       <details>
         <summary>{t("Sources and replay", "Nguồn và cách nhập lại")}</summary>

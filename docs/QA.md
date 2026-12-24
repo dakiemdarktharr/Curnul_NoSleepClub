@@ -338,3 +338,7 @@ Kiểm tra e2e/api.spec.ts với cả sáu tổ hợp thiếu dữ liệu đối
 ## Đối chiếu kết quả theo hồ sơ
 
 Bài smoke kiểm tra tổng luồng, từng ô hàng đầu, lọc thành viên và màn hình 320 px. Bài trials so khớp ma trận bất đối xứng với kết quả từng ca giả lập, kiểm tra mẫu số 0 hiển thị dấu gạch ngang và giữ nguyên mốc so sánh khi thêm bot. Bài dr kiểm tra khôi phục lịch sử có câu trả lời thiếu an toàn.
+
+## Mốc 3 · Đối chiếu từng mã nguồn
+
+Chạy tests/feedSync.test.ts và e2e/feeds.spec.ts. So sánh từng mã trước và sau phát lại với tổng bốn nhóm. Kiểm tra lọc rỗng, bỏ lọc, tải lại, bản 4 đủ 48 mã, lỗi trang cuối giữ nguyên lần lấy trước và nhập JSON sau đó không sửa kết quả cũ. Kiểm tra quyền khi đổi vai trò, khôi phục và bản dữ liệu cũ chưa có chi tiết.

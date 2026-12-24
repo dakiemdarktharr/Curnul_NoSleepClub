@@ -14,6 +14,16 @@ export type ImportStats = {
   older: number;
 };
 
+export type FeedRow = {
+  source: Sample["source"];
+  id: string;
+  version: number;
+  withdrawn: boolean;
+  outcome: keyof ImportStats;
+  storedVersion: number;
+  storedWithdrawn: boolean;
+};
+
 function invalid(): never {
   throw Error("INVALID_INPUT");
 }

@@ -211,3 +211,7 @@ Giao diện chủ nhóm gửi expectedRole và expectedAccess khi gọi setRole 
 ## Đối chiếu kết quả theo hồ sơ
 
 Mỗi hồ sơ đóng góp một ô cho từng cặp luật và phương pháp. Đúng đòi hỏi khớp cả quyết định lẫn điều khoản. Kết luận thiếu căn cứ hoặc sai điều khoản tính là sai. Lỗi gọi hoặc không kết luận tính là chuyển người duyệt. Số thay đổi bỏ sót gồm cả thay đổi chuyển người duyệt. Điểm tự động được tách khỏi thời gian và quyết định của người dùng.
+
+## Mốc 3 · Đối chiếu từng mã nguồn
+
+Ghi kết quả so phiên bản ngay khi xử lý từng dòng trong cùng giao dịch với cả hai nguồn, xử lý liên kết và nhật ký thành công. Chỉ lưu một bảng đối chiếu gần nhất, gắn với dòng nhật ký thay vì dựa vào thời gian. Không ghi tiêu đề vào bảng đối chiếu hoặc danh sách mã vào nhật ký lấy mẫu. Không kế thừa bảng đối chiếu khi khôi phục.

@@ -213,3 +213,7 @@ Trước khi triển khai, cập nhật các ứng dụng gọi setRole và remo
 ## Đối chiếu kết quả theo hồ sơ
 
 Mở Thành viên trong demo để chọn nghiệp vụ, vai trò hoặc lọc một người. Bảng dùng cùng dữ liệu đã xác minh với biểu đồ. Trong Đánh giá SOP, chủ tổ chức mở phần so sánh có tính giờ sau 90 quyết định để xem ma trận tự động. Hàng là luật, cột là phương pháp đã chọn. Hai tập phát triển và đánh giá hiển thị riêng.
+
+## Mốc 3 · Đối chiếu từng mã nguồn
+
+Trong Nhập dữ liệu mẫu, lấy bản 3 rồi bản 2. Mở Phiên bản lúc nhập, chọn Đã rút khi lưu. DEMO-T-801 và DEMO-S-802 nhận v2 nhưng giữ v3 đã rút. Tìm theo một phần mã hoặc lọc riêng SOP. Kết quả phản ánh lúc lấy mẫu. Những lần nhập tệp sau đó có thể làm trạng thái hiện tại thay đổi.
