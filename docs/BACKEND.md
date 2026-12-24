@@ -524,3 +524,9 @@ Bộ quy tắc dùng chung nhận diện thêm refresh_token, biến môi trư�
 ## K06 · Đo báo nhầm và bỏ sót
 
 Quy tắc chung cho máy chủ và trình duyệt bổ sung tài khoản thụ hưởng, PIN, OTP có lời dẫn, mật khẩu tạm, nhãn hạn chế và đường dẫn riêng. Số giống điện thoại được gắn nhãn điện thoại, có thể thêm định danh khi có nhãn rõ. Mã công việc dài vẫn có thể bị chặn. Không bỏ kiểm tra chỉ vì có tiền tố mã phiếu.
+
+## K06 · Rà phiên bản lưu trên máy chủ
+
+Chỉ nhận `revisionPrivacy` kèm actorId và sessionTag khớp phiên chủ nhóm đang hoạt động. Từ chối mọi trường khác, kể cả danh sách phiếu. Máy chủ dùng phạm vi phiếu của chính phiên đó. Phản hồi gồm workspace thông thường và revisionPrivacy chỉ có số liệu. Trường bổ sung không có nội dung phiên bản cũ, tên người, mã phiếu hay đoạn trích. Truy vấn state thông thường không trả báo cáo.
+
+Nếu lịch cũ cần sửa thì trả STALE_VERSION. Tải lại bằng state để xử lý lịch trước khi rà. Báo cáo không tự cấp quyền, sửa phiếu, thu hồi chứng nhận hay xóa lịch sử.

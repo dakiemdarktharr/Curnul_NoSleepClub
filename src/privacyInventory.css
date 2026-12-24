@@ -41,3 +41,60 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.revision-check {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #81797540;
+}
+.ws .revision-check button {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+}
+.revision-summary dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 8px;
+  margin: 12px 0 8px;
+}
+.revision-summary dl div {
+  background: #d8ceff;
+  color: #181420;
+  border-radius: 16px 16px 16px 3px;
+  padding: 16px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.revision-summary dl div + div {
+  background: #ffdfbf;
+}
+.revision-summary dd {
+  margin: 12px 0 0;
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: -0.05em;
+  font-weight: 450;
+}
+.revision-summary strong {
+  display: block;
+  margin-top: 12px;
+}
+.revision-summary ul {
+  padding: 0;
+  list-style: none;
+}
+.revision-summary li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(45px, 1fr) 3ch;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.revision-summary meter {
+  width: 100%;
+  min-width: 0;
+}
+.revision-summary b {
+  text-align: right;
+}

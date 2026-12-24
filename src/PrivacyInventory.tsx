@@ -4,6 +4,8 @@ import {
   privacyInventory,
   type PrivacyField,
 } from "../shared/privacyInventory";
+import type { RevisionPrivacy } from "../shared/revisionPrivacy";
+import type { PrivacyKind } from "../shared/privacy";
 import type { Item } from "../shared/work";
 import { categories } from "./Privacy";
 import "./privacyInventory.css";
@@ -22,7 +24,13 @@ export default function PrivacyInventory({
   items,
   vi,
   onOpen,
+  scan,
+  report,
+  busy,
 }: {
+  scan?: () => void;
+  report?: RevisionPrivacy;
+  busy: boolean;
   items: Item[];
   vi: boolean;
   onOpen: (id: string) => void;
@@ -63,6 +71,80 @@ export default function PrivacyInventory({
               "Chỉ rà trường hiện tại và lịch sử hiển thị. Chưa rà nội dung các phiên bản cũ.",
             )}
           </small>
+          {scan && (
+            <section className="revision-check">
+              <button
+                className="btn"
+                type="button"
+                disabled={busy}
+                onClick={scan}
+              >
+                {t(
+                  "Scan saved versions on server",
+                  "Rà phiên bản lưu trên máy chủ",
+                )}
+              </button>
+              {report && (
+                <div role="status" className="revision-summary">
+                  {report.unreadable > 0 && (
+                    <strong className="ws-error">
+                      {t("Incomplete scan", "Chưa rà đủ")} · {report.unreadable}{" "}
+                      {t(
+                        "missing or unreadable",
+                        "bản thiếu hoặc không đọc được",
+                      )}
+                    </strong>
+                  )}
+                  <dl>
+                    <div>
+                      <dt>{t("Flagged records", "Phiếu có cảnh báo")}</dt>
+                      <dd>
+                        {report.flaggedRecords} / {report.records}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>
+                        {t(
+                          "Flagged versions / scanned",
+                          "Bản có cảnh báo / đã rà",
+                        )}
+                      </dt>
+                      <dd>
+                        {report.flaggedRevisions} / {report.revisions}
+                      </dd>
+                    </div>
+                  </dl>
+                  <small>
+                    {t(
+                      "Saved versions include the latest snapshot. One version may trigger several categories.",
+                      "Tính cả bản lưu mới nhất. Một bản có thể có nhiều loại cảnh báo.",
+                    )}
+                  </small>
+                  {report.flaggedRevisions > 0 && (
+                    <ul>
+                      {(Object.keys(categories) as PrivacyKind[]).map(
+                        (kind) => {
+                          const count = report.categories[kind];
+                          return count > 0 ? (
+                            <li key={kind}>
+                              <span>{categories[kind][+vi]}</span>
+                              <meter
+                                min={0}
+                                max={report.revisions}
+                                value={count}
+                                aria-label={categories[kind][+vi]}
+                              />
+                              <b>{count}</b>
+                            </li>
+                          ) : null;
+                        },
+                      )}
+                    </ul>
+                  )}
+                </div>
+              )}
+            </section>
+          )}
           {matches.map(({ id, fields }) => (
             <div className="privacy-hit" key={id}>
               <button type="button" className="btn" onClick={() => onOpen(id)}>

@@ -193,14 +193,28 @@ test('Local inventory deduplicates a legacy record and drops stale findings on r
     evidence: 'Checked a rule',
     requestId: randomUUID(),
   })
+  let failScan = false
+  let simulateGap = false
   let legacy = true
   const marker = 'demo@example.invalid'
   const sends: string[] = []
   await page.route('**/api/workspace', async (route) => {
     const req = route.request()
+    if (failScan && req.postDataJSON().action === 'revisionPrivacy')
+      return route.fulfill({
+        status: 503,
+        json: { ok: false, error: 'UNAVAILABLE' },
+      })
     sends.push(req.postData() ?? '')
     const response = await route.fetch()
     const json = await response.json()
+    if (simulateGap && json.workspace?.revisionPrivacy) {
+      const saved = json.workspace.revisionPrivacy
+      saved.unreadable = 1
+      saved.flaggedRecords = 1
+      saved.flaggedRevisions = 1
+      saved.categories.privateLink = 1
+    }
     if (legacy && json.workspace?.items?.length) {
       const item = json.workspace.items[0]
       item.evidence = marker
@@ -232,5 +246,30 @@ test('Local inventory deduplicates a legacy record and drops stale findings on r
   await expect(report).toHaveCount(1)
   await expect(report.locator('strong')).toHaveText('0 / 1')
   await expect(report.locator('.privacy-hit')).toHaveCount(0)
+  const scan = report.getByRole('button', {
+    name: 'Scan saved versions on server',
+  })
+  const saved = report.locator('.revision-summary')
+  await scan.click()
+  await expect(saved.locator('dd')).toHaveText(['0 / 1', '0 / 1'])
+  const submitted = JSON.parse(sends.at(-1)!)
+  expect(submitted).toEqual({ action: 'revisionPrivacy', ...owner })
+  simulateGap = true
+  await scan.click()
+  await expect(saved).toContainText('Incomplete scan')
+  await expect(saved.locator('dd')).toHaveText(['1 / 1', '1 / 1'])
+  await expect(saved.locator('li')).toContainText('private link')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(saved).toHaveCount(0)
+  simulateGap = false
+  await scan.click()
+  await expect(saved.locator('dd')).toHaveText(['0 / 1', '0 / 1'])
+  failScan = true
+  await scan.click()
+  await expect(saved).toHaveCount(0)
+  await expect(page.getByText(/Server unavailable/)).toBeVisible()
   expect(sends.join('')).not.toContain(marker)
 })

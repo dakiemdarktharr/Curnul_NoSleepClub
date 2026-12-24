@@ -281,3 +281,7 @@ Mở danh sách phiếu trong Workspace, chọn “Rà dữ liệu nhạy cảm 
 ## K06 · Đo báo nhầm và bỏ sót
 
 Chạy `npm run evaluate:privacy` trên Node 24. Lệnh chỉ đọc ba bộ giả đã khóa, kiểm tra SHA-256 sau chuẩn hóa xuống dòng, từ chối câu trùng và chỉ in số liệu tổng hợp. Xem [phép đo](QA.md#k06--đo-báo-nhầm-và-bỏ-sót). Giữ nguyên bộ cũ và bản lưu bench/privacy-first-validation.ts khi nâng cấp. Bản lưu chỉ dùng tái hiện lần đo đầu tiên, ứng dụng dùng shared/privacy.ts.
+
+## K06 · Rà phiên bản lưu trên máy chủ
+
+Trong Workspace có phiếu, mở “Rà dữ liệu nhạy cảm trên phiếu hiển thị”. Chủ nhóm chọn “Rà phiên bản lưu trên máy chủ”. Nếu có cảnh báo thiếu bản, không diễn giải số 0 là đã rà đủ. Báo cáo là ảnh chụp tại lần yêu cầu. Sau khi tải lại, bấm rà lại khi cần. Kết quả gộp theo nhóm, chưa xác định từng phiếu cũ để xử lý. Không thêm văn bản phiên bản cũ vào phản hồi.

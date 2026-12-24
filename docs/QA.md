@@ -450,3 +450,7 @@ node --input-type=module -e "import {privacyFindings} from './bench/privacy-firs
 ```
 
 Bản thử lưu theo SHA-256 của UTF-8 xuống dòng LF là `6ab956a4a9291e207308f1f2e29ccbd74c6b17819519f5c134dc768031a3a78a`. Kiểm thử tests/privacyBenchmark.test.ts chặn tăng số bỏ sót, tăng báo nhầm hoặc giảm số câu đúng toàn bộ trên từng bộ. Các ngưỡng này là mốc hồi quy, chưa phải tiêu chuẩn phát hành.
+
+## K06 · Rà phiên bản lưu trên máy chủ
+
+Chạy tests/revisionPrivacy.test.ts, tests/simulateSop.test.ts và e2e/privacy.spec.ts. Kiểm tra quyền ba vai trò ngoài chủ nhóm, đăng xuất, sai ràng buộc phiên, đầu vào thừa, nội dung cũ bị thay thế, trùng phiên bản, bản thiếu và bản hỏng. Ba phiếu có năm bản hợp lệ cho kết quả hai phiếu và ba bản có cảnh báo. Kiểm tra byte SQLite trước và sau khi rà, kể cả lịch cũ cần sửa. Trình duyệt thử lệnh thật trên một phiếu sạch và mô phỏng phản hồi thiếu dữ liệu cùng lỗi máy chủ, kiểm tra xóa báo cáo cũ và chiều rộng 320 px.

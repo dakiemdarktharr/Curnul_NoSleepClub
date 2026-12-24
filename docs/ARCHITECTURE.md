@@ -279,3 +279,9 @@ Sau COMMIT cục bộ, tiến trình đọc một ảnh nhất quán của work_
 ## K06 · Rà phiếu đang hiển thị
 
 PrivacyInventory dùng cùng tập records với danh sách phiếu đã lọc quyền, loại vai trò chỉ xem. Khi mở, giao diện tính lại từ dữ liệu hiện tại. Báo cáo không ghi vào bộ nhớ lâu dài, không gửi yêu cầu mạng và không thêm trường vào API. Phần lịch sử chỉ gồm tên người thao tác và ghi chú máy chủ đã trả về. Không nạp nội dung revision. Việc rà trên trình duyệt không thay thế kiểm tra tại máy chủ.
+
+## K06 · Rà phiên bản lưu trên máy chủ
+
+[revisionPrivacy.ts](../server/revisionPrivacy.ts) duyệt work_history theo item và seq, kiểm tra mã phiếu, tác giả, phiên bản, kiểu của sáu trường văn bản. create, revise, expireEvidence và restore cần bản lưu. dependencyReopen có thể tăng phiên bản mà không lưu lại nội dung. Tính một lần mỗi loại cảnh báo trên một bản, một lần mỗi phiếu có cảnh báo. Số bản đã rà gồm cả bản lưu mới nhất, không bao gồm bản thiếu hoặc sai cấu trúc. Đếm riêng khoảng trống, bản thiếu, trùng hoặc sai định dạng phát hiện được. Giả định bản ghi hiện hành và luồng sự kiện đọc được. Nếu mất phiếu hoặc cả nguồn, phép rà này không xác minh được tính đầy đủ.
+
+Lệnh dùng cùng giao dịch đọc và phạm vi phiếu với trạng thái nhóm. Chỉ chạy khi chủ nhóm yêu cầu. Chi phí tăng theo tổng độ dài văn bản và số phiên bản. Không gửi nội dung đến VNPT hay dịch vụ bên ngoài.

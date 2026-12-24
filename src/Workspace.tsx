@@ -433,6 +433,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       )
         action = comparisonOpen.current ? "trialState" : activePanel.current;
       lock.current = true;
+      // Never keep stale counts visible while a repeat scan is pending or fails.
+      if (action === "revisionPrivacy")
+        setData((previous) =>
+          previous?.revisionPrivacy
+            ? { ...previous, revisionPrivacy: undefined }
+            : previous,
+        );
       setBusy(true);
       setError("");
       setFeedback("");
@@ -2453,6 +2460,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           <PrivacyInventory
                             key={"privacy-" + data.sessionTag}
                             items={records}
+                            scan={
+                              owner
+                                ? () => void request("revisionPrivacy")
+                                : undefined
+                            }
+                            report={owner ? data.revisionPrivacy : undefined}
+                            busy={busy}
                             vi={vi}
                             onOpen={openRecord}
                           />

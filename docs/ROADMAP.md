@@ -88,7 +88,7 @@ Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ độ
 
 ## Cảnh báo nội dung nhạy cảm
 
-K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cùng kiểm tra tên trên đường chia sẻ và xuất chứng nhận. Chưa có bộ kín do người khác gắn nhãn, đánh giá tên riêng theo ngữ cảnh, kiểm kê toàn bộ phiên bản lưu trữ hoặc thử AI trên nguồn được cấp phép. Cần đo cả báo nhầm lẫn bỏ sót trước khi nghiệm thu.
+K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cùng kiểm tra tên trên đường chia sẻ và xuất chứng nhận. Chưa có bộ kín do người khác gắn nhãn, đánh giá tên riêng theo ngữ cảnh, đối chiếu độ đầy đủ với nguồn độc lập hoặc thử AI trên nguồn được cấp phép. Cần đo cả báo nhầm lẫn bỏ sót trước khi nghiệm thu.
 
 ## Mốc 5 · Điều kiện trước khi chạy song song
 
@@ -268,8 +268,12 @@ Mốc 3 đã có đối chiếu phiên bản hộp thư hiện tại với 48 d�
 
 ## K06 · Rà phiếu đang hiển thị
 
-Người dùng đã có thể rà phiếu được phép xem ngay trên trình duyệt và mở từng phiếu có cảnh báo. Báo cáo dùng quy tắc cục bộ. Phạm vi còn thiếu gồm văn bản phiên bản cũ trong kho, đánh giá báo nhầm và bỏ sót trên bộ kín, kiểm thử AI được cấp quyền.
+Người dùng đã có thể rà phiếu được phép xem ngay trên trình duyệt và mở từng phiếu có cảnh báo. Báo cáo dùng quy tắc cục bộ. Chủ nhóm có thể yêu cầu máy chủ rà các bản nội dung đã lưu. Còn cần đánh giá báo nhầm và bỏ sót trên bộ kín, kiểm thử AI được cấp quyền.
 
 ## K06 · Đo báo nhầm và bỏ sót
 
 Ba bộ 86, 60 và 72 câu giả lập đã công khai để kiểm thử hồi quy. Lần đầu đo trên bộ 72 câu, bản thử phát hiện 46/48 câu nhạy cảm và báo nhầm 1/24 câu sạch. Kết quả sau sửa không được dùng làm bằng chứng độc lập. Còn cần người độc lập gắn nhãn bộ mới, thống nhất cách xử lý dữ liệu mơ hồ và đo chi phí báo nhầm trước khi thử với đơn vị.
+
+## K06 · Rà phiên bản lưu trên máy chủ
+
+Đã bổ sung báo cáo phiên bản lưu cho chủ nhóm. Kiểm tra trên SQLite giả lập có nội dung đã bị thay thế, bản khôi phục, khoảng trống và sự kiện bất thường. Còn cần quy trình xử lý phát hiện với người phụ trách, bộ nhãn độc lập và đo độ trễ khi gần giới hạn dung lượng. Chưa cho phép dùng dữ liệu doanh nghiệp.

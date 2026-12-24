@@ -249,6 +249,8 @@ it('simulates both thresholds over shared capacity without persisting assignment
     'STALE_VERSION',
   )
   expect((await readFile(path)).equals(stale)).toBe(true)
+  await expect(owner.call('revisionPrivacy')).rejects.toThrow('STALE_VERSION')
+  expect((await readFile(path)).equals(stale)).toBe(true)
   expect((await owner.call('state')).slots).toEqual([])
   const repaired = (await owner.call('simulateSop', rules)).sopPlan!
   expect(repaired.after.assignments.map((r) => r.id)).toEqual([ticket])

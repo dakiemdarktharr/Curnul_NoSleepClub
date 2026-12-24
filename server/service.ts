@@ -18,6 +18,7 @@ import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { readCosts, readCostHistory, saveCosts } from "./costs.js";
 import { recognition } from "./recognition.js";
+import { revisionPrivacy } from "./revisionPrivacy.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
 import { projectSopQueue } from "./authority.js";
@@ -595,6 +596,21 @@ export async function execute(
         return fail("UNAUTHORIZED");
       }
       if (a !== "state") checkBinding(user, cookie, input);
+      if (a === "revisionPrivacy") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        if (
+          Object.keys(input).some(
+            (key) => !["action", "actorId", "sessionTag"].includes(key),
+          )
+        )
+          return fail("INVALID_INPUT");
+        // Preserve the stored evidence until the ordinary state refresh repairs it.
+        if (staleApprovals(db).size || blockedHolds(db).length)
+          return fail("STALE_VERSION");
+        const workspace = view(db, user, code, cookie);
+        workspace.revisionPrivacy = revisionPrivacy(db, user, workspace.items);
+        return { body: { ok: true, workspace } };
+      }
       if (a === "simulateSop") {
         if (user.role !== "owner") return fail("FORBIDDEN");
         const rules = simulationRules(input);
