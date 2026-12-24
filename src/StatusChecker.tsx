@@ -151,7 +151,7 @@ export function StatusChecker({
   return (
     <section className="panel ws-box ws-stack">
       <h2>{t("Check shared status", "Kiểm tra chia sẻ")}</h2>
-      <label>
+      <label hidden={!!pass} style={pass ? { display: "none" } : undefined}>
         {t("Signed 7-day pass", "Thẻ 7 ngày đã ký")}
         <input
           ref={input}
