@@ -1,0 +1,49 @@
+.ws .feed-receipt {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+  margin-top: 12px;
+  color: #201f20;
+}
+.feed-receipt :is(th, td) {
+  border-bottom: 1px solid #201f2026;
+  padding: 6px 3px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 550;
+}
+.feed-receipt th:first-child {
+  width: 46%;
+  text-align: left;
+}
+.feed-receipt td {
+  font-size: 20px;
+  letter-spacing: -0.04em;
+}
+.fr-strip {
+  display: flex;
+  height: 16px;
+  margin: 6px auto 0;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.feed-receipt th[scope="row"] i {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border-radius: 3px;
+}
+.feed-receipt [data-stat="added"] {
+  background: #ff753e;
+}
+.feed-receipt [data-stat="updated"] {
+  background: #28242c;
+}
+.feed-receipt [data-stat="unchanged"] {
+  background: #ac97fc;
+}
+.feed-receipt [data-stat="older"] {
+  background: repeating-linear-gradient(120deg, #dfdfce 0 3px, #666257 3px 5px);
+}

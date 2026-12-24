@@ -675,7 +675,7 @@ export async function execute(
       if (a === "pullFeeds") {
         const release = checkPull(db, user, input);
         if (!fetched) return fail("PROVIDER_ERROR");
-        const summary = importFeeds(db, user, fetched);
+        const summary = importFeeds(db, user, fetched, release);
         log(db, user.name, a, JSON.stringify({ release, ...summary }));
       } else if (
         [

@@ -8,6 +8,7 @@ const fixture = (url: string) =>
   readFileSync(url.slice(root.length), 'utf8').replaceAll('\r\n', '\n')
 afterEach(() => {
   vi.unstubAllGlobals()
+  vi.restoreAllMocks()
 })
 
 it.each([1, 2, 3] as const)(
@@ -38,7 +39,7 @@ it.each([1, 2, 3] as const)(
 it('rejects unknown release without making a request', async () => {
   const fetch = vi.fn()
   vi.stubGlobal('fetch', fetch)
-  await expect(fetchFeeds(4 as 1)).rejects.toThrow('INVALID_INPUT')
+  await expect(fetchFeeds(5 as 1)).rejects.toThrow('INVALID_INPUT')
   expect(fetch).not.toHaveBeenCalled()
 })
 it.each([
@@ -70,4 +71,106 @@ it.each([
   await expect(fetchFeeds(1)).rejects.toThrow(/^FEED_UNAVAILABLE$/)
   expect(signals).toHaveLength(2)
   expect(signals.every((s) => s.aborted)).toBe(true)
+})
+const v4root =
+  'https://raw.githubusercontent.com/dakiemdarktharr/Curnul_NoSleepClub/26b0f1086378f1c178368a7a20a77842ae2e2ed3/samples/feeds/v4/'
+const urls = ['ticket-1.json', 'ticket-2.json', 'sop-1.json', 'sop-2.json'].map(
+  (file) => v4root + file,
+)
+it('starts all pinned pages together and returns them in order even when completed backwards', async () => {
+  const requests = new Map<string, (response: Response) => void>()
+  const signals = new Set<AbortSignal>()
+  const timeout = vi.spyOn(AbortSignal, 'timeout')
+  vi.stubGlobal('fetch', (url: string, options: RequestInit) => {
+    expect(options).toEqual({
+      signal: expect.any(AbortSignal),
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    })
+    signals.add(options.signal!)
+    return new Promise<Response>((resolve) => requests.set(url, resolve))
+  })
+  const result = fetchFeeds(4)
+  expect([...requests.keys()]).toEqual(urls)
+  expect(signals.size).toBe(1)
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(7000)
+  for (const url of [...urls].reverse())
+    requests.get(url)!(new Response(fixture(url)))
+  const feeds = await result
+  for (const source of ['ticket', 'sop'] as const) {
+    const pages = feeds[source]
+    expect(pages).toHaveLength(2)
+    expect(pages.map((p) => p.source)).toEqual([source, source])
+    expect(pages.map((p) => p.rows.length)).toEqual([12, 12])
+    expect(pages.flatMap((p) => p.rows.map((row) => row.id))).toEqual(
+      Array.from(
+        { length: 24 },
+        (_, i) => 'DEMO-' + (source === 'ticket' ? 'T' : 'S') + '-' + (801 + i),
+      ),
+    )
+  }
+})
+
+it.each([
+  'missing',
+  'swapped',
+  'wrong source',
+  'tampered',
+  'oversize',
+  'truncated',
+  'redirect',
+  'timeout',
+])('rejects the complete paginated batch for a %s response', async (fault) => {
+  const signals: AbortSignal[] = []
+  vi.stubGlobal('fetch', async (url: string, options: RequestInit) => {
+    signals.push(options.signal!)
+    if (url === urls[0])
+      return new Promise<Response>((_, reject) =>
+        options.signal!.addEventListener(
+          'abort',
+          () => reject(Error('cancelled')),
+          { once: true },
+        ),
+      )
+    if (url !== urls[3]) return new Response(fixture(url))
+    if (fault === 'missing') return new Response(null, { status: 404 })
+    if (fault === 'swapped') return new Response(fixture(urls[2]))
+    if (fault === 'wrong source') return new Response(fixture(urls[1]))
+    if (fault === 'oversize') return new Response(fixture(url) + ' ')
+    if (fault === 'truncated') return new Response(fixture(url).slice(0, -1))
+    if (fault === 'redirect')
+      return Response.redirect('https://example.invalid/')
+    if (fault === 'timeout') throw new DOMException('test', 'TimeoutError')
+    return new Response(fixture(url).replace('DEMO-S-813', 'DEMO-S-999'))
+  })
+  await expect(fetchFeeds(4)).rejects.toThrow(/^FEED_UNAVAILABLE$/)
+  expect(signals).toHaveLength(4)
+  expect(signals.every((s) => s.aborted)).toBe(true)
+})
+
+it('propagates one deadline to all outstanding pages', async () => {
+  const clock = new AbortController()
+  const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal)
+  const cancelled: string[] = []
+  vi.stubGlobal(
+    'fetch',
+    (url: string, options: RequestInit) =>
+      new Promise<Response>((_, reject) => {
+        options.signal!.addEventListener(
+          'abort',
+          () => {
+            cancelled.push(url)
+            reject(options.signal!.reason)
+          },
+          { once: true },
+        )
+      }),
+  )
+  const result = fetchFeeds(4)
+  clock.abort()
+  await expect(result).rejects.toThrow('FEED_UNAVAILABLE')
+  expect(timeout).toHaveBeenCalledExactlyOnceWith(7000)
+  expect(cancelled).toEqual(urls)
 })

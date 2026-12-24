@@ -229,9 +229,9 @@ Cờ controlled của createProject chỉ đặt lúc tạo. Dự án cũ và ph
 
 ## Đồng bộ hai nguồn mẫu qua GitHub
 
-Chỉ chủ nhóm gọi `pullFeeds` với release bằng 1, 2 hoặc 3, revision của inbox và rowCount bằng số bản ghi chờ cộng số mã đã rút cộng hai lần số cặp. Kèm actorId và sessionTag. Không nhận URL, khóa hoặc nội dung từ người gọi. Trước khi tải, máy chủ kiểm tra phiên, vai trò và hàng chờ. Sau khi tải, kiểm tra lại trong giao dịch ghi. Thêm bản ghi mới làm đổi số lượng kể cả khi revision chưa đổi. Cập nhật nội dung và thay đổi liên kết làm đổi revision.
+Chỉ chủ nhóm gọi `pullFeeds` với release bằng 1, 2, 3 hoặc 4, revision của inbox và rowCount bằng số bản ghi chờ cộng số mã đã rút cộng hai lần số cặp. Kèm actorId và sessionTag. Không nhận URL, khóa hoặc nội dung từ người gọi. Trước khi tải, máy chủ kiểm tra phiên, vai trò và hàng chờ. Sau khi tải, kiểm tra lại trong giao dịch ghi. Thêm bản ghi mới làm đổi số lượng kể cả khi revision chưa đổi. Cập nhật nội dung và thay đổi liên kết làm đổi revision.
 
-Hai yêu cầu GET song song đọc tệp công khai trong [bộ mẫu cố định](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Không chuyển tiếp cookie hoặc dữ liệu nhóm. Từ chối chuyển hướng, tệp quá 12.288 byte, sai nội dung đã duyệt hoặc sai cấu trúc. Cả hai nguồn dùng chung thời gian chờ 7 giây. FEED_UNAVAILABLE nghĩa là chưa chuyển dữ liệu sang bước ghi. Nếu không xác định được kết quả ghi, tải lại trạng thái và kiểm tra trước khi thử lại.
+Với bản 1–3, hai yêu cầu GET song song đọc tệp công khai trong [bộ mẫu cố định](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Không chuyển tiếp cookie hoặc dữ liệu nhóm. Từ chối chuyển hướng, tệp quá 12.288 byte, sai nội dung đã duyệt hoặc sai cấu trúc. Cả hai nguồn dùng chung thời gian chờ 7 giây. FEED_UNAVAILABLE nghĩa là chưa chuyển dữ liệu sang bước ghi. Nếu không xác định được kết quả ghi, tải lại trạng thái và kiểm tra trước khi thử lại.
 
 Mỗi lần thành công ghi một sự kiện kiểm toán và thống kê thêm, sửa, trùng, cũ theo nguồn. feedSync dành riêng cho chủ nhóm, ghi lần lấy gần nhất, không đại diện cho phiên bản của mọi bản ghi. Bản cũ bị bỏ qua, bản trùng giữ nguyên, cùng phiên bản khác nội dung hủy cả lô. Không suy ra xóa bản ghi từ việc vắng mặt trong một tệp. Xác nhận liên kết vẫn do người dùng thực hiện.
 
@@ -296,3 +296,7 @@ Cơ sở dữ liệu giữ 12 phiên bản gần nhất. Nhật ký lưu mã phi
 ### J08 · Lựa chọn ghi công theo vai trò
 
 Chỉ chủ nhóm gọi reviewReport nhận recognition theo bốn vai trò. Mỗi dòng gồm role, eligible, confirmed, withdrawn và undecided. Tổng ba nhóm lựa chọn bằng eligible. state không trả bảng này. Máy chủ đọc dữ liệu hiện hành trong cùng giao dịch, không lưu bản sao hay nhận bộ lọc theo tên. Quyền xem lịch sử phiếu vẫn giữ nguyên. Chủ nhóm và người duyệt có quyền xem phiếu có thể biết lựa chọn cá nhân.
+
+### K03 · Đồng bộ bốn trang
+
+Bản 4 tải song song hai trang ticket và hai trang SOP trong cùng hạn 7 giây. Mỗi trang có 12 dòng. Kiểm tra độ dài byte và SHA-256 đã ghim cho từng đường dẫn, đúng nguồn và mã duy nhất trong mỗi nguồn. Mỗi trang vẫn qua bộ kiểm tra tệp nhập tay. Lỗi mạng hoặc sai trang trả FEED_UNAVAILABLE. Xung đột cùng phiên bản hoặc vượt 200 mã nhập ngoài mẫu tích hợp sẽ hủy toàn bộ giao dịch. Lần thử lại tải đủ bốn trang. Không lưu trang tạm, không tự tiếp tục từ điểm ngắt.

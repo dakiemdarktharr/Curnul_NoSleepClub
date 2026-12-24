@@ -94,7 +94,10 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   await page.reload()
   await button('Import samples').click()
   await expect(page.getByText('Last successful pull · Release 1')).toBeVisible()
-  await expect(page.getByText(/Older ignored 1/).first()).toBeVisible()
+  const results = page.getByRole('table', { name: 'Import results' })
+  await expect(
+    results.getByRole('row', { name: /Older ignored/ }).getByRole('cell'),
+  ).toHaveText(['1', '1'])
   await fit()
   const withdrawn = (await pull(3)).workspace
   expect(withdrawn.inbox.pending).toHaveLength(6)
@@ -128,6 +131,50 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
     expect(writes).toBe(1)
   }
   await page.unrouteAll({ behavior: 'wait' })
+  const beforePages = await call({ action: 'state' })
+  // The preview server fails SOP page 2 once. No earlier page may commit.
+  expect((await pull(4, 503)).error).toBe('FEED_UNAVAILABLE')
+  await expect(page.getByRole('alert')).toContainText(
+    'GitHub samples unavailable',
+  )
+  const interrupted = await call({ action: 'state' })
+  expect(interrupted.inbox).toEqual(beforePages.inbox)
+  expect(interrupted.feedSync).toEqual(beforePages.feedSync)
+  const paged = (await pull(4)).workspace
+  await expect(page.getByText('Last successful pull · Release 4')).toBeVisible()
+  await expect(page.getByText(/4 pages imported/)).toBeVisible()
+  await expect(
+    page.getByText(
+      '2 pages per source × 12 rows · 48 total · 46 active · 2 withdrawn',
+    ),
+  ).toBeVisible()
+  await expect(
+    results.getByRole('row', { name: /Added/ }).getByRole('cell'),
+  ).toHaveText(['20', '20'])
+  expect(paged.inbox.pending).toHaveLength(46)
+  expect(paged.inbox.withdrawn).toEqual(withdrawn.inbox.withdrawn)
+  for (const source of ['ticket', 'sop']) {
+    expect(paged.feedSync[source]).toEqual({
+      added: 20,
+      updated: 0,
+      unchanged: 4,
+      older: 0,
+    })
+    const prefix = source === 'ticket' ? 'DEMO-T-' : 'DEMO-S-'
+    await expect(page.locator(`option[value="${prefix}824"]`)).toHaveCount(1)
+  }
+  await expect(page.locator('option[value="DEMO-T-801"]')).toHaveCount(0)
+  await expect(page.locator('option[value="DEMO-S-802"]')).toHaveCount(0)
+  await fit()
+  const repeated = (await pull(4)).workspace
+  expect(repeated.inbox).toEqual(paged.inbox)
+  for (const source of ['ticket', 'sop'])
+    expect(repeated.feedSync[source]).toEqual({
+      added: 0,
+      updated: 0,
+      unchanged: 24,
+      older: 0,
+    })
   await page.getByLabel('Sample JSON file').setInputFiles({
     name: 'withdraw.json',
     mimeType: 'application/json',

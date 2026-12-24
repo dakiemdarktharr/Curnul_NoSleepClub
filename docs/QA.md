@@ -211,3 +211,7 @@ Với 18 triệu đồng phí tăng thêm trong kỳ và 150.000 đồng mỗi g
 ### J08 · Lựa chọn ghi công theo vai trò
 
 Chạy tests/recognition.test.ts và e2e/recognition.spec.ts. Kiểm tra vai trò không có mẫu, quyết định sau lần xác minh gần nhất, thay đổi quyền dự án và liên kết OIDC. Thử chủ nhóm và người duyệt thao tác thay tác giả, kiểm tra 403. Khi khóa pilot, tác giả có thể nhận, rút rồi nhận lại mà không xuất chứng nhận. Đối chiếu bộ đếm trên API với bảng ở 375 px và kiểm tra chuyển ngôn ngữ.
+
+### K03 · Đồng bộ bốn trang
+
+Chạy tests/feeds.test.ts và tests/feedSync.test.ts. Kiểm tra thứ tự ngược, thiếu trang, trang tráo, trùng mã, hết hạn, đổi phiên và xung đột dòng cuối. Nạp trước 153 mã để dòng thứ 48 vượt ngưỡng 200. Không có dòng nào của lô mới được lưu. e2e/feeds.spec.ts dùng cổng 4176 để thử lỗi 503 một lần ở SOP trang 2. Từ bản 3 sang 4, mỗi nguồn có 20 mới và 4 giữ nguyên. Nhập lại có 24 giữ nguyên mỗi nguồn, hai mã đã rút vẫn không thể ghép.

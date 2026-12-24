@@ -121,3 +121,7 @@ Chủ nhóm đã xem được hàng đợi kháng nghị, khả năng phân côn
 ### J08 · Lựa chọn ghi công theo vai trò
 
 Mốc 5 đã có thống kê nhận ghi công theo phiếu trong Kết quả xét duyệt. Chưa có bằng chứng về mức tự nguyện. Trước pilot thật, cần người độc lập hỏi riêng liệu người tham gia có thể bỏ qua hoặc rút mà không bị bất lợi. Cho phép bỏ qua câu hỏi. Không thu tên, mã phiếu hoặc liên kết câu trả lời vào hồ sơ. Chốt cách bảo vệ nhóm ít người trước khi chia sẻ kết quả. Nếu có dấu hiệu ép buộc, dừng sử dụng chỉ số và chuyển cho người phụ trách độc lập.
+
+### K03 · Đồng bộ bốn trang
+
+Mốc 3 đã có bài thử độc lập cho lỗi ở trang cuối của hai nguồn mẫu đọc từ GitHub. Giữ đủ các lệnh rút khi nhập thẳng bản 4. Để nghiệm thu nguồn thực, cần hợp đồng về con trỏ phân trang, thời hạn hiệu lực ảnh chụp, quyền đọc, xử lý thay đổi giữa các trang và đối chiếu mã với bên cấp nguồn. Chưa kết nối hệ thống doanh nghiệp.

@@ -11,25 +11,22 @@ if (![4173, 4174, 4175, 4176, 4180].includes(port))
 if (port === 4176)
   process.env.CURNUL_TOTP_V1_KEY = randomBytes(32).toString('hex')
 // Only this test process simulates the public feeds. The deployed connector
-// always fetches both remote files and checks their pinned digests.
+// always fetches both remote sources and checks each page's pinned digest.
 if (port === 4176) {
   const realFetch = globalThis.fetch
-  let outage = true
+  const outages = new Set(['v1/sop.json', 'v4/sop-2.json'])
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://raw.githubusercontent.com/'))
       return realFetch(url, init)
-    const match = /\/samples\/feeds\/(v[123])\/(ticket|sop)\.json$/.exec(
-      String(url),
-    )
+    const match =
+      /\/samples\/feeds\/((?:v[123]\/(?:ticket|sop)|v4\/(?:ticket|sop)-[12])\.json)$/.exec(
+        String(url),
+      )
     if (!match) throw Error('Unexpected feed path')
-    if (outage && match[2] === 'sop') {
-      outage = false
+    if (outages.delete(match[1])) {
       return new Response(null, { status: 503 })
     }
-    const text = await readFile(
-      'samples/feeds/' + match[1] + '/' + match[2] + '.json',
-      'utf8',
-    )
+    const text = await readFile('samples/feeds/' + match[1], 'utf8')
     return new Response(text.replaceAll('\r\n', '\n'))
   }
 }

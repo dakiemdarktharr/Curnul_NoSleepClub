@@ -100,7 +100,7 @@ Khi tập duyệt, chủ nhóm chỉ mở lô sau khi những người thử đ�
 
 ### Phát hành nguồn mẫu
 
-Ba bản nguồn được ghim tại [103facf](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Khi thêm bản mới, commit dữ liệu giả trước, đối chiếu từng tệp và cập nhật mã băm, danh sách phiên bản, giao diện và kiểm thử. Không trỏ tới nhánh thay đổi. Khi phục hồi phải đối chiếu các nguồn đã rút sau lúc sao lưu trước khi cấp lại quyền.
+Ba bản nguồn đầu được ghim tại [103facf](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/103facfd9d15bd5fe41933e16f166a7f8274790a/samples/feeds). Khi thêm bản mới, commit dữ liệu giả trước, đối chiếu từng tệp và cập nhật mã băm, danh sách phiên bản, giao diện và kiểm thử. Không trỏ tới nhánh thay đổi. Khi phục hồi phải đối chiếu các nguồn đã rút sau lúc sao lưu trước khi cấp lại quyền.
 
 ### Diễn tập kháng nghị
 
@@ -117,3 +117,7 @@ Chủ nhóm mở Chi phí 90 ngày, chọn Nạp ví dụ giả lập rồi ki�
 ### J08 · Lựa chọn ghi công theo vai trò
 
 Mở Kết quả xét duyệt → Lựa chọn ghi công bằng tài khoản chủ nhóm. Bật khóa pilot, xác nhận rồi rút trên tài khoản tác giả và tải lại báo cáo. Kiểm tra bộ đếm theo vai trò. Người chưa chọn có thể bỏ qua. Lịch sử phiếu có thể nhận diện cá nhân, kể cả khi bảng tổng hợp không chứa tên. Không dùng để xếp hạng, suy ra từ chối hay kết luận về mức tự nguyện.
+
+### K03 · Đồng bộ bốn trang
+
+Bản 4 dùng [bốn trang JSON](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/26b0f1086378f1c178368a7a20a77842ae2e2ed3/samples/feeds/v4) với mã 801–824 cho mỗi nguồn. Kiểm tra byte LF từ commit, kể cả khi máy Windows tự đổi CRLF. Mở Nhập dữ liệu mẫu → Mẫu từ GitHub → Bản 4. Đối chiếu thời gian nhập thành công và các số theo nguồn sau khi mất phản hồi. Số 46 đang dùng và 2 đã rút mô tả tệp mẫu, trạng thái nhóm có thể khác nếu đã có phiên bản mới hơn.

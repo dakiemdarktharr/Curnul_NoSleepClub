@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -51,8 +52,11 @@ async function client(
     if (!body.workspace) throw Error('signed out')
     return { ...body, workspace: body.workspace }
   }
-  const pull = async (release: 1 | 2 | 3, revision: number, rowCount: number) =>
-    (await call('pullFeeds', { release, revision, rowCount })).workspace
+  const pull = async (
+    release: 1 | 2 | 3 | 4,
+    revision: number,
+    rowCount: number,
+  ) => (await call('pullFeeds', { release, revision, rowCount })).workspace
   const state = async () => (await call('state')).workspace
   const logout = () =>
     execute(
@@ -66,7 +70,11 @@ async function client(
 let owner: Awaited<ReturnType<typeof client>>
 beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'curnul-feeds-'))
-  mock.mockReset().mockImplementation(async (release) => feeds(release))
+  mock
+    .mockReset()
+    .mockImplementation(async (release) =>
+      release === 4 ? paged() : feeds(release),
+    )
   owner = await client()
 })
 afterEach(async () => {
@@ -85,7 +93,7 @@ it('checks identity, ownership, revision and the closed request shape before any
     { rowCount: undefined },
     { rowCount: -1 },
     { rowCount: 1.5 },
-    { release: 4 },
+    { release: 5 },
     { release: '1' },
     { revision: -1 },
     { rows: [] },
@@ -201,7 +209,7 @@ it('allows another operation in the same queue while fetching and rejects a chan
   const initial = await owner.pull(1, 0, 0)
   mock.mockImplementationOnce(async (release) => {
     await owner.call('link', { ...ids, revision: 0 })
-    return feeds(release)
+    return release === 4 ? paged() : feeds(release)
   })
   await expect(owner.pull(2, 0, 2)).rejects.toThrow('STALE_VERSION')
   const result = await owner.state()
@@ -213,7 +221,7 @@ it('allows another operation in the same queue while fetching and rejects a chan
 it('rejects revoked sessions at commit and never fetches for a stale session on retry', async () => {
   mock.mockImplementationOnce(async (release) => {
     await owner.logout()
-    return feeds(release)
+    return release === 4 ? paged() : feeds(release)
   })
   await expect(owner.pull(1, 0, 0)).rejects.toThrow('UNAUTHORIZED')
   await expect(owner.pull(1, 0, 0)).rejects.toThrow('UNAUTHORIZED')
@@ -254,7 +262,7 @@ it('rejects a concurrent addition despite an unchanged revision, then rejects st
   const initial = await owner.pull(1, 0, 0)
   mock.mockImplementationOnce(async (release) => {
     await owner.call('sync', { source: 'ticket' })
-    return feeds(release)
+    return release === 4 ? paged() : feeds(release)
   })
   await expect(owner.pull(2, 0, 2)).rejects.toThrow('STALE_VERSION')
   const latest = await owner.state()
@@ -510,3 +518,132 @@ it.each(['remove', 'setRole'])(
   },
   15000,
 )
+
+function paged() {
+  const pages = (source: Sample['source']) =>
+    [1, 2].map(
+      (n) =>
+        JSON.parse(
+          readFileSync(
+            'samples/feeds/v4/' + source + '-' + n + '.json',
+            'utf8',
+          ),
+        ) as Sample,
+    )
+  return { ticket: pages('ticket'), sop: pages('sop') }
+}
+
+it('rejects mixed, short or overlapping pages and keeps manual uploads bounded', async () => {
+  const initial = await owner.state()
+  const pair = paged()
+  const short = paged()
+  short.ticket[1].rows.pop()
+  const overlap = paged()
+  overlap.sop[1].rows[11] = { ...overlap.sop[0].rows[0], version: 4 }
+  for (const bad of [
+    short,
+    overlap,
+    feeds(1),
+    { ...pair, ticket: pair.ticket.slice(0, 1) },
+    { ...pair, sop: pair.ticket },
+  ]) {
+    mock.mockResolvedValueOnce(bad)
+    await expect(owner.pull(4, 0, 0)).rejects.toThrow('INVALID_INPUT')
+  }
+  mock.mockResolvedValueOnce(pair)
+  await expect(owner.pull(3, 0, 0)).rejects.toThrow('INVALID_INPUT')
+  await expect(
+    owner.call('import', {
+      batch: { source: 'ticket', rows: pair.ticket.flatMap((p) => p.rows) },
+    }),
+  ).rejects.toThrow('INVALID_INPUT')
+  const after = await owner.state()
+  expect(after.inbox).toEqual(initial.inbox)
+  expect(after.audit).toEqual(initial.audit)
+}, 15000)
+
+it('rejects the 201st imported id on the final page without retaining the preceding 47', async () => {
+  for (let i = 0; i < 153; i += 20) {
+    const rows = Array.from({ length: Math.min(20, 153 - i) }, (_, j) => ({
+      id: 'DEMO-T-' + (300 + i + j),
+      version: 1,
+      title: 'Demo capacity',
+    }))
+    await owner.call('import', { batch: { source: 'ticket', rows } })
+  }
+  const before = await owner.state()
+  await expect(owner.pull(4, 0, 153)).rejects.toThrow('CAPACITY')
+  const after = await owner.state()
+  expect(after.inbox).toEqual(before.inbox)
+  expect(after.audit).toEqual(before.audit)
+  expect(after.feedSync).toBeUndefined()
+}, 15000)
+
+it('restores an earlier link on final-page conflict, then expires exactly once on a successful retry', async () => {
+  const author = await member()
+  const ticket = 'DEMO-T-801',
+    sop = 'DEMO-S-824'
+  for (const [source, id] of [
+    ['ticket', ticket],
+    ['sop', sop],
+  ])
+    await owner.call('import', {
+      batch: { source, rows: [{ id, title: 'Demo previous', version: 1 }] },
+    })
+  const link = (await owner.call('link', { ticket, sop, revision: 0 }))
+    .workspace.inbox!.links[0]
+  const offered = await owner.call('nominate', {
+    linkId: link.linkId,
+    uid: author.actor.id,
+    role: 'test',
+    title: 'Demo audit',
+  })
+  await author.call('acceptNomination', {
+    id: offered.workspace.nominations[0].id,
+  })
+  const initial = await owner.state()
+  await expect(owner.pull(4, 1, 2)).rejects.toThrow('CONFLICT')
+  const after = await owner.state()
+  expect(after.inbox).toEqual(initial.inbox)
+  expect(after.items).toEqual(initial.items)
+  expect(after.nominations).toEqual(initial.nominations)
+  expect(after.audit).toEqual(initial.audit)
+  const newer = paged()
+  newer.sop[1].rows[11].version = 2
+  mock.mockResolvedValueOnce(newer)
+  const saved = await owner.pull(4, 1, 2)
+  expect(saved.inbox?.revision).toBe(3)
+  expect(saved.inbox?.pending).toHaveLength(46)
+  expect(saved.inbox?.withdrawn).toHaveLength(2)
+  expect(saved.inbox?.links).toEqual([])
+  expect(saved.feedSync).toMatchObject({
+    release: 4,
+    ticket: { added: 23, updated: 1 },
+    sop: { added: 23, updated: 1 },
+  })
+  expect(saved.audit.filter((e) => e.action === 'pullFeeds')).toHaveLength(1)
+  expect(saved.nominations[0].state).toBe('expired')
+  const replay = await owner.pull(4, 3, 48)
+  expect(replay.feedSync).toMatchObject({
+    ticket: { unchanged: 24 },
+    sop: { unchanged: 23, older: 1 },
+  })
+  expect(
+    replay.items[0].history.filter((e) => e.action === 'expireEvidence'),
+  ).toHaveLength(1)
+  expect(replay.inbox).toEqual(saved.inbox)
+}, 15000)
+
+it('retains both withdrawals when a new workspace pulls release 4 before release 1', async () => {
+  const first = await owner.pull(4, 0, 0)
+  expect(first.inbox?.withdrawn).toHaveLength(2)
+  const original = (source: string) =>
+    JSON.parse(readFileSync('samples/feeds/v1/' + source + '.json', 'utf8')) as Sample
+  mock.mockResolvedValueOnce({ ticket: original('ticket'), sop: original('sop') })
+  const old = await owner.pull(1, 0, 48)
+  expect(old.inbox).toEqual(first.inbox)
+  expect(old.feedSync).toMatchObject({
+    ticket: { older: 1, unchanged: 2 },
+    sop: { older: 1, unchanged: 2 },
+  })
+}, 15000)

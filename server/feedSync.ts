@@ -26,7 +26,7 @@ export function checkPull(
   const { release } = input;
   if (
     Object.keys(input).some((k) => !fields.has(k)) ||
-    (release !== 1 && release !== 2 && release !== 3)
+    (release !== 1 && release !== 2 && release !== 3 && release !== 4)
   )
     throw Error("INVALID_INPUT");
   checkInbox(db, actor, input);
@@ -67,16 +67,51 @@ export function checkInbox(
 export function importFeeds(
   db: DatabaseSync,
   actor: Actor,
-  feeds: { ticket: Sample; sop: Sample },
+  feeds: { ticket: Sample | Sample[]; sop: Sample | Sample[] },
+  release: 1 | 2 | 3 | 4,
 ) {
-  const ticket = parseSample(feeds.ticket);
-  const sop = parseSample(feeds.sop);
-  if (ticket.source !== "ticket" || sop.source !== "sop")
-    throw Error("INVALID_INPUT");
-  const stage = (sample: Sample) => {
-    const stats = intake(db, actor, { action: "import", ...sample });
-    if (!stats) throw Error("INVALID_STATE");
-    return stats;
+  const pages = (source: Sample["source"]) => {
+    const batch = feeds[source];
+    if (
+      release === 4
+        ? !Array.isArray(batch) || batch.length !== 2
+        : Array.isArray(batch)
+    )
+      throw Error("INVALID_INPUT");
+    const seen = new Set<string>();
+    const checked: Sample[] = [];
+    for (const value of Array.isArray(batch) ? batch : [batch]) {
+      const sample = parseSample(value);
+      if (
+        sample.source !== source ||
+        (release === 4 && sample.rows.length !== 12)
+      )
+        throw Error("INVALID_INPUT");
+      for (const row of sample.rows) {
+        if (seen.has(row.id)) throw Error("INVALID_INPUT");
+        seen.add(row.id);
+      }
+      checked.push(sample);
+    }
+    return checked;
+  };
+  // Validate both batches before staging. Preserve the manual import ceiling per page.
+  const ticket = pages("ticket");
+  const sop = pages("sop");
+  const stage = (batch: Sample[]) => {
+    const total = { added: 0, updated: 0, unchanged: 0, older: 0 };
+    for (const sample of batch) {
+      const result = intake(db, actor, { action: "import", ...sample });
+      if (!result) throw Error("INVALID_STATE");
+      const { added, updated, unchanged, older } = stats(result);
+      if (added + updated + unchanged + older !== sample.rows.length)
+        throw Error("INVALID_STATE");
+      total.added += added;
+      total.updated += updated;
+      total.unchanged += unchanged;
+      total.older += older;
+    }
+    return total;
   };
   const result = { ticket: stage(ticket), sop: stage(sop) };
   reconcile(db, actor);
@@ -106,9 +141,10 @@ export function latestFeedSync(db: DatabaseSync, actor: Actor) {
   if (row?.action !== "pullFeeds") return;
   try {
     const { release, ticket, sop } = JSON.parse(String(row.target));
-    if (release !== 1 && release !== 2 && release !== 3) return;
+    if (release !== 1 && release !== 2 && release !== 3 && release !== 4)
+      return;
     return {
-      release: release as 1 | 2 | 3,
+      release: release as 1 | 2 | 3 | 4,
       at: String(row.at),
       ticket: stats(ticket),
       sop: stats(sop),

@@ -1,3 +1,4 @@
+import "./feedReceipt.css";
 import { useId, useRef, useState } from "react";
 import { privacyFindings, type PrivacyKind } from "../shared/privacy";
 import { PrivacyWarning } from "./Privacy";
@@ -38,7 +39,7 @@ function GitHubSamples({
       "Both sources are imported together or neither is saved.",
       "Hệ thống nhập cả hai nguồn cùng lúc hoặc không lưu nguồn nào.",
     ),
-    release === 3
+    release >= 3
       ? withdrawalWarning(vi)
       : t(
           "Changes can unlink records, revoke export permissions and stop sharing affected credentials.",
@@ -58,16 +59,18 @@ function GitHubSamples({
       "Release 3 withdraws DEMO-T-801 and DEMO-S-802 at v3. Other rows match release 2.",
       "Bản 3 rút DEMO-T-801 và DEMO-S-802 ở phiên bản v3. Các dòng khác giữ nguyên như bản 2.",
     ),
+    4: t(
+      "Release 4 adds tickets and SOPs 805–824. DEMO-T-801 and DEMO-S-802 remain withdrawn.",
+      "Bản 4 thêm ticket và SOP từ 805 đến 824. DEMO-T-801 và DEMO-S-802 vẫn ở trạng thái đã rút.",
+    ),
   }[release];
+  const pageSummary = t(
+    "2 pages per source × 12 rows · 48 total · 46 active · 2 withdrawn",
+    "2 trang mỗi nguồn × 12 dòng · Tổng 48 · 46 đang dùng · 2 đã rút",
+  );
   return (
     <section className="panel ws-box ws-stack">
       <h2>{t("GitHub samples", "Mẫu từ GitHub")}</h2>
-      <p>
-        {t(
-          "The server reads two fixed public JSON files from GitHub. Both contain only synthetic examples. No workspace records are sent to GitHub.",
-          "Máy chủ đọc hai tệp JSON công khai ở địa chỉ cố định trên GitHub. Hai tệp chỉ chứa ví dụ giả lập. Hệ thống không gửi bản ghi của nhóm lên GitHub.",
-        )}
-      </p>
       <label>
         {t("Sample release", "Bản mẫu")}
         <select
@@ -75,17 +78,20 @@ function GitHubSamples({
           value={release}
           onChange={(event) => {
             const next = Number(event.target.value);
-            if (next === 1 || next === 2 || next === 3) setRelease(next);
+            if (next === 1 || next === 2 || next === 3 || next === 4)
+              setRelease(next);
           }}
         >
           <option value="1">{t("Release 1", "Bản 1")}</option>
           <option value="2">{t("Release 2", "Bản 2")}</option>
           <option value="3">{t("Release 3", "Bản 3")}</option>
+          <option value="4">{t("Release 4", "Bản 4")}</option>
         </select>
       </label>
-      <p aria-live="polite" className={release === 3 ? "ws-error" : undefined}>
-        {sample}
-      </p>
+      <div aria-live="polite">
+        {release === 4 && <strong>{pageSummary}</strong>}
+        <p className={release >= 3 ? "ws-error" : undefined}>{sample}</p>
+      </div>
       <small>{warning}</small>
       <button
         className="btn primary"
@@ -99,7 +105,7 @@ function GitHubSamples({
                   `Pull both GitHub sources for release ${release}?`,
                   `Lấy cả hai nguồn GitHub của bản ${release}?`,
                 ),
-                sample,
+                release === 4 ? pageSummary + "\n" + sample : sample,
                 warning,
               ].join("\n\n"),
             )
@@ -122,27 +128,76 @@ function GitHubSamples({
             <time dateTime={feedSync.at}>
               {new Date(feedSync.at).toLocaleString(vi ? "vi-VN" : "en-GB")}
             </time>
+            {feedSync.release === 4 &&
+              t(" · 4 pages imported", " · Đã nhập 4 trang")}
           </p>
-          {(["ticket", "sop"] as const).map((source) => {
-            const counts = feedSync[source];
-            return (
-              <p className="ws-event" key={source}>
-                <b>{source === "ticket" ? "Ticket" : "SOP"}</b> ·{" "}
-                {t("Added", "Thêm mới")} {counts.added} ·{" "}
-                {t("Updated", "Cập nhật")} {counts.updated} ·{" "}
-                {t("Unchanged", "Giữ nguyên")} {counts.unchanged} ·{" "}
-                {t("Older ignored", "Bỏ qua bản cũ")} {counts.older}
-              </p>
-            );
-          })}
+          <table
+            className="feed-receipt"
+            aria-label={t("Import results", "Kết quả nhập")}
+          >
+            <thead>
+              <tr>
+                <th scope="col">{t("Records", "Bản ghi")}</th>
+                {(["ticket", "sop"] as const).map((source) => {
+                  const counts = feedSync[source];
+                  return (
+                    <th key={source} scope="col">
+                      {source === "ticket" ? "Ticket" : "SOP"}
+                      <span className="fr-strip" aria-hidden="true">
+                        {(
+                          ["added", "updated", "unchanged", "older"] as const
+                        ).map((key) => (
+                          <i
+                            key={key}
+                            data-stat={key}
+                            style={{ flex: counts[key] }}
+                          />
+                        ))}
+                      </span>
+                    </th>
+                  );
+                })}
+              </tr>
+            </thead>
+            <tbody>
+              {(["added", "updated", "unchanged", "older"] as const).map(
+                (key) => (
+                  <tr key={key}>
+                    <th scope="row">
+                      <i data-stat={key} />
+                      {
+                        {
+                          added: t("Added", "Thêm mới"),
+                          updated: t("Updated", "Cập nhật"),
+                          unchanged: t("Unchanged", "Giữ nguyên"),
+                          older: t("Older ignored", "Bỏ qua bản cũ"),
+                        }[key]
+                      }
+                    </th>
+                    <td>{feedSync.ticket[key]}</td>
+                    <td>{feedSync.sop[key]}</td>
+                  </tr>
+                ),
+              )}
+            </tbody>
+          </table>
         </div>
       )}
-      <small>
-        {t(
-          "Exact matches stay unchanged. Older versions are ignored. Pulling an earlier release does not roll back newer rows.",
-          "Bản ghi trùng khớp được giữ nguyên. Hệ thống bỏ qua phiên bản cũ, nên lấy bản trước không ghi đè dữ liệu mới hơn.",
-        )}
-      </small>
+      <details>
+        <summary>{t("Sources and replay", "Nguồn và cách nhập lại")}</summary>
+        <p>
+          {t(
+            "The server reads two fixed public sources of synthetic data on GitHub. No workspace records are sent to GitHub.",
+            "Máy chủ đọc hai nguồn dữ liệu giả lập công khai, cố định trên GitHub. Hệ thống không gửi bản ghi của nhóm lên GitHub.",
+          )}
+        </p>
+        <small>
+          {t(
+            "Exact matches stay unchanged. Older versions are ignored. Pulling an earlier release does not roll back newer rows.",
+            "Bản ghi trùng khớp được giữ nguyên. Hệ thống bỏ qua phiên bản cũ, nên lấy bản trước không ghi đè dữ liệu mới hơn.",
+          )}
+        </small>
+      </details>
     </section>
   );
 }
