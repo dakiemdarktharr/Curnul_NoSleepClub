@@ -469,3 +469,7 @@ declinePair nhận id và booking cùng thông tin phiên. Chỉ người thứ 
 Sau PUT thành công có đường dẫn và ETag khớp yêu cầu, tiến trình có thể giữ bản chụp được mã hóa AES-256-GCM tối đa 15 giây. Giới hạn 128 mục, 4 MiB mỗi tệp, 8 MiB tổng dữ liệu mã hóa. Khóa ở cùng tiến trình, không bảo vệ khi máy chủ bị chiếm quyền. Đặt `CURNUL_SNAPSHOT_CACHE=off` để tắt. Các bản tải về từ GET không được đưa vào bộ nhớ đệm.
 
 Chỉ phản hồi thành công có workspace của chủ nhóm mới kèm Server-Timing, đơn vị mili giây. wait là chờ hàng đợi, read gồm HEAD và tải nếu cần, process là hàm nghiệp vụ, put là ghi tệp, verify là kiểm tra sau đọc. Các lần thử được cộng theo bước. total tính từ lúc vào execute, gồm cả chi phí mở và đóng tệp. Không suy ra số lần trúng bộ nhớ đệm từ thời gian.
+
+## Vùng thực thi API
+
+Kho Blob của bản demo nằm ở sin1. [Cấu hình dự án](../vercel.json) đặt các hàm cùng vùng với kho, thay cho mặc định iad1 đã quan sát qua yêu cầu trạng thái. Cấu hình chỉ tác động tới nơi chạy hàm, không di chuyển dữ liệu. Với môi trường khác, đối chiếu vùng lưu trữ, quyền xử lý và yêu cầu của chủ dữ liệu trước khi chọn vùng. Xem [hướng dẫn Vercel](https://vercel.com/docs/functions/configuring-functions/region). Khi kiểm tra sau triển khai, phân biệt điểm vào mạng và vùng thực thi hàm. So sánh Server-Timing trên dữ liệu giả, tách lần khởi động đầu.
