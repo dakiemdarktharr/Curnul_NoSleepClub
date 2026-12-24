@@ -2,6 +2,7 @@ import {
   ReviewDependencies,
   DependencySummary,
   dependencyAudit,
+  needsReviewAgain,
 } from "./ReviewDependencies";
 import { StatusChecker } from "./StatusChecker";
 import { sendWorkspace } from "./sendWorkspace";
@@ -1095,6 +1096,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Reviewer assignment updated",
       "Cập nhật phân công duyệt",
     ),
+    dependencyReopen: t("Prerequisite changed", "Điều kiện đã thay đổi"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     create: t("Submit for review", "Gửi xét duyệt"),
     revise: t("Submit revision", "Gửi bản sửa"),
@@ -1253,6 +1255,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           canContribute(m.role) &&
           m.id !== item.authorId &&
           m.id !== appeal?.priorReviewerId &&
+          (!pending || m.id !== item.appealExcluded) &&
           (item.projectId ? memberRole(project, m.id) : m.role) ===
             "reviewer" &&
           covers(project, item, m.id),
@@ -1305,6 +1308,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       !authorLeft &&
       canRevoke &&
       (!appeal || appeal.priorReviewerId !== data?.actor.id) &&
+      (!pending || item.appealExcluded !== data?.actor.id) &&
       (!project?.controlled ||
         (!owner && !!data && covers(project, item, data.actor.id)));
     const verified = item.state === "verified";
@@ -1367,6 +1371,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               )}
             </small>
           </p>
+        )}
+        {needsReviewAgain(item) && (
+          <div className="dep-again">
+            {t(
+              "Review again · prerequisite changed",
+              "Cần duyệt lại · điều kiện đã thay đổi",
+            )}
+          </div>
         )}
         {pending && (owner || dependencies.get(item.id)?.blocked) && (
           <ReviewDependencies
@@ -1677,8 +1689,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           <p className="ws-text">{item.evidence}</p>
           {item.history.map((event, i) => (
             <p className="ws-event" key={i}>
-              {time(event.at)} · {event.actor} · {labels[event.action]} · v
-              {event.version}{" "}
+              {time(event.at)} ·{" "}
+              {event.action === "dependencyReopen"
+                ? t("System", "Hệ thống")
+                : event.actor}{" "}
+              · {labels[event.action]} · v{event.version}{" "}
               {event.action === "appeal"
                 ? reasonLabel(event.note, vi)
                 : event.note}

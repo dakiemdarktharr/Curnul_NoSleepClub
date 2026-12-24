@@ -1,5 +1,5 @@
 import { checkPublication, pilot } from './pilot.js'
-import { checkDependencies } from './dependencies.js'
+import { checkDependencies, staleApprovals } from './dependencies.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { reopenNomination } from './appealSource.js'
@@ -254,7 +254,10 @@ function appeal(db: DatabaseSync, item: RecordData, input: Input) {
 function checkAppealReviewer(item: RecordData, actor: Actor, action: string) {
   if (
     item.appeal?.priorReviewerId === actor.id ||
-    (action === 'changes' && item.appealExcluded === actor.id)
+    (item.appealExcluded === actor.id &&
+      (action === 'changes' ||
+        (item.state === 'pending' &&
+          (action === 'verify' || action === 'decline'))))
   )
     fail('FORBIDDEN')
 }
@@ -430,6 +433,7 @@ export function work(
   }
   const at = new Date().toISOString()
   let item: RecordData
+  let wasVerified = false
   let note = ''
   if (action === 'create') {
     const projectId = projectChoice(db, actor, input.projectId)
@@ -452,6 +456,7 @@ export function work(
     }
   } else {
     item = accessible(db, actor, text(input.id, 100))
+    wasVerified = item.state === 'verified'
     if (
       input.projectId !== undefined &&
       input.projectId !== (item.projectId ?? '')
@@ -489,16 +494,69 @@ export function work(
   }
   const role = projectRole(db, actor, item.projectId)
   if (!role) fail('NOT_FOUND')
-  persistEvent(db, item, { ...actor, role }, action as WorkAction, note)
+  persistTransition(
+    db,
+    item,
+    { ...actor, role },
+    action as WorkAction,
+    note,
+    wasVerified,
+  )
   const result: WorkResult = { id: item.id, version: item.version }
   if (action === 'export') result.credential = privateCredential(item)
   return remember(result)
 }
 
-export function persistEvent(
+const system = { id: 'system', name: 'System', role: 'system' } as const
+
+// The caller holds the workspace write transaction. Keep assignments, appeal
+// exclusions, evidence and amount intact. The new version invalidates old
+// decisions and reservations, and the event changes the status pass anchor.
+export function reopenDependencies(db: DatabaseSync, changed?: string) {
+  const stale = staleApprovals(db, changed)
+  if (!stale.size) return false
+  const at = new Date().toISOString()
+  for (const id of stale) {
+    const item = load(db, id)
+    if (!Number.isSafeInteger(item.version + 1)) fail('INVALID_STATE')
+    item.version++
+    item.updated = at
+    item.state = 'pending'
+    if (item.assignedReviewer === item.appealExcluded)
+      delete item.assignedReviewer
+    item.reviewer = ''
+    item.note = ''
+    resetPermissions(item)
+    persistEvent(db, item, system, 'dependencyReopen', '')
+  }
+  return true
+}
+
+function persistTransition(
   db: DatabaseSync,
   item: RecordData,
   actor: Actor,
+  action: WorkAction,
+  note: string,
+  wasVerified: boolean,
+) {
+  if (!wasVerified || item.state === 'verified')
+    return persistEvent(db, item, actor, action, note)
+  db.exec('SAVEPOINT reopen_dependencies')
+  try {
+    persistEvent(db, item, actor, action, note)
+    reopenDependencies(db, item.id)
+    db.exec('RELEASE reopen_dependencies')
+  } catch (error) {
+    db.exec('ROLLBACK TO reopen_dependencies; RELEASE reopen_dependencies')
+    throw error
+  }
+}
+
+export function persistEvent(
+  db: DatabaseSync,
+  item: RecordData,
+  actor: Actor | typeof system,
   action: WorkAction,
   note: string,
 ) {
@@ -608,6 +666,7 @@ export function invalidateEvidence(
   const item = load(db, itemId)
   if (!item.linked) fail('INVALID_STATE')
   if (item.state === 'expired') return
+  const wasVerified = item.state === 'verified'
   item.state = 'expired'
   delete item.assignedReviewer
   delete item.appeal
@@ -617,5 +676,5 @@ export function invalidateEvidence(
   item.note = ''
   item.reviewer = ''
   resetPermissions(item)
-  persistEvent(db, item, actor, 'expireEvidence', '')
+  persistTransition(db, item, actor, 'expireEvidence', '', wasVerified)
 }

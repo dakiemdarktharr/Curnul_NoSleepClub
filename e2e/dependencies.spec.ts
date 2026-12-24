@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type Page, type Browser } from '@playwright/test'
 
 test.use({
   trace: 'off',
@@ -8,10 +8,7 @@ test.use({
   locale: 'en-US',
   viewport: { width: 375, height: 812 },
 })
-test('Owner can trace and clear a cycle without revealing the second contribution to the first author', async ({
-  page,
-  browser,
-}) => {
+async function setup(page: Page, browser: Browser) {
   const origin = 'http://127.0.0.1:43174'
   const member = await browser.newPage({
     locale: 'en-US',
@@ -22,7 +19,10 @@ test('Owner can trace and clear a cycle without revealing the second contributio
       headers: { Origin: origin },
       data,
     })
-    expect(response.ok()).toBe(true)
+    expect(
+      response.ok(),
+      String((data as { action: string }).action) + ' ' + response.status(),
+    ).toBe(true)
     return response.json()
   }
   try {
@@ -67,6 +67,102 @@ test('Owner can trace and clear a cycle without revealing the second contributio
         (item: { title: string }) => item.title === title,
       ).id
     }
+    return { origin, member, call, admin, ownerFields, user, create }
+  } catch (error) {
+    await member.close()
+    throw error
+  }
+}
+test('Reopened approvals require independent review and new sharing permissions', async ({
+  page,
+  browser,
+}) => {
+  const { origin, member, call, ownerFields, user, create } = await setup(
+    page,
+    browser,
+  )
+  try {
+    const authorFields = { actorId: user.actor.id, sessionTag: user.sessionTag }
+    const upstream = await create(
+      member,
+      user.actor.id,
+      user.sessionTag,
+      'Check balances',
+    )
+    const report = await create(
+      member,
+      user.actor.id,
+      user.sessionTag,
+      'Final ledger',
+    )
+    const command = async (
+      action: string,
+      id: string,
+      version: number,
+      revision: number,
+      author = false,
+      extra: object = {},
+    ) =>
+      call(author ? member : page, {
+        action,
+        id,
+        version,
+        revision,
+
+        ...(author ? authorFields : ownerFields),
+        ...extra,
+      })
+    await command('setDependency', report, 1, 1, false, {
+      requires: upstream,
+      enabled: true,
+    })
+    await command('verify', upstream, 1, 1)
+    await command('verify', report, 1, 2)
+    await command('grant', report, 1, 3)
+    await command('confirm', report, 1, 4, true)
+    await command('share', report, 1, 5, true)
+    await command('changes', upstream, 1, 2, false, { note: 'Check totals' })
+    await page.goto(origin + '/#workspace')
+    const card = page.locator('#record-' + report)
+    await page.getByRole('button', { name: 'Review again · 1' }).click()
+    await expect(card).toBeFocused()
+    await expect(card.locator('.dep-again')).toContainText(
+      'prerequisite changed',
+    )
+    const review = card.getByRole('button', { name: 'Verify role' })
+    await expect(review).toBeDisabled()
+    await command('revise', upstream, 1, 3, true, {
+      title: 'Check balances',
+      role: 'write',
+      source: 'Sample',
+      evidence: 'Updated totals',
+    })
+    await command('verify', upstream, 2, 4)
+    await page.reload()
+    await expect(review).toBeEnabled()
+    await review.click()
+    await expect(card.locator('.badge.verified')).toBeVisible()
+    await expect(card.locator('.dep-again')).toHaveCount(0)
+    const state = await call(member, { ...authorFields, action: 'state' })
+    expect(
+      state.workspace.items.find((i: { id: string }) => i.id === report),
+    ).toMatchObject({
+      version: 2,
+      shared: false,
+      granted: false,
+      confirmed: false,
+    })
+  } finally {
+    await member.close()
+  }
+})
+
+test('Owner can trace and clear a cycle without revealing the second contribution to the first author', async ({
+  page,
+  browser,
+}) => {
+  const { origin, member, admin, user, create } = await setup(page, browser)
+  try {
     const a = await create(member, user.actor.id, user.sessionTag, 'Report A')
     const b = await create(
       page,

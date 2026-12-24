@@ -109,7 +109,7 @@ export function reviewReport(db: DatabaseSync, actor: Actor): ReviewReport {
       CASE WHEN json_valid(revision) THEN json_extract(revision,'$.role') END AS role,
       CASE WHEN json_valid(revision) THEN json_extract(revision,'$.version') END AS snapshot_version
     FROM work_history
-    WHERE json_extract(event,'$.action') IN ('create','revise','appeal','verify','decline','changes','expireEvidence','restore')
+    WHERE json_extract(event,'$.action') IN ('create','revise','dependencyReopen','appeal','verify','decline','changes','expireEvidence','restore')
     ORDER BY seq`,
     )
     .iterate()
@@ -118,6 +118,12 @@ export function reviewReport(db: DatabaseSync, actor: Actor): ReviewReport {
     if (!item) continue
     const version = Number(e.version)
     const at = timestamp(e.at)
+    if (e.action === 'dependencyReopen') {
+      // A new review version inherits the same evidence and contribution role.
+      finish(item, false, at)
+      if (item.roleVersion === version - 1) item.roleVersion = version
+      continue
+    }
     if (e.action === 'create' || e.action === 'revise') {
       const completed =
         e.action === 'revise' &&

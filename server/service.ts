@@ -84,7 +84,13 @@ import {
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access, storageUsage } from "./storage.js";
-import { initWork, snapshot, work, unpublishDeparting } from "./work.js";
+import {
+  initWork,
+  reopenDependencies,
+  snapshot,
+  work,
+  unpublishDeparting,
+} from "./work.js";
 import { attachInvoice } from "./evaluationInvoice.js";
 import { stopUnsafeEvaluation } from "./trials.js";
 import {
@@ -378,6 +384,7 @@ export async function execute(
     allowedAI(code) && process.env.VNPT_EVALUATION_ENABLED === "true";
   let ticket: ReturnType<typeof reserveEvaluation> | undefined;
   let demotion = false;
+  let repairOnly = false;
   const result = await access<Result>(
     code,
     a === "register",
@@ -481,6 +488,7 @@ export async function execute(
         }
         const sid = newSession(db, code, actor.id);
         log(db, actor.name, a, actor.role);
+        reopenDependencies(db);
         return {
           body: { ok: true, workspace: view(db, actor, code, sid) },
           cookie: sid,
@@ -505,9 +513,15 @@ export async function execute(
           return { body: { ok: true, workspace: null }, cookie: "" };
         return fail("UNAUTHORIZED");
       }
+      if (a !== "state") checkBinding(user, cookie, input);
+      // Reconcile older approvals before any authenticated projection, status
+      // check or export. Clean workspaces remain read-only on state requests.
+      const repaired = reopenDependencies(db);
+      // Only these authenticated reads have no other writes. A command that
+      // also repairs old approvals must still fit its own storage budget.
+      repairOnly = repaired && (a === "state" || a === "checkStatus");
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
-      checkBinding(user, cookie, input);
       if (a === "issueStatus" || a === "checkStatus") {
         const fields =
           a === "issueStatus"
@@ -1135,6 +1149,7 @@ export async function execute(
       ((outcome: Result) => {
         if (a === "login") return outcome.body.ok ? "session" : true;
         return (
+          repairOnly ||
           demotion ||
           (a === "replySlot" &&
             input.response === "declined" &&

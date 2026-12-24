@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import { execute } from '../server/service'
+import { checkStatus, issueStatus } from '../server/statusPass'
 import type { WorkspaceData } from '../shared/session'
 
 let dir: string
@@ -24,12 +25,10 @@ async function account(name: string, fields: object) {
   if (!body.ok || !body.workspace || !cookie)
     throw Error('Authentication failed')
   const { actor, sessionTag } = body.workspace
+  const request = (action: string, data: object = {}) =>
+    execute({ action, actorId: actor.id, sessionTag, ...data }, cookie, dir)
   const call = async (action: string, data: object = {}) => {
-    const result = await execute(
-      { action, actorId: actor.id, sessionTag, ...data },
-      cookie,
-      dir,
-    )
+    const result = await request(action, data)
     if (!result.body.ok) throw Error(result.body.error)
     if (!result.body.workspace) throw Error('Missing workspace')
     return { ...result.body.workspace, invite: result.body.invite }
@@ -44,7 +43,7 @@ async function account(name: string, fields: object) {
     })
     return items.find((i) => i.title === title)!.id
   }
-  return { id: actor.id, call, create, state: () => call('state') }
+  return { id: actor.id, call, request, create, state: () => call('state') }
 }
 
 async function team() {
@@ -305,3 +304,306 @@ it('rejects expired targets and repairs missing links without removing active pr
   await expect(owner.call('verify', ref(a, 4))).rejects.toThrow('STALE_VERSION')
   await owner.call('verify', ref(a, 5))
 })
+
+const row = (view: WorkspaceData, id: string) =>
+  view.items.find((item) => item.id === id)!
+function current(view: WorkspaceData, id: string) {
+  const item = row(view, id)
+  return { id, version: item.version, revision: item.history.length }
+}
+
+function expectReopened(
+  before: WorkspaceData,
+  after: WorkspaceData,
+  id: string,
+) {
+  const original = row(before, id)
+  const version = original.version + 1
+  expect(original.state).toBe('verified')
+  expect(row(after, id)).toMatchObject({
+    ...original,
+    version,
+    state: 'pending',
+    reviewer: '',
+    note: '',
+    confirmed: false,
+    granted: false,
+    shared: false,
+    updated: expect.any(String),
+    history: [
+      ...original.history,
+      {
+        action: 'dependencyReopen',
+        actor: 'System',
+        note: '',
+        version,
+        at: expect.any(String),
+      },
+    ],
+  })
+}
+
+it('reopens a verified diamond once, revokes shared credentials and requires independent approval at each level', async () => {
+  const { owner, author, add, edge } = await team()
+  const viewer = await add('Observer', 'viewer')
+  const reviewer = await add('Independent', 'reviewer')
+  const root = await author.create('Source')
+  const left = await author.create('Left')
+  const right = await author.create('Right')
+  const tip = await author.create('Combined')
+  const pending = await author.create('Already pending')
+  const other = await author.create('Unrelated')
+  await edge(left, 1, root)
+  await edge(right, 1, root)
+  await edge(tip, 1, left)
+  await edge(tip, 2, right)
+  await edge(pending, 1, root)
+  await owner.call('assignReviewer', { ...ref(tip, 3), reviewer: reviewer.id })
+  await owner.call('verify', ref(root, 1))
+  await owner.call('verify', ref(left, 2))
+  await owner.call('verify', ref(right, 2))
+  await owner.call('verify', ref(other, 1))
+  const verify = { ...ref(tip, 4), requestId: randomUUID() }
+  await reviewer.call('verify', verify)
+  await reviewer.call('grant', ref(tip, 5))
+  await author.call('confirm', ref(tip, 6))
+  await author.call('share', ref(tip, 7))
+  const download = { ...ref(tip, 8), requestId: randomUUID() }
+  await author.call('export', download)
+  const before = await owner.state()
+  expect((await viewer.state()).credentials).toEqual([
+    { name: 'Author', role: 'test', version: 1 },
+  ])
+  const after = await owner.call('changes', {
+    ...current(before, root),
+    note: 'Check source again',
+  })
+  for (const id of [left, right, tip]) {
+    expectReopened(before, after, id)
+    expect(dependency(after, id)?.blocked).toBe(true)
+  }
+  for (const id of [pending, other])
+    expect(row(after, id)).toEqual(row(before, id))
+  expect((await viewer.state()).credentials).toEqual([])
+  const scoped = await reviewer.state()
+  expect(scoped.dependencies).toEqual([{ id: tip, blocked: true }])
+  const profile = await author.call('profile')
+  expect(
+    profile.activity?.some((event) => event.action === 'dependencyReopen'),
+  ).toBe(false)
+  expect(
+    profile.activity?.some((event) => event.itemId === tip && event.verified),
+  ).toBe(false)
+  expect(JSON.stringify(scoped)).not.toContain(root)
+  expect(JSON.stringify(scoped)).not.toContain('Check source again')
+  const stale = current(before, tip)
+  const next = current(after, tip)
+  await expect(reviewer.call('verify', verify)).rejects.toThrow('STALE_VERSION')
+  await expect(author.call('export', download)).rejects.toThrow('STALE_VERSION')
+  await expect(reviewer.call('grant', stale)).rejects.toThrow('STALE_VERSION')
+  await expect(author.call('wallet', { selection: [stale] })).rejects.toThrow(
+    'STALE_VERSION',
+  )
+  for (const action of ['confirm', 'share', 'export'])
+    await expect(author.call(action, next)).rejects.toThrow('INVALID_STATE')
+  await expect(reviewer.call('grant', next)).rejects.toThrow('INVALID_STATE')
+  await expect(reviewer.call('verify', next)).rejects.toThrow(
+    'DEPENDENCY_BLOCKED',
+  )
+  const revised = await author.call('revise', {
+    ...current(after, root),
+    title: 'Source',
+    source: 'Source',
+    evidence: 'Updated',
+    role: 'test',
+  })
+  const accepted = await owner.call('verify', current(revised, root))
+  expect(row(accepted, tip)).toEqual(row(after, tip))
+  await owner.call('verify', current(accepted, left))
+  await expect(reviewer.call('verify', next)).rejects.toThrow(
+    'DEPENDENCY_BLOCKED',
+  )
+  const ready = await owner.call('verify', current(accepted, right))
+  expect(dependency(ready, tip)?.blocked).toBe(false)
+  await expect(author.call('verify', next)).rejects.toThrow('FORBIDDEN')
+  const verified = await reviewer.call('verify', next)
+  expect(row(verified, tip)).toMatchObject({
+    granted: false,
+    confirmed: false,
+    shared: false,
+  })
+  const granted = await reviewer.call('grant', current(verified, tip))
+  await expect(author.call('share', current(granted, tip))).rejects.toThrow(
+    'INVALID_STATE',
+  )
+  const confirmed = await author.call('confirm', current(granted, tip))
+  expect((await viewer.state()).credentials).toEqual([])
+  await author.call('share', current(confirmed, tip))
+  expect((await viewer.state()).credentials).toEqual([
+    { name: 'Author', role: 'test', version: 2 },
+  ])
+  await expect(author.call('export', download)).rejects.toThrow('STALE_VERSION')
+}, 30000)
+
+it('rolls back the revision and all downstream changes if the last reopen fails', async () => {
+  const { owner, author, edge } = await team()
+  const source = await author.create('Source')
+  const mid = await author.create('Middle')
+  const end = await author.create('End')
+  await edge(mid, 1, source)
+  await edge(end, 1, mid)
+  await owner.call('verify', ref(source, 1))
+  await owner.call('verify', ref(mid, 2))
+  const before = await owner.call('verify', ref(end, 2))
+  const revision = {
+    ...current(before, source),
+    title: 'Source',
+    source: 'Source',
+    evidence: 'Corrected',
+    role: 'test',
+    requestId: randomUUID(),
+  }
+  const db = new DatabaseSync(join(dir, before.code + '.sqlite'))
+  try {
+    db.exec(`CREATE TRIGGER fail_reopen BEFORE INSERT ON work_history
+      WHEN json_extract(NEW.event, '$.action')='dependencyReopen'
+        AND EXISTS(SELECT 1 FROM work_history WHERE json_extract(event,'$.action')='dependencyReopen')
+      BEGIN SELECT RAISE(ABORT,'simulated reopen failure'); END`)
+    await expect(author.call('revise', revision)).rejects.toThrow()
+    const unchanged = await owner.state()
+    expect(unchanged.items).toEqual(before.items)
+    expect(unchanged.audit).toEqual(before.audit)
+    db.exec('DROP TRIGGER fail_reopen')
+  } finally {
+    db.close()
+  }
+  const result = await author.call('revise', revision)
+  expect(row(result, source)).toMatchObject({ state: 'pending', version: 2 })
+  for (const id of [mid, end]) expectReopened(before, result, id)
+  const replay = await author.call('revise', revision)
+  expect(replay.items).toEqual(result.items)
+}, 15000)
+
+it('repairs legacy approvals made before the latest prerequisite verification before exposing a shared credential', async () => {
+  const { owner, author, add, edge } = await team()
+  const viewer = await add('Observer', 'viewer')
+  const source = await author.create('Source')
+  const id = await author.create('Derived')
+  await edge(id, 1, source)
+  await owner.call('verify', ref(source, 1))
+  await owner.call('verify', ref(id, 2))
+  await owner.call('grant', ref(id, 3))
+  await author.call('confirm', ref(id, 4))
+  const shared = await author.call('share', ref(id, 5))
+  const observer = (await viewer.state()).actor
+  const db = new DatabaseSync(join(dir, shared.code + '.sqlite'))
+  try {
+    const pass = issueStatus(db, shared.actor, {
+      ...ref(id, 6),
+      pilotRevision: 0,
+    })
+    expect(checkStatus(db, observer, pass.token)?.credential.version).toBe(1)
+    // Simulate a legacy workspace where the prerequisite changed and was
+    // independently reverified while the earlier approval remained published.
+    db.prepare('DELETE FROM work_dependencies WHERE item=?').run(id)
+    await author.call('revise', {
+      ...ref(source, 2),
+      title: 'Source',
+      source: 'Source',
+      evidence: 'Corrected',
+      role: 'test',
+    })
+    const before = await owner.call('verify', {
+      id: source,
+      version: 2,
+      revision: 3,
+    })
+    expect(row(before, id).shared).toBe(true)
+    db.prepare('INSERT INTO work_dependencies(item,requires) VALUES(?,?)').run(
+      id,
+      source,
+    )
+    expect((await viewer.state()).credentials).toEqual([])
+    const repaired = await owner.state()
+    expectReopened(before, repaired, id)
+    expect(dependency(repaired, id)).toMatchObject({ blocked: false })
+    expect(checkStatus(db, observer, pass.token)).toBeNull()
+    const verified = await owner.call('verify', current(repaired, id))
+    const granted = await owner.call('grant', current(verified, id))
+    const confirmed = await author.call('confirm', current(granted, id))
+    await author.call('share', current(confirmed, id))
+    expect((await viewer.state()).credentials).toEqual([
+      { name: 'Author', role: 'test', version: 2 },
+    ])
+    expect(checkStatus(db, observer, pass.token)).toBeNull()
+  } finally {
+    db.close()
+  }
+}, 15000)
+
+it.each(['state', 'checkStatus'])(
+  'uses reserved capacity only for legacy dependency repair on %s above the ordinary storage limit',
+  async (action) => {
+    const { owner, author, add, edge } = await team()
+    const viewer = await add('Observer', 'viewer')
+    const source = await author.create('Original')
+    const id = await author.create('Derived')
+    await edge(id, 1, source)
+    await owner.call('verify', ref(source, 1))
+    await owner.call('verify', ref(id, 2))
+    await owner.call('grant', ref(id, 3))
+    await author.call('confirm', ref(id, 4))
+    const shared = await author.call('share', ref(id, 5))
+    const db = new DatabaseSync(join(dir, shared.code + '.sqlite'))
+    try {
+      const { token } = issueStatus(db, shared.actor, {
+        ...ref(id, 6),
+        pilotRevision: 0,
+      })
+      const status = async () =>
+        (await viewer.request('checkStatus', { token })).body
+      expect(await status()).toMatchObject({
+        ok: true,
+        statusCheck: { credential: { version: 1 } },
+      })
+      const before = await owner.state()
+      db.prepare(
+        "UPDATE work_items SET data=json_set(data,'$.state','changes') WHERE id=?",
+      ).run(source)
+      db.exec('CREATE TABLE padding(bytes BLOB)')
+      const bytes =
+        Number(db.prepare('PRAGMA page_size').get()!.page_size) *
+        Number(db.prepare('PRAGMA page_count').get()!.page_count)
+      db.prepare('INSERT INTO padding VALUES(zeroblob(?))').run(
+        3920 * 1024 - bytes,
+      )
+      await expect(author.create('Before repair')).rejects.toThrow('CAPACITY')
+      const count = () =>
+        db
+          .prepare(
+            "SELECT count(*) n FROM work_history WHERE json_extract(event,'$.action')='dependencyReopen'",
+          )
+          .get()!.n
+      expect(count()).toBe(0)
+      if (action === 'checkStatus') {
+        expect(await status()).toMatchObject({ ok: true, statusCheck: null })
+        expect(count()).toBe(1)
+      }
+      const repaired = await owner.state()
+      expect(repaired.storage!.bytes).toBeGreaterThan(
+        repaired.storage!.ordinaryLimit,
+      )
+      expect(repaired.storage!.bytes).toBeLessThan(repaired.storage!.limit)
+      expectReopened(before, repaired, id)
+      expect(dependency(repaired, id)?.blocked).toBe(true)
+      expect(count()).toBe(1)
+      await expect(author.create('After repair')).rejects.toThrow('CAPACITY')
+      expect((await owner.state()).items).toEqual(repaired.items)
+      expect(repaired.items).toHaveLength(2)
+      expect(count()).toBe(1)
+    } finally {
+      db.close()
+    }
+  },
+  15000,
+)

@@ -103,6 +103,7 @@ export default function Activity({
     projectAccess: t("Project access changed", "Thay đổi quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t("Review access changed", "Thay đổi quyền duyệt"),
+    dependencyReopen: t("Prerequisite changed", "Điều kiện đã thay đổi"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
   };
   const roles: Record<WorkRole, string> = {

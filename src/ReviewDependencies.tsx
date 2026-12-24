@@ -254,6 +254,16 @@ export function ReviewDependencies({
   );
 }
 
+export function needsReviewAgain(item: Item) {
+  return (
+    item.state === "pending" &&
+    item.history.some(
+      (event) =>
+        event.action === "dependencyReopen" && event.version === item.version,
+    )
+  );
+}
+
 export function DependencySummary({
   rows,
   items,
@@ -270,11 +280,21 @@ export function DependencySummary({
   if (!linked.length) return null;
   const blocked = linked.filter((d) => d.blocked);
   const ready = linked.length - blocked.length;
+  const reopened = linked.filter((row) => needsReviewAgain(items.get(row.id)!));
   const witness = blocked.find((d) => d.cycle?.length);
   return (
     <section className="dep-summary">
       <div className="dep-headline">
         <b>{t("Prerequisites", "Điều kiện duyệt")}</b>
+        <div
+          className="dep-ring"
+          aria-hidden="true"
+          style={{
+            background: `conic-gradient(#ff854e ${(100 * blocked.length) / linked.length}%, #d8efa0 0)`,
+          }}
+        >
+          <i>{linked.length}</i>
+        </div>
         <span>
           {t("Blocked", "Đang chờ")} <strong>{blocked.length}</strong>
         </span>
@@ -282,9 +302,13 @@ export function DependencySummary({
           {t("Ready", "Đã đủ")} <strong>{ready}</strong>
         </span>
       </div>
-      <div className="dep-bar" aria-hidden="true">
-        <i style={{ width: (100 * blocked.length) / linked.length + "%" }} />
-      </div>
+      {reopened.length > 0 && (
+        <div className="dep-jumps">
+          <button type="button" onClick={() => reveal(reopened[0].id)}>
+            {t("Review again", "Cần duyệt lại")} · {reopened.length} ↗
+          </button>
+        </div>
+      )}
       {blocked.length > 0 && (
         <div className="dep-jumps">
           {witness && (

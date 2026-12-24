@@ -36,6 +36,16 @@ it("distinguishes unassigned, assigned, missing authority and owner-only coverag
     appeal: { reason: "role" as const, priorReviewerId: reviewer.id },
   };
   expect(appealCoverage(w, conflict)).toBe("owner");
+  expect(
+    appealCoverage(w, { ...conflict, version: 2, appealExcluded: owner.id }),
+  ).toBe("blocked");
+  expect(
+    appealCoverage(setup(), {
+      ...item,
+      version: 2,
+      appealExcluded: reviewer.id,
+    }),
+  ).toBe("blocked");
   expect(appealCoverage(w, { ...conflict, authorId: owner.id })).toBe(
     "blocked",
   );

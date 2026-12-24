@@ -109,6 +109,7 @@ export function searchReviews(
       if (
         item.authorId === reviewer ||
         item.appeal?.priorReviewerId === reviewer ||
+        item.appealExcluded === reviewer ||
         !eligible(item, reviewer)
       )
         return [];

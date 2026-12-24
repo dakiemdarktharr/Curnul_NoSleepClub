@@ -184,4 +184,4 @@ J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi r�
 
 ## K04 · Điều kiện xác minh trên máy chủ
 
-Máy chủ hỗ trợ khai báo điều kiện xác minh, chỉ ra vòng và kiểm tra lại khi duyệt. Chưa tự suy ra quan hệ từ quy trình ngoài hoặc xếp lại lịch sau khi sửa. Cần đối chiếu với kiểm soát viên trước khi quyết định liệu thay đổi muộn có phải mở lại các phiếu đã xác minh.
+Máy chủ hỗ trợ khai báo điều kiện xác minh, chỉ ra vòng và kiểm tra lại khi duyệt. Chưa tự suy ra quan hệ từ quy trình ngoài hoặc xếp lại lịch sau khi sửa. Trong bản mô phỏng, khi một điều kiện mất xác minh, các phiếu đã duyệt phụ thuộc trực tiếp hoặc gián tiếp đều phải duyệt lại. Cần kiểm soát viên xác nhận chính sách này trước khi thí điểm thực tế.

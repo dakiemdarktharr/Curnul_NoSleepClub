@@ -647,3 +647,67 @@ it('retains both withdrawals when a new workspace pulls release 4 before release
     sop: { older: 1, unchanged: 2 },
   })
 }, 15000)
+
+it('reopens a verified dependent exactly once when a feed update expires its evidence prerequisite', async () => {
+  const person = await member()
+  await owner.pull(1, 0, 0)
+  const link = (await owner.call('link', { ...ids, revision: 0 })).workspace
+    .inbox!.links[0]
+  const offered = await owner.call('nominate', {
+    linkId: link.linkId,
+    uid: person.actor.id,
+    role: 'write',
+    title: 'Synthetic source',
+  })
+  const accepted = await person.call('acceptNomination', {
+    id: offered.workspace.nominations[0].id,
+  })
+  const source = accepted.workspace.items[0].id
+  await owner.call('verify', { id: source, version: 1, revision: 1 })
+  const created = await person.call('create', {
+    title: 'Dependent',
+    source: 'Manual',
+    role: 'test',
+    evidence: 'Synthetic',
+    requestId: randomUUID(),
+  })
+  const id = created.workspace.items.find((item) => item.id !== source)!.id
+  const target = { id, version: 1 }
+  await owner.call('setDependency', {
+    ...target,
+    revision: 1,
+    requires: source,
+    enabled: true,
+  })
+  await owner.call('verify', { ...target, revision: 2 })
+  await owner.call('grant', { ...target, revision: 3 })
+  await person.call('confirm', { ...target, revision: 4 })
+  await person.call('share', { ...target, revision: 5 })
+  const next = await owner.pull(2, 1, 2)
+  expect(next.items.find((item) => item.id === source)?.state).toBe('expired')
+  const dependent = next.items.find((item) => item.id === id)!
+  expect(dependent).toMatchObject({
+    version: 2,
+    state: 'pending',
+    reviewer: '',
+    granted: false,
+    confirmed: false,
+    shared: false,
+  })
+  expect(dependent.history).toHaveLength(7)
+  expect(dependent.history.at(-1)).toMatchObject({
+    action: 'dependencyReopen',
+    actor: 'System',
+    note: '',
+    version: 2,
+  })
+  expect(next.dependencies).toContainEqual({
+    id,
+    blocked: true,
+    requires: [source],
+  })
+  await expect(
+    owner.call('verify', { id, version: 2, revision: 7 }),
+  ).rejects.toThrow('DEPENDENCY_BLOCKED')
+  expect((await owner.pull(2, 3, 2)).items).toEqual(next.items)
+}, 15000)

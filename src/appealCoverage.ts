@@ -35,6 +35,7 @@ export function appealCoverage(
     if (
       data.suspendedReviewerIds?.includes(member.id) ||
       member.id === prior ||
+      member.id === item.appealExcluded ||
       member.id === author.id ||
       member.id === data.actor.id ||
       !canContribute(member.role)
@@ -50,6 +51,7 @@ export function appealCoverage(
   if (
     !project?.controlled &&
     data.actor.id !== author.id &&
+    data.actor.id !== item.appealExcluded &&
     data.actor.id !== prior
   )
     return "owner";

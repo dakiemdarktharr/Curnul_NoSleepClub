@@ -10,6 +10,47 @@ function hasEdges(db: DatabaseSync) {
     .get()
 }
 
+// A write starts at the changed prerequisite. For older workspaces also
+// find approvals that predate a prerequisite's most recent verification.
+// History sequence is workspace-wide, unlike timestamps or content versions.
+export function staleApprovals(db: DatabaseSync, changed?: string) {
+  const stale = new Set<string>()
+  if (!hasEdges(db)) return stale
+  const downstream = new Map<string, string[]>()
+  const latest = new Map<string, number>()
+  const verification = db.prepare(
+    `SELECT seq FROM work_history WHERE item=? AND json_extract(event,'$.action')='verify'
+      ORDER BY seq DESC LIMIT 1`,
+  )
+  function verifiedAt(id: string) {
+    if (!latest.has(id)) latest.set(id, Number(verification.get(id)?.seq ?? 0))
+    return latest.get(id)!
+  }
+  for (const row of db
+    .prepare(
+      `SELECT d.item,d.requires,json_extract(t.data,'$.state') IS NOT 'verified' AS blocked
+     FROM work_dependencies d JOIN work_items w ON w.id=d.item
+     LEFT JOIN work_items t ON t.id=d.requires
+     WHERE json_extract(w.data,'$.state')='verified'`,
+    )
+    .iterate()) {
+    const id = String(row.item)
+    const target = String(row.requires)
+    if (!downstream.has(target)) downstream.set(target, [])
+    downstream.get(target)!.push(id)
+    if (
+      changed !== undefined
+        ? target === changed
+        : row.blocked || verifiedAt(target) > verifiedAt(id)
+    )
+      stale.add(id)
+  }
+  // Set iteration includes appended entries, visiting diamonds and loops once.
+  for (const id of stale)
+    for (const child of downstream.get(id) ?? []) stale.add(child)
+  return stale
+}
+
 // Every reachable active cycle has an unverified first hop. Missing rows block.
 const edges = `SELECT d.item,d.requires,w.id IS NULL AS missing,json_extract(w.data,'$.state') IS NOT 'verified' AS blocked
   FROM work_dependencies d LEFT JOIN work_items w ON w.id=d.requires`

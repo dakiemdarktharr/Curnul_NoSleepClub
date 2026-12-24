@@ -157,6 +157,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const eligible = (item: Item, id: string, at = start) =>
     id !== item.authorId &&
     id !== item.appeal?.priorReviewerId &&
+    id !== item.appealExcluded &&
     availableRoles.has(id) &&
     covers(project(item), item, id, at + step) &&
     (item.projectId
