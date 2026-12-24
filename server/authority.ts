@@ -142,8 +142,10 @@ export function requireAuthority(
 // For SQL projections, w is always the item. A slot is a half-open interval,
 // so an authority expiring exactly at its end covers the entire booking.
 export function assignedAuthority(db: DatabaseSync, booking = false) {
-  if (!hasControls(db)) return '1'
-  return `(NOT EXISTS(SELECT 1 FROM projects p WHERE p.id=json_extract(w.data,'$.projectId') AND p.controlled=1)
+  const author =
+    "EXISTS(SELECT 1 FROM accounts author_account WHERE author_account.id=w.author AND author_account.enabled=1 AND author_account.role IN ('member','reviewer','owner'))"
+  if (!hasControls(db)) return author
+  return `${author} AND (NOT EXISTS(SELECT 1 FROM projects p WHERE p.id=json_extract(w.data,'$.projectId') AND p.controlled=1)
     OR EXISTS(SELECT 1 FROM project_authorities g
       WHERE g.project_id=json_extract(w.data,'$.projectId')
         AND g.uid=json_extract(w.data,'$.assignedReviewer')

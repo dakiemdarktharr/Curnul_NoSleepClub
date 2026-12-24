@@ -42,7 +42,6 @@ export function requireMember(
   id: string,
   projectId?: string,
 ) {
-  if (!projectId) return
   const user = db
     .prepare('SELECT id,role FROM accounts WHERE id=? AND enabled=1')
     .get(id) as Actor | undefined

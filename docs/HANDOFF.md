@@ -105,3 +105,7 @@ Ba bản nguồn được ghim tại [103facf](https://github.com/dakiemdarkthar
 ### Diễn tập kháng nghị
 
 Tạo phiếu, dùng tài khoản khác từ chối. Tác giả mở Đóng góp, chọn lý do rồi đề nghị xem lại độc lập. Chủ nhóm phân công người duyệt khác. Kiểm tra bản xác minh mới chưa được cấp quyền xuất. Với nguồn liên kết, thử rút nguồn sau khi kháng nghị. Phiếu phải hết hiệu lực. Không hạ phiên bản máy chủ về bản chưa kiểm tra kháng nghị khi còn yêu cầu mở.
+
+### Xem phiếu cần người thay thế
+
+Dùng tài khoản chủ nhóm mở Kết quả xét duyệt. Mở một phiếu từ hàng đợi để kiểm tra quyền, sau đó đối chiếu lịch và phân công. Nếu chủ nhóm là người đã bác, phải tìm người khác đủ quyền. Tải lại để nhận trạng thái từ thiết bị khác. Chọn lượt sửa phiếu để xem phân bố thời gian từ yêu cầu sửa đến phiên bản kế tiếp.

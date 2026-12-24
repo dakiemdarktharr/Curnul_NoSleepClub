@@ -21,6 +21,7 @@ export function covers(
   item: Item,
   uid: string,
   until = 0,
+  asOf = Date.now(),
 ) {
   if (!item.projectId) return true;
   if (!project) return false;
@@ -33,7 +34,7 @@ export function covers(
         a.uid === uid &&
         a.role === item.role &&
         a.limit >= amount &&
-        a.expires > Date.now() &&
+        a.expires > asOf &&
         a.expires >= until,
     )
   );

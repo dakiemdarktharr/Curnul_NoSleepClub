@@ -9,6 +9,7 @@ import {
 import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
+import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
 import {
   checkInbox,
@@ -451,6 +452,12 @@ export async function execute(
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       checkBinding(user, cookie, input);
+      if (a === "reviewReport") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        const workspace = view(db, user, code, cookie);
+        workspace.reviewReport = reviewReport(db, user);
+        return { body: { ok: true, workspace } };
+      }
       if (a === "setPilot") {
         const change = setPilot(db, user, input);
         if (change) log(db, user.name, a, JSON.stringify(change));
@@ -822,8 +829,10 @@ export async function execute(
           }
           cancelReservations(db, id);
           if (a === "remove" || role === "viewer") cancelPending(db, id);
-          if (a === "remove" || role === "viewer")
+          if (a === "remove" || role === "viewer") {
+            clearAssignments(db, user, id, true);
             unpublishDeparting(db, user, id);
+          }
           if (a === "remove")
             db.prepare("UPDATE accounts SET enabled=0 WHERE id=?").run(id);
           else

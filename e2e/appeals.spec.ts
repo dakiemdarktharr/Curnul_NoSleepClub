@@ -43,7 +43,7 @@ test('Member appeals a rejection and a different reviewer decides the original v
       return { actorId: workspace.actor.id, sessionTag: workspace.sessionTag }
     }
     const member = await join(writer, 'member', 'Demo writer')
-    await join(peer, 'reviewer', 'Demo peer')
+    const reviewer = await join(peer, 'reviewer', 'Demo peer')
     const { workspace: created } = await call(writer, {
       action: 'create',
       title: 'Check settlement approval',
@@ -69,7 +69,30 @@ test('Member appeals a rejection and a different reviewer decides the original v
         () => document.documentElement.scrollWidth <= innerWidth,
       ),
     ).toBe(true)
+    for (const [p, actor] of [
+      [writer, member],
+      [peer, reviewer],
+    ] as const) {
+      await call(p, { action: 'reviewReport', ...actor }, 403)
+      expect(
+        (await call(p, { action: 'state' })).workspace.reviewReport,
+      ).toBeUndefined()
+    }
+    await page.setViewportSize({ width: 375, height: 760 })
     await page.goto(origin + '/#workspace')
+    await button(page, 'Review outcomes').click()
+    await expect(
+      page.getByRole('heading', { name: 'Pending appeals' }),
+    ).toBeVisible()
+    await button(page, 'Correction episodes').click()
+    await button(page, 'Appeal episodes').click()
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await button(page, 'Open Check settlement approval').click()
+    await expect(page.getByRole('article')).toBeFocused()
     await expect(
       page.getByText('Appeal pending', { exact: true }),
     ).toBeVisible()
@@ -96,6 +119,16 @@ test('Member appeals a rejection and a different reviewer decides the original v
       granted: false,
       shared: false,
     })
+    const { workspace: report } = await call(page, {
+      action: 'reviewReport',
+      ...owner,
+    })
+    expect(report.reviewReport.waiting).toEqual([])
+    expect(
+      report.reviewReport.byRole.find(
+        (row: { role: string }) => row.role === 'test',
+      ).appeals,
+    ).toMatchObject({ opened: 1, completed: 1, measured: 1, pending: 0 })
     await page.reload()
     await expect(button(page, 'Allow export')).toBeVisible()
     await expect(button(page, 'Request changes')).toHaveCount(0)

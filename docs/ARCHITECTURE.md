@@ -123,3 +123,9 @@ Chỉ chấp nhận cờ withdrawn bằng true với mã và phiên bản hợp 
 ### Kháng nghị theo phiên bản
 
 Dùng work_history để lấy tài khoản đã từ chối hoặc yêu cầu sửa gần nhất trên đúng phiên bản và kiểm tra yêu cầu trùng. Bản chiếu của tác giả chỉ nhận cờ đủ điều kiện cho nguồn liên kết và mã lý do khi chờ. Chủ nhóm có ID để lọc phân công. Máy chủ kiểm tra riêng tại bước ghi. Người ra quyết định ban đầu không thể tự xử lý kháng nghị, kể cả chủ nhóm. Sau khi xác minh lại, tài khoản đó không thể yêu cầu sửa cùng phiên bản nhưng vẫn có thể thu hồi quyền xuất nếu được phép. Hoàn nguyên đề cử đã đóng và mở phiếu trong cùng giao dịch. Không chạy lại tác dụng phụ đóng đề cử khi phát lại quyết định cũ.
+
+### Cách tính thời gian theo vai trò
+
+Đọc toàn bộ work_history theo seq trong giao dịch đọc của chủ nhóm. Vai trò lấy từ phiên bản tạo hoặc sửa phiếu khi lượt bắt đầu. Thiếu vai trò thì tăng unknownRole, không thế bằng vai trò mới. Kháng nghị hoàn tất khi có quyết định duyệt, yêu cầu sửa hoặc từ chối trên đúng phiên bản. Yêu cầu sửa phiếu thủ công hoàn tất khi có phiên bản kế tiếp. Kháng nghị sau yêu cầu sửa ngắt lượt sửa. Sửa khi đang kháng nghị, rút nguồn hoặc phục hồi có thể ngắt lượt kháng nghị. Phiếu liên kết cần đề cử mới để sửa nên không tính thời gian sửa theo mã phiếu.
+
+Tổng mở bằng đang chờ cộng gián đoạn cộng hoàn tất cho từng loại và vai trò. Mẫu đo chỉ gồm lượt hoàn tất có hai mốc thời gian hợp lệ và không đảo thứ tự. Trung vị lấy trung bình hai giá trị giữa khi số mẫu chẵn. P90 lấy giá trị thứ ceil(0,9 × n) trong danh sách tăng dần, đếm từ 1. Thời gian này bao gồm chờ. Không dùng cho đánh giá nhân viên.

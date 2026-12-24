@@ -471,3 +471,42 @@ it.each(['withdrawn', 'replaced', 'relinked'])(
   },
   15000,
 )
+
+it.each(['remove', 'setRole'])(
+  'removes review access for unscoped appeals after author %s',
+  async (action) => {
+    const { author, appeal } = await rejectedPair()
+    await author.call('appeal', appeal)
+    const peer = await client({
+      action: 'join',
+      invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+      name: 'Demo peer',
+    })
+    const ref = { id: appeal.id, version: 1 }
+    await owner.call('assignReviewer', {
+      ...ref,
+      revision: 3,
+      reviewer: peer.actor.id,
+    })
+    expect((await peer.state()).items).toHaveLength(1)
+    await owner.call(action, {
+      id: author.actor.id,
+      ...(action === 'setRole' ? { role: 'viewer' } : {}),
+    })
+    const report = (await owner.call('reviewReport')).workspace
+    expect(report.reviewReport?.waiting[0].id).toBe(ref.id)
+    expect(report.items[0].assignedReviewer).toBeUndefined()
+    expect((await peer.state()).items).toEqual([])
+    await expect(
+      owner.call('assignReviewer', {
+        ...ref,
+        revision: 5,
+        reviewer: peer.actor.id,
+      }),
+    ).rejects.toThrow('FORBIDDEN')
+    await expect(peer.call('verify', { ...ref, revision: 5 })).rejects.toThrow(
+      'NOT_FOUND',
+    )
+  },
+  15000,
+)

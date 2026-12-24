@@ -455,10 +455,10 @@ export function work(
       input.projectId !== (item.projectId ?? '')
     )
       fail('INVALID_INPUT')
-    if (independent.includes(action) && action !== 'revoke')
+    if (independent.includes(action) && action !== 'revoke') {
       requireAuthority(db, actor.id, item)
-    if (action === 'grant' || action === 'verify')
       requireMember(db, item.authorId, item.projectId)
+    }
     const role = projectRole(db, actor, item.projectId)
     if (!role || role === 'viewer') fail('NOT_FOUND')
     note = apply(db, item, { ...actor, role }, action as WorkAction, input)

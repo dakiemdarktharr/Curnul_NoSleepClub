@@ -127,11 +127,14 @@ export function clearAssignments(
   db: DatabaseSync,
   actor: Actor,
   userId: string,
+  asAuthor = false,
 ): void {
   asOwner(db, actor, () => {
     const rows = db
       .prepare(
-        "SELECT data FROM work_items WHERE json_extract(data,'$.assignedReviewer')=?",
+        asAuthor
+          ? "SELECT data FROM work_items WHERE author=? AND json_extract(data,'$.assignedReviewer') IS NOT NULL"
+          : "SELECT data FROM work_items WHERE json_extract(data,'$.assignedReviewer')=?",
       )
       .all(userId)
     for (const row of rows) update(db, actor, JSON.parse(String(row.data)), '')

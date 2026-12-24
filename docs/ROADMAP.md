@@ -109,3 +109,7 @@ Trong mục Đóng góp, xem các phiếu theo lần cập nhật cuối và tr�
 ### J05 và J08 · Xem lại quyết định
 
 Đã phân biệt yêu cầu xem lại quyết định với rút nguồn và dừng chia sẻ. Quy ước thử nghiệm giới hạn một lần cho mỗi phiên bản bị từ chối hoặc yêu cầu sửa. Cần xác nhận chính sách chuyển cấp, thời hạn giải quyết, xử lý khi không có người đủ quyền và đo thời gian theo vai trò trong thử nghiệm độc lập. Tài khoản khác nhau chưa chứng minh hai người độc lập.
+
+### J08 · Số liệu theo vai trò
+
+Chủ nhóm đã xem được hàng đợi kháng nghị, khả năng phân công theo quyền và thời gian kháng nghị hoặc sửa phiếu thủ công theo vai trò của phiên bản gốc. Chưa có khảo sát tự nguyện, đối chứng độc lập hay số liệu thật. Không suy ra sự tự nguyện từ việc nhân viên nhận đề cử.

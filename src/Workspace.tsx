@@ -36,6 +36,8 @@ import WorkspaceStats from "./WorkspaceStats";
 import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
+import ReviewOutcomes from "./ReviewOutcomes";
+import { flushSync } from "react-dom";
 import ReviewPlanner from "./ReviewPlanner";
 import {
   covers,
@@ -59,6 +61,7 @@ type Panel =
   | "items"
   | "members"
   | "projects"
+  | "reviewReport"
   | "planner"
   | "audit"
   | "vnpt";
@@ -367,7 +370,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       if (
         refreshing &&
         identity.current &&
-        (activePanel.current === "profile" ||
+        (activePanel.current === "reviewReport" ||
+          activePanel.current === "profile" ||
           activePanel.current === "assessment")
       )
         action = comparisonOpen.current ? "trialState" : activePanel.current;
@@ -696,6 +700,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               setTotpSecret(result.totpSecret);
           }
         }
+        if (action === "reviewReport" && next?.reviewReport)
+          setPanel("reviewReport");
         if (action === "profile" && next) setPanel("profile");
         if ((action === "assessment" || action === "trialState") && next)
           setPanel("assessment");
@@ -768,6 +774,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (
           refreshing ||
           action === "profile" ||
+          action === "reviewReport" ||
           action === "assessment" ||
           action === "trialState"
         )
@@ -834,7 +841,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (event.data === "records" || event.data === "trial-stop") {
           const affected =
             event.data === "records"
-              ? ["items", "profile", "planner"].includes(activePanel.current)
+              ? ["items", "profile", "planner", "reviewReport"].includes(
+                  activePanel.current,
+                )
               : activePanel.current === "assessment";
           if (identity.current && affected) refresh();
           return;
@@ -985,6 +994,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    reviewReport: t("Review outcomes", "Kết quả xét duyệt"),
     planner: t("Plan reviews", "Lên lịch duyệt"),
     assessment: t("SOP review", "Đánh giá SOP"),
     profile: t("My profile", "Hồ sơ của tôi"),
@@ -1098,6 +1108,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       </button>
     </form>
   );
+  function openRecord(id: string) {
+    if (panel !== "items") flushSync(() => setPanel("items"));
+    const target = document.getElementById("record-" + id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "start" });
+  }
   function record(item: Item) {
     const pending = item.state === "pending";
     const appeal = pending ? item.appeal : undefined;
@@ -1129,19 +1145,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const unsafeAuthor = privacyFindings(item.author).length > 0;
     const authorLeft = !!(
       owner &&
-      item.projectId &&
       !mine &&
-      !canContribute(memberRole(project, item.authorId))
+      (!canContribute(
+        data?.members.find((m) => m.id === item.authorId)?.role,
+      ) ||
+        (item.projectId && !canContribute(memberRole(project, item.authorId))))
     );
     const effectiveRole = item.projectId ? project?.role : data?.actor.role;
     if (!canContribute(effectiveRole)) return null;
     const canRevoke =
       !mine &&
-      !authorLeft &&
       (owner ||
         (effectiveRole === "reviewer" &&
           item.assignedReviewer === data?.actor.id));
     const reviewer =
+      !authorLeft &&
       canRevoke &&
       (!appeal || appeal.priorReviewerId !== data?.actor.id) &&
       (!project?.controlled ||
@@ -1236,15 +1254,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         )}
         {authorLeft && item.state !== "expired" && (
           <p className="ws-hint">
-            {memberRole(project, item.authorId) === "viewer"
+            {!item.projectId
               ? t(
-                  "The author has viewer access. Give them a member or reviewer role in this project before assigning or verifying this contribution.",
-                  "Tác giả chỉ có quyền xem. Hãy đổi vai trò của họ trong dự án thành thành viên hoặc người duyệt trước khi phân công hoặc xác minh đóng góp.",
+                  "Author no longer has contributor access.",
+                  "Tác giả không còn quyền đóng góp.",
                 )
-              : t(
-                  "Author outside project. Restore their project access before assigning or verifying this contribution.",
-                  "Tác giả đã rời dự án. Hãy cấp lại quyền dự án cho tác giả trước khi phân công hoặc xác minh đóng góp.",
-                )}
+              : memberRole(project, item.authorId) === "viewer"
+                ? t(
+                    "The author has viewer access. Give them a member or reviewer role in this project before assigning or verifying this contribution.",
+                    "Tác giả chỉ có quyền xem. Hãy đổi vai trò của họ trong dự án thành thành viên hoặc người duyệt trước khi phân công hoặc xác minh đóng góp.",
+                  )
+                : t(
+                    "Author outside project. Restore their project access before assigning or verifying this contribution.",
+                    "Tác giả đã rời dự án. Hãy cấp lại quyền dự án cho tác giả trước khi phân công hoặc xác minh đóng góp.",
+                  )}
           </p>
         )}
         {project?.controlled && (
@@ -1851,7 +1874,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         aria-pressed={panel === key}
                         onClick={() => {
                           hideRecovery();
-                          if (key === "profile" || key === "assessment") {
+                          if (
+                            key === "profile" ||
+                            key === "assessment" ||
+                            key === "reviewReport"
+                          ) {
                             void request(key);
                             return;
                           }
@@ -1931,13 +1958,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                             vi={vi}
                             items={records}
                             now={snapshotAt}
-                            onOpen={(id) => {
-                              const target = document.getElementById(
-                                "record-" + id,
-                              );
-                              target?.focus({ preventScroll: true });
-                              target?.scrollIntoView({ block: "start" });
-                            }}
+                            onOpen={openRecord}
                           />
                         )}
                       </>
@@ -2023,6 +2044,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "projects" && (
                   <Projects vi={vi} data={data} busy={busy} send={request} />
+                )}
+                {owner && panel === "reviewReport" && data.reviewReport && (
+                  <ReviewOutcomes
+                    vi={vi}
+                    data={data}
+                    report={data.reviewReport}
+                    now={snapshotAt}
+                    onOpen={openRecord}
+                  />
                 )}
                 {owner && panel === "planner" && (
                   <ReviewPlanner

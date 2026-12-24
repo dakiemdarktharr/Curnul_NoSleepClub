@@ -93,6 +93,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
     (item) =>
       item.state === "pending" &&
       !item.assignedReviewer &&
+      canContribute(data.members.find((m) => m.id === item.authorId)?.role) &&
       (!item.projectId ||
         item.authorId === data.actor.id ||
         canContribute(memberRole(project(item), item.authorId))),

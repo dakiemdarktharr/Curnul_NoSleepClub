@@ -282,3 +282,7 @@ Khi giao dịch thành công, bản ghi rút không còn để ghép, liên kế
 Tác giả gửi `appeal` kèm id, version, revision, mã reason và requestId riêng để thử lại. Chọn role, evidence hoặc procedure. Chỉ nhận một lần với cùng phiên bản khi trạng thái là declined hoặc changes. Lịch sử cũ và nội dung được giữ nguyên. Phiếu chuyển về pending, xóa phân công, đóng quyền chia sẻ, xác nhận và xuất. Cấm thay đổi số tiền trong lúc chờ xem lại. Sửa phiếu thủ công sẽ mở phiên bản khác và kết thúc yêu cầu đang chờ.
 
 Phiếu liên kết cần đề cử gốc đã đóng do quyết định, cặp gốc còn hiệu lực và chưa có đề cử thay thế cùng cặp, người và vai trò. APPEAL_SOURCE trả 409 khi không đáp ứng. Chỉ yêu cầu đề cử mới sau khi đối chiếu nguồn. Khi có tranh chấp mà thiếu người duyệt khác đủ thẩm quyền, giữ phiếu chờ và mời người đủ quyền. Không cấp thêm quyền chỉ để vượt qua bước kiểm tra.
+
+### Báo cáo xét duyệt
+
+Chỉ chủ nhóm được gọi `reviewReport` với mã tác nhân và phiên hợp lệ. Phản hồi thông thường không chứa báo cáo. Hàng chờ gồm mã phiếu đang kháng nghị và giờ bắt đầu nếu biết. Giao diện đối chiếu với danh sách nhóm, quyền dự án và hạn mức tại thời điểm tải. Phân biệt thiếu quyền của tác giả, thiếu người duyệt, chỉ chủ nhóm có thể duyệt, có người để phân công và đã phân công. Cần kiểm tra lịch riêng trước khi đặt ca. Khi tác giả bị gỡ hoặc hạ xuống người xem, gỡ phân công trên phiếu của họ kể cả ngoài dự án. Hệ thống vẫn cho chủ nhóm thu hồi quyền xuất đã cấp.

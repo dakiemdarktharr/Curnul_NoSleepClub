@@ -199,3 +199,7 @@ Từ bản 2 ghép DEMO-T-801 và DEMO-S-802, đề cử, nhận, duyệt, cấp
 ### Kháng nghị
 
 Chạy e2e/appeals.spec.ts với tác giả trên màn hình 375 px, chủ nhóm từ chối và người duyệt thứ hai. Kiểm tra phiên bản không đổi, lịch sử đủ năm bước và chưa tự cấp quyền xuất. tests/feedSync.test.ts kiểm tra lệnh cũ, nguồn bị rút, ghép lại, đề cử thay thế và quyền riêng tư. tests/work.test.ts kiểm tra lần thứ hai, sửa đổi phiên bản, quyền duyệt và hạn mức. tests/suggestReviews.test.ts kiểm tra lọc người ra quyết định ban đầu.
+
+### J08 · Hàng đợi và thời gian
+
+Chạy tests/reviewReport.test.ts, tests/appealCoverage.test.ts, tests/feedSync.test.ts và e2e/appeals.spec.ts. Kiểm tra đổi vai trò sau khi sửa, quyết định kháng nghị mở lượt sửa, nguồn bị rút, giờ thiếu, giới hạn hết hạn đúng thời điểm, tác giả rời nhóm và trạng thái không có người thay. Tài khoản thành viên và người duyệt nhận 403 khi yêu cầu báo cáo.
