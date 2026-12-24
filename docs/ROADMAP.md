@@ -40,7 +40,7 @@ Ghi ngày, bản mã, người chịu trách nhiệm, điều kiện thử, kế
 
 Chủ nhóm có thể nhập hai nguồn JSON giả lập theo phiên bản, xem kết quả phát lại, ghép và gỡ liên kết. Khi nguồn đổi phiên bản, cặp đã ghép phải được xác nhận lại. Đã nối cặp nguồn với đề cử, quyền hỏi lại, chấp nhận hoặc từ chối và quy trình xác minh. Cần kết nối nguồn ngoài được cấp phép, đối chiếu nội dung tài liệu, kiểm chứng phạm vi người duyệt và xác minh hiệu lực chứng nhận khi rời nhóm. Hiện đã có lịch cá nhân, xuất theo lô và kiểm tra chữ ký tệp do bản demo cấp ngay trên thiết bị.
 
-Đã thử bảy tình huống điều phối trong trình duyệt và giữ lịch duyệt trong workspace trên máy chủ. Đã thử phục hồi phiếu vào kho cách ly. Cần đo tải kéo dài khi nhiều máy ghi, phục hồi toàn hệ thống sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.
+Có tám tình huống điều phối trong trình duyệt, gồm cả K03 với hai phiên bản danh sách ứng viên. Workspace giữ lịch duyệt trên máy chủ. Đã thử phục hồi phiếu vào kho cách ly. Cần đo tải kéo dài khi nhiều máy ghi, phục hồi toàn hệ thống sau sự cố, kết nối hai nguồn bên ngoài và đo đối chứng trước khi mở rộng. K08 vẫn cần người đánh giá độc lập.
 
 ## Mốc 4 · Diễn tập đánh giá
 
@@ -122,6 +122,6 @@ Chủ nhóm đã xem được hàng đợi kháng nghị, khả năng phân côn
 
 Mốc 5 đã có thống kê nhận ghi công theo phiếu trong Kết quả xét duyệt. Chưa có bằng chứng về mức tự nguyện. Trước pilot thật, cần người độc lập hỏi riêng liệu người tham gia có thể bỏ qua hoặc rút mà không bị bất lợi. Cho phép bỏ qua câu hỏi. Không thu tên, mã phiếu hoặc liên kết câu trả lời vào hồ sơ. Chốt cách bảo vệ nhóm ít người trước khi chia sẻ kết quả. Nếu có dấu hiệu ép buộc, dừng sử dụng chỉ số và chuyển cho người phụ trách độc lập.
 
-### K03 · Đồng bộ bốn trang
+### Mốc 3 · Đồng bộ bốn trang
 
 Mốc 3 đã có bài thử độc lập cho lỗi ở trang cuối của hai nguồn mẫu đọc từ GitHub. Giữ đủ các lệnh rút khi nhập thẳng bản 4. Để nghiệm thu nguồn thực, cần hợp đồng về con trỏ phân trang, thời hạn hiệu lực ảnh chụp, quyền đọc, xử lý thay đổi giữa các trang và đối chiếu mã với bên cấp nguồn. Chưa kết nối hệ thống doanh nghiệp.

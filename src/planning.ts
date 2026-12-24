@@ -22,7 +22,8 @@ export interface PlanInput {
   maxAge: number
   updated: { calendar: number | null; authority: number | null }
   steps: Step[]
-  pages: { page: number; workers: Worker[] | null }[]
+  snapshot: string
+  pages: { snapshot: string; page: number; workers: Worker[] | null }[]
   totalPages: number
   totalWorkers: number
   budget: number
@@ -38,7 +39,14 @@ export interface PlanResult {
   visited: number
 }
 export type Scenario =
-  'same' | 'adjacent' | 'backup' | 'missing' | 'stale' | 'cutoff' | 'reversed'
+  | 'same'
+  | 'adjacent'
+  | 'backup'
+  | 'missing'
+  | 'stale'
+  | 'cutoff'
+  | 'reversed'
+  | 'mixed'
 
 const overlaps = (a: Interval, b: Interval) =>
   a.start < b.end && b.start < a.end
@@ -76,14 +84,23 @@ function intake(input: PlanInput, result: PlanResult) {
   }
   const pages = new Set<number>()
   const workers = new Map<string, Worker>()
-  let complete = input.pages.length === input.totalPages
-  for (const { page, workers: batch } of input.pages) {
+  const pageSize = 100
+  let complete =
+    typeof input.snapshot === 'string' &&
+    !!input.snapshot.trim() &&
+    count(input.totalWorkers) &&
+    input.totalPages === Math.ceil(input.totalWorkers / pageSize) &&
+    input.pages.length === input.totalPages
+  for (const { page, workers: batch, snapshot } of input.pages) {
     if (
       !Number.isInteger(page) ||
       page < 1 ||
       page > input.totalPages ||
       pages.has(page) ||
-      !batch
+      snapshot !== input.snapshot ||
+      !Array.isArray(batch) ||
+      batch.length !==
+        Math.min(pageSize, input.totalWorkers - (page - 1) * pageSize)
     ) {
       complete = false
       continue
@@ -256,9 +273,14 @@ export function samplePlan(scenario: Scenario): PlanInput {
   )
   const last = [worker('Duy', 50_000_000)]
   if (scenario === 'backup') last.push(worker('Hà', 50_000_000))
+  const snapshot = 'demo-08'
   const pages = [
-    { page: 1, workers: first },
-    { page: 2, workers: scenario === 'missing' ? null : last },
+    { page: 1, snapshot, workers: first },
+    {
+      page: 2,
+      snapshot: scenario === 'mixed' ? 'demo-07' : snapshot,
+      workers: scenario === 'missing' ? null : last,
+    },
   ]
   return {
     now,
@@ -269,6 +291,7 @@ export function samplePlan(scenario: Scenario): PlanInput {
     },
     steps,
     pages: scenario === 'reversed' ? pages.reverse() : pages,
+    snapshot,
     totalPages: 2,
     totalWorkers: first.length + last.length,
     budget: scenario === 'cutoff' ? 0 : 10_000,

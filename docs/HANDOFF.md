@@ -118,6 +118,6 @@ Chủ nhóm mở Chi phí 90 ngày, chọn Nạp ví dụ giả lập rồi ki�
 
 Mở Kết quả xét duyệt → Lựa chọn ghi công bằng tài khoản chủ nhóm. Bật khóa pilot, xác nhận rồi rút trên tài khoản tác giả và tải lại báo cáo. Kiểm tra bộ đếm theo vai trò. Người chưa chọn có thể bỏ qua. Lịch sử phiếu có thể nhận diện cá nhân, kể cả khi bảng tổng hợp không chứa tên. Không dùng để xếp hạng, suy ra từ chối hay kết luận về mức tự nguyện.
 
-### K03 · Đồng bộ bốn trang
+### Mốc 3 · Đồng bộ bốn trang
 
 Bản 4 dùng [bốn trang JSON](https://github.com/dakiemdarktharr/Curnul_NoSleepClub/tree/26b0f1086378f1c178368a7a20a77842ae2e2ed3/samples/feeds/v4) với mã 801–824 cho mỗi nguồn. Kiểm tra byte LF từ commit, kể cả khi máy Windows tự đổi CRLF. Mở Nhập dữ liệu mẫu → Mẫu từ GitHub → Bản 4. Đối chiếu thời gian nhập thành công và các số theo nguồn sau khi mất phản hồi. Số 46 đang dùng và 2 đã rút mô tả tệp mẫu, trạng thái nhóm có thể khác nếu đã có phiên bản mới hơn.

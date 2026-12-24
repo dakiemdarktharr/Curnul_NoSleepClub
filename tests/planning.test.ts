@@ -22,8 +22,8 @@ describe('K01 and K03 · complete, current inputs', () => {
       plan({
         ...input,
         pages: [
-          { page: 1, workers: all.slice(0, 100) },
-          { page: 2, workers: all.slice(100) },
+          { page: 1, snapshot: input.snapshot, workers: all.slice(0, 100) },
+          { page: 2, snapshot: input.snapshot, workers: all.slice(100) },
         ],
       }),
     ).toEqual(result)
@@ -48,6 +48,38 @@ describe('K01 and K03 · complete, current inputs', () => {
       })
     }
     expect(plan(samplePlan('missing')).checked).toBe(100)
+  })
+  it('withholds assignments when 101 distinct workers come from mixed snapshots or shifted page boundaries', () => {
+    const input = samplePlan('adjacent')
+    const [first, last] = input.pages
+    const a = first.workers!
+    const b = last.workers!
+    for (const pages of [
+      samplePlan('mixed').pages,
+      [...samplePlan('mixed').pages].reverse(),
+      [
+        { ...first, snapshot: 'old' },
+        { ...last, snapshot: 'old' },
+      ],
+      [
+        { ...first, workers: a.slice(1) },
+        { ...last, workers: [a[0], ...b] },
+      ],
+      [
+        { ...first, workers: [...a, ...b] },
+        { ...last, workers: [] },
+      ],
+    ]) {
+      expect(pages.flatMap((page) => page.workers)).toHaveLength(101)
+      expect(plan({ ...input, pages })).toMatchObject({
+        status: 'incomplete',
+        issues: ['pages'],
+        shortfall: null,
+        assignments: [],
+        visited: 0,
+      })
+    }
+    expect(plan({ ...input, snapshot: '' }).status).toBe('incomplete')
   })
   it('withholds a complete solution until both sources have a trustworthy timestamp', () => {
     const input = samplePlan('stale')
@@ -183,7 +215,7 @@ it('agrees with exhaustive allocations for all eligibility matrices of three ste
         steps,
         totalPages: 1,
         totalWorkers: 3,
-        pages: [{ page: 1, workers }],
+        pages: [{ page: 1, snapshot: base.snapshot, workers }],
       })
       let max = -1
       let possibilities: string[][] = []

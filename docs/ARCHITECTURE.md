@@ -140,6 +140,6 @@ Chỉ tính tổng khi đủ đầu vào. Khoản chưa biết làm kết quả 
 
 Mỗi phiếu verified hiện hành đóng góp một lần vào mẫu số của vai trò trên phiếu nếu tác giả còn được phép đóng góp. Kiểm tra tài khoản, liên kết OIDC và quyền dự án. Tác giả có thể có nhiều phiếu. Ưu tiên trạng thái confirmed hiện hành. Nếu chưa xác nhận, chỉ tính đã rút khi sự kiện gần nhất trong nhóm verify, confirm, withdraw cùng phiên bản theo thứ tự ghi là withdraw. Lịch sử cũ thiếu phiên bản không đủ để kết luận đã rút. Thay đổi quyền có thể làm thay đổi mẫu số. Đây là ảnh chụp khi mở báo cáo, không phải đoàn hệ cố định theo thời gian.
 
-### K03 · Đồng bộ bốn trang
+### Mốc 3 · Đồng bộ bốn trang
 
 Tách tải mạng khỏi giao dịch ghi. Kiểm tra lại phiên, quyền, số mã và phiên bản hộp thư sau khi tải xong. Dù kết quả đến lệch thứ tự, xử lý ticket 1, 2 rồi SOP 1, 2. Đối soát đề cử một lần sau bốn trang. Mỗi lần nhập thành công ghi một nhật ký tổng hợp theo nguồn, kể cả lần phát lại không đổi nội dung. Bản 4 là tập cố định, không mô phỏng con trỏ động của nhà cung cấp.

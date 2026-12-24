@@ -9,6 +9,7 @@ export default function Capacity({ vi }: { vi: boolean }) {
     same: t("Overlapping steps", "Hai bước trùng giờ"),
     adjacent: t("Staggered steps", "Hai bước nối tiếp"),
     backup: t("Add a backup", "Thêm người dự phòng"),
+    mixed: t("Different roster versions", "Hai phiên bản danh sách"),
     missing: t("Missing page 2", "Thiếu trang 2"),
     stale: t("Expired permissions data", "Dữ liệu quyền cũ"),
     cutoff: t("Interrupted search", "Tìm kiếm bị dừng"),
@@ -73,9 +74,17 @@ export default function Capacity({ vi }: { vi: boolean }) {
         className={result.status === "feasible" ? "labs-ok" : "labs-alert"}
       >
         <b>{msg[result.status]}</b>
+        {input.pages.some((page) => page.snapshot !== input.snapshot) && (
+          <div>
+            {t(
+              "Reload all pages from one roster version.",
+              "Tải lại tất cả các trang từ cùng một phiên bản danh sách.",
+            )}
+          </div>
+        )}
       </div>
       <small>
-        {t("Received", "Đã nhận")} {result.checked}/{input.totalWorkers} ·{" "}
+        {t("Checked", "Đã kiểm tra")} {result.checked}/{input.totalWorkers} ·{" "}
         {t("Calendar", "Lịch")} {clock(input.updated.calendar)} ·{" "}
         {t("Authority", "Quyền")} {clock(input.updated.authority)} ·{" "}
         {t("As of", "Tính đến")} {clock(input.now)}

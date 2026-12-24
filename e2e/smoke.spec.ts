@@ -188,10 +188,13 @@ test('K: distinguish missing reviewers from incomplete data', async ({
   await button(page, 'Coverage simulator').click()
   const scenario = page.getByLabel('Capacity scenario')
   await expect(page.getByText('Uncovered slots · 1')).toBeVisible()
-  for (const choice of ['missing', 'stale', 'cutoff']) {
+  for (const choice of ['missing', 'stale', 'cutoff', 'mixed']) {
     await scenario.selectOption(choice)
     await expect(page.getByText(/Cannot conclude/)).toBeVisible()
   }
+  await expect(
+    page.getByText('Reload all pages from one roster version.'),
+  ).toBeVisible()
   await scenario.selectOption('adjacent')
   await expect(page.getByText('Both steps can be covered')).toBeVisible()
 })
