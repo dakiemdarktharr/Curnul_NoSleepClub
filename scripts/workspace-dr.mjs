@@ -26,7 +26,8 @@ const max = 4 * 1024 * 1024
 const id = () => randomBytes(10).toString('hex')
 const [operation, env, code, file, ...extra] = process.argv.slice(2)
 const pass = process.env.CURNUL_BACKUP_PASSPHRASE
-const comparing = operation === 'compare'
+const witnessing = operation === 'witness'
+const comparing = operation === 'compare' || witnessing
 const verifying = operation === 'verify' || comparing
 const local = resolve(
   process.env.CURNUL_DR_DIR || join(homedir(), '.curnul-local'),
@@ -205,6 +206,38 @@ function compareAudit(first, second) {
   return { common, firstTail: tail(a), secondTail: tail(b) }
 }
 
+async function witness(stage, target, password) {
+  const { compareWitness } = await import('../server/witness.ts')
+  const { withWitness } = await import('../server/witnessFile.ts')
+  const { original } = await rehearse(stage, target, password)
+  const copy = stage + '-original'
+  await writeFile(copy, original, { mode: 0o600, flag: 'wx' })
+  const db = new DatabaseSync(copy, { readOnly: true })
+  try {
+    db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
+    const result = withWitness(code, undefined, (ledger, key) =>
+      compareWitness(db, ledger, code, key),
+    )
+    const streams = [result.work, result.audit]
+    const ahead = streams.some((s) => s.missingFromWitness)
+    const behind = streams.some((s) => s.missingFromArchive)
+    const relation =
+      streams.some((s) => s.diverged) || (ahead && behind)
+        ? 'inconsistent'
+        : behind
+          ? 'archive-behind'
+          : ahead
+            ? 'witness-behind'
+            : 'match'
+    if (relation !== 'match') process.exitCode = 2
+    return { verified: true, relation, ...result }
+  } catch {
+    fail('INVALID_WITNESS')
+  } finally {
+    db.close()
+  }
+}
+
 async function compare(stage, first, second) {
   const { compareArchives } = await import('../server/archiveComparison.ts')
   const originals = []
@@ -247,10 +280,13 @@ async function compare(stage, first, second) {
 
 async function run(stage) {
   if (
-    (comparing
+    (witnessing && env !== 'local') ||
+    (comparing && !witnessing
       ? extra.length !== 1 || !extra[0].endsWith('.curnul-backup')
       : extra.length !== 0) ||
-    !['backup', 'restore', 'verify', 'compare'].includes(operation) ||
+    !['backup', 'restore', 'verify', 'compare', 'witness'].includes(
+      operation,
+    ) ||
     !['prod', 'dev', 'local'].includes(env) ||
     !code ||
     !/^[a-f0-9]{20}$/.test(code) ||
@@ -427,6 +463,7 @@ async function run(stage) {
     ? randomBytes(32).toString('hex')
     : process.env.CURNUL_NEW_OWNER_PASSWORD
   if (!password || password === pass) fail('INVALID_INPUT')
+  if (witnessing) return witness(stage, target, password)
   if (comparing) return compare(stage, target, resolve(extra[0]))
   const { fresh, bytes, counts } = await rehearse(stage, target, password)
   if (verifying) return { ...counts, verified: true }
@@ -455,6 +492,7 @@ try {
 } catch (e) {
   const safe = [
     'INVALID_INPUT',
+    'INVALID_WITNESS',
     'INVALID_ARCHIVE',
     'WORKSPACE_MISMATCH',
     'REMOTE_NOT_SELECTED',

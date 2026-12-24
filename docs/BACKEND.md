@@ -508,3 +508,11 @@ Thay local bằng dev hoặc prod cho bản đã tạo ở môi trường đó. 
 | policyChanged | Trạng thái khóa chia sẻ, số phiên bản hoặc cấu hình duyệt mở khóa khác nhau. |
 
 Ví dụ khi bản đầu chỉ có 1/3 phiếu, bản thứ hai có đủ 3/3, kết quả items.added bằng 2. Đảo thứ tự thì items.missing bằng 2. Nếu phát hiện thay đổi vai trò, lượt gỡ người hoặc thay đổi chính sách, đối chiếu với người quản lý quyền trước khi mời lại. Báo cáo không tự hợp nhất, không khôi phục quyền và không bao quát mọi bảng dự án, cặp liên kết hay giao dịch sau cả hai lần chụp.
+
+## Sổ đối chiếu cục bộ
+
+Chỉ dùng với SQLite cục bộ và dữ liệu giả. Tạo thư mục riêng trên ổ độc lập ngoài mã nguồn và ngoài thư mục dữ liệu, chỉ tài khoản vận hành có quyền truy cập (0700 trên POSIX). Đặt CURNUL_WITNESS_DIR thành đường dẫn tuyệt đối tới thư mục và CURNUL_WITNESS_KEY thành 32 byte ngẫu nhiên mã hóa thành 64 ký tự hex thường. Cất khóa riêng, khác mật khẩu bản sao. Bỏ cả hai biến để tắt. Vercel luôn bỏ qua.
+
+Sau khi ghi, nếu thấy CURNUL_WITNESS_UNAVAILABLE, kiểm tra khóa, quyền, tính toàn vẹn và dung lượng. Giao dịch đã hoàn tất. Không gửi lại. Giữ nguyên sổ lỗi để điều tra. Lần ghi hợp lệ sau sẽ bổ sung phần còn thiếu nếu tiền tố khớp.
+
+Dùng cùng cấu hình sổ, CURNUL_DR_DIR và CURNUL_BACKUP_PASSPHRASE của môi trường thử. Chạy `node scripts/workspace-dr.mjs witness local SOURCE FIRST.curnul-backup` với mã nguồn nhóm thay cho SOURCE. Mã thoát 0 nếu khớp, 2 nếu lệch (archive-behind, witness-behind, inconsistent), 1 nếu không thể xác minh. Đối chiếu work và audit riêng. Sổ không chứa dữ liệu để phục hồi.

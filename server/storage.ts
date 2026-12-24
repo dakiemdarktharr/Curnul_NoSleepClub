@@ -1,3 +1,5 @@
+import { appendWitness } from "./witness.js";
+import { withWitness } from "./witnessFile.js";
 import { record } from "./requestTiming.js";
 import {
   rememberSnapshot,
@@ -190,9 +192,23 @@ async function once<T>(
     if (dirty && storageUsage(db).bytes > ceiling) throw Error("CAPACITY");
     signal.throwIfAborted();
     db.exec("COMMIT");
+    committed = true;
+    if (dirty && !remote && !process.env.VERCEL &&
+        (process.env.CURNUL_WITNESS_DIR !== undefined || process.env.CURNUL_WITNESS_KEY !== undefined)){
+      // A failed observation must never turn a committed change into a retry.
+      const source=db;
+      try {
+        withWitness(code, root, (ledger,key)=>{
+          source.exec("BEGIN");
+          try {appendWitness(source,ledger,code,key)}
+          finally{source.exec("ROLLBACK")}
+        })
+      } catch {
+        try {console.warn("CURNUL_WITNESS_UNAVAILABLE")} catch { /* preserve the commit */ }
+      }
+    }
     db.close();
     db = undefined;
-    committed = true;
     if (remote && dirty) {
       const bytes = await readFile(path);
       if (bytes.length > limit) throw Error("CAPACITY");

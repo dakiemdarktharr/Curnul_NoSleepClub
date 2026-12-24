@@ -271,3 +271,7 @@ Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte.
 ## Đối chiếu hai bản sao
 
 Lệnh compare của [công cụ phục hồi](../scripts/workspace-dr.mjs) dùng chung bước thử phục hồi với verify. [Bộ đối chiếu](../server/archiveComparison.ts) đọc lại đúng dữ liệu đã xác thực trong tệp tạm chỉ đọc. So sánh dữ liệu và lịch sử JSON nguyên văn từng phiếu theo thứ tự riêng của phiếu. Khác cách mã hóa JSON cũng có thể làm kết quả khác. Không dùng số hàng làm mã nhận diện giữa hai tệp. Chỉ tổng hợp số lượng và trạng thái. Không suy ra quan hệ tổ tiên giữa các bản.
+
+## Sổ đối chiếu cục bộ
+
+Sau COMMIT cục bộ, tiến trình đọc một ảnh nhất quán của work_history và auth_log rồi so khớp các dấu HMAC theo nhóm, luồng và thứ tự. Chi phí mỗi lần ghi tăng tuyến tính theo lịch sử. Lỗi sau commit chỉ phát cảnh báo. Khoảng trống giữa hai lần ghi có thể làm mất dấu sự kiện. Tệp bị cắt rỗng bị từ chối. Nếu mất hẳn tệp, lần ghi kế tiếp khởi tạo lại từ nguồn hiện có. Cần mốc độc lập để phát hiện việc thay cả sổ bằng phiên bản cũ hợp lệ.
