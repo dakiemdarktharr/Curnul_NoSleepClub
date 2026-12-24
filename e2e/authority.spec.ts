@@ -75,11 +75,21 @@ test('Controlled projects block excess, allow the exact limit, and remove review
       .toISOString()
       .slice(0, 16)
     await field('Limit expires').fill(local)
+    await field('Recheck interval (hours)').fill('2')
     await save('Save review limit', 'setAuthority', true)
     await fit(page)
     const project = (await state()).projects[0]
     expect(project.controlled).toBe(true)
     expect(project.authorities[0].limit).toBe(500000)
+    expect(project.authorities[0].maxAgeHours).toBe(2)
+    await expect(page.getByText(/Recheck by/)).toBeVisible()
+    await field('Reviewer for limit').selectOption(r.actor.id)
+    await field('Contribution role for limit').selectOption('test')
+    await expect(field('Recheck interval (hours)')).toHaveValue('2')
+    await save('Recheck limit', 'setAuthority', true)
+    const checked = (await state()).projects[0].authorities[0]
+    expect(checked.checkedAt).toBeGreaterThan(project.authorities[0].checkedAt)
+    expect(checked.expires).toBe(project.authorities[0].expires)
     await call(page, {
       ...owner,
       action: 'create',
@@ -133,7 +143,7 @@ test('Controlled projects block excess, allow the exact limit, and remove review
     expect(final.items[0].state).toBe('pending')
     expect(final.items[0].assignedReviewer).toBeUndefined()
     expect(final.projects[0].authorities).toHaveLength(0)
-    const expires = Date.now() + 3600000
+    const expires = Date.now() + 86400000
     await call(page, {
       ...owner,
       action: 'setAuthority',
@@ -142,6 +152,7 @@ test('Controlled projects block excess, allow the exact limit, and remove review
       uid: r.actor.id,
       role: 'test',
       limit: 500000,
+      maxAgeHours: 1,
       expires,
     })
     expect(
@@ -177,6 +188,15 @@ test('Controlled projects block excess, allow the exact limit, and remove review
     await expect(peer.getByText('Example only', { exact: true })).toHaveCount(0)
     await expect(event).toHaveCount(0)
     await peer.context().setOffline(false)
+    await page.clock.install()
+    await page.reload()
+    await button(page, 'Projects').click()
+    await expect(button(page, 'Recheck limit')).toBeVisible()
+    await page.clock.fastForward(3601000)
+    await expect(page.getByText('Recheck required', { exact:true })).toBeVisible()
+    await page.clock.fastForward(86400000)
+    await expect(button(page, 'Recheck limit')).toHaveCount(0)
+    await expect(page.getByText('Expired', { exact:true })).toBeVisible()
     await call(peer, {
       actorId: r.actor.id,
       sessionTag: r.sessionTag,

@@ -36,6 +36,8 @@ export interface WorkspaceData extends WorkSnapshot {
       role: WorkRole;
       limit: number;
       expires: number;
+      checkedAt?: number;
+      maxAgeHours?: number;
     }[];
     memberRoles?: Record<string, Actor["role"]>;
     memberIds?: string[];

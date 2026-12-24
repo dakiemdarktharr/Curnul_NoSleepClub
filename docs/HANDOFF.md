@@ -135,3 +135,7 @@ Tác giả chọn Tải thẻ 7 ngày sau khi chia sẻ. Cấp thẻ khác sẽ 
 ### K07 và K05 · Xếp lịch duyệt
 
 Chạy bộ kiểm thử reviewSearch, suspendedReviewer, planReviews và hai ca Playwright reviewSearch, scope. Giữ worker cùng nguồn khi đổi cấu hình build. Khi kết quả chưa đầy đủ, xem trạng thái tìm kiếm trước khi kết luận. Phải đối chiếu quyền trên máy chủ ngay cả khi trình duyệt đã ghép đủ.
+
+### K01 · Độ mới của hạn mức duyệt
+
+Chủ nhóm vào Dự án, chọn người và vai trò, kiểm tra chu kỳ đối chiếu trước khi lưu. Sau nâng cấp, hạn mức cũ thiếu mốc kiểm tra bị chặn. Chỉ bấm Đối chiếu lại sau khi xác nhận trực tiếp với nguồn có thẩm quyền. Thao tác gỡ phân công và lịch bị ảnh hưởng, cần phân công lại. Mục xếp lịch ghi giờ chủ nhóm đánh dấu người rảnh trên thiết bị. Mốc này không cập nhật quyền.

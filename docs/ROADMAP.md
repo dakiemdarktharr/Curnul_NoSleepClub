@@ -137,3 +137,7 @@ Hai lượt đo cục bộ với 10 nhóm, mỗi nhóm 20 phiên, 5 vòng đã �
 ### K07 và K05 · Xếp lịch duyệt
 
 K07 đã phân biệt tìm kiếm bị gián đoạn, phương án khả thi chưa chứng minh tối ưu và kết quả đã kiểm tra hết. Phạm vi chỉ gồm tối đa 12 phiếu trong một ca với người đã chọn. K05 kiểm tra thêm quyền đăng nhập liên kết khi giao và giữ lịch. Chưa đọc lịch doanh nghiệp, chưa xác nhận dữ liệu ủy quyền còn mới từ hệ thống ngoài.
+
+### K01 · Độ mới của hạn mức duyệt
+
+K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. Khi xem trước lịch có mốc đánh dấu rảnh riêng và mốc đối chiếu hạn mức. Không có đồng bộ lịch hay sổ ủy quyền doanh nghiệp. Trước thử nghiệm bên ngoài cần chủ dữ liệu quy định chu kỳ, cách xử lý mất kết nối và kiểm chứng khả năng đồng bộ riêng từng nguồn.

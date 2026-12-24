@@ -244,6 +244,7 @@ export function mutateProject(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  onAuthorityChange?: (grant: Authority) => void,
 ): string {
   return asOwner(db, actor, () => {
     db.exec(`CREATE TABLE IF NOT EXISTS projects (
@@ -326,10 +327,11 @@ export function mutateProject(
         throw Error('FORBIDDEN')
       const affected = saveAuthority(db, projectId, uid, input)
       if (affected) {
-        revokeAccess(db, actor, projectId, uid, false, affected)
+        revokeAccess(db, actor, projectId, uid, false, affected.role)
         db.prepare('UPDATE projects SET revision=revision+1 WHERE id=?').run(
           projectId,
         )
+        onAuthorityChange?.(affected)
       }
       return projectId
     }

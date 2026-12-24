@@ -16,6 +16,26 @@ export function hasAmount(amount?: number): amount is number {
   );
 }
 
+const defaultHours = 720;
+const validHours = (hours?: number): hours is number =>
+  hours !== undefined &&
+  Number.isSafeInteger(hours) &&
+  hours >= 1 &&
+  hours <= 8760;
+
+export function effectiveEnd(a: Authority, now: number) {
+  if (
+    !a.checkedAt ||
+    !Number.isSafeInteger(a.checkedAt) ||
+    a.checkedAt <= 0 ||
+    a.checkedAt > now ||
+    !validHours(a.maxAgeHours) ||
+    !Number.isSafeInteger(a.expires)
+  )
+    return 0;
+  return Math.min(a.expires, a.checkedAt + a.maxAgeHours * 3600000);
+}
+
 export function covers(
   project: Project | undefined,
   item: Item,
@@ -34,8 +54,8 @@ export function covers(
         a.uid === uid &&
         a.role === item.role &&
         a.limit >= amount &&
-        a.expires > asOf &&
-        a.expires >= until,
+        effectiveEnd(a, asOf) > asOf &&
+        effectiveEnd(a, asOf) >= until,
     )
   );
 }
@@ -46,8 +66,12 @@ export function useLimitExpiry(projects: Project[]) {
   let next = Infinity;
   const now = Date.now();
   for (const project of projects)
-    for (const a of project.authorities ?? [])
+    for (const a of project.authorities ?? []) {
+      const end = effectiveEnd(a, now);
+      if (end > now) next = Math.min(next, end);
       if (a.expires > now) next = Math.min(next, a.expires);
+      if (a.checkedAt && a.checkedAt > now) next = Math.min(next, a.checkedAt);
+    }
   useEffect(() => {
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(
@@ -184,15 +208,39 @@ export function LimitSummary({
   vi: boolean;
   authority: Authority;
 }) {
-  const expired = authority.expires <= Date.now();
+  const now = Date.now();
+  const expired = authority.expires <= now;
+  const end = effectiveEnd(authority, now);
+  const checked = authority.checkedAt;
+  const fmt = (ms: number) =>
+    new Date(ms).toLocaleString(vi ? "vi-VN" : "en-GB");
   const date = new Date(authority.expires);
   return (
-    <span className={expired ? "ws-danger" : ""}>
+    <span className="ws-authority-summary">
       {roles(vi)[authority.role]} · {money(authority.limit, vi)} ·{" "}
       {expired ? (vi ? "Đã hết hạn" : "Expired") : vi ? "Hết hạn" : "Expires"}{" "}
       <time dateTime={date.toISOString()}>
         {date.toLocaleString(vi ? "vi-VN" : "en-GB")}
       </time>
+      <small>
+        {vi ? "Đối chiếu thủ công" : "Manually checked"} ·{" "}
+        {end && checked ? fmt(checked) : "—"}
+      </small>
+      <strong className={end <= now ? "ws-danger" : "ws-fresh"}>
+        {expired
+          ? vi
+            ? "Hết hiệu lực"
+            : "Expired"
+          : end <= now
+            ? vi
+              ? "Cần đối chiếu lại"
+              : "Recheck required"
+            : end < authority.expires
+              ? (vi ? "Đối chiếu lại trước " : "Recheck by ") + fmt(end)
+              : vi
+                ? "Còn hiệu lực"
+                : "Current"}
+      </strong>
     </span>
   );
 }
@@ -211,15 +259,28 @@ export function ReviewLimits({
   const t = (en: string, vn: string) => (vi ? vn : en);
   const names = roles(vi);
   const warning = t(
-    "Changing or revoking a limit clears affected assignments and bookings.",
-    "Đổi hoặc thu hồi hạn mức sẽ gỡ phân công và hủy lịch liên quan.",
+    "Rechecking, changing or revoking a limit clears affected assignments and bookings.",
+    "Đối chiếu lại, đổi hoặc thu hồi hạn mức sẽ gỡ phân công và hủy lịch liên quan.",
   );
   const [dateError, setDateError] = useState(false);
-  const save = ({ uid, role, limit, expires }: Authority) => {
+  const [user, chooseUser] = useState("");
+  const [roleKey, chooseRole] = useState("");
+  const previous = project.authorities?.find(
+    (a) => a.uid === user && a.role === roleKey,
+  );
+  const save = (
+    { uid, role, limit, expires, maxAgeHours }: Authority,
+    recheck = false,
+  ) => {
+    const hours = maxAgeHours ?? defaultHours;
+    if (limit && !validHours(hours)) return;
     const person = people.find((m) => m.id === uid);
     if (!person || !Object.hasOwn(names, role)) return;
     const change = limit
-      ? t("Save review limit", "Lưu hạn mức duyệt") +
+      ? t("I checked this limit", "Tôi đã đối chiếu hạn mức này") +
+        " · " +
+        hours +
+        t(" hours", " giờ") +
         " · " +
         money(limit, vi) +
         " · " +
@@ -239,6 +300,9 @@ export function ReviewLimits({
         role,
         limit,
         expires,
+        ...(limit
+          ? { maxAgeHours: hours, ...(recheck ? { recheck: true } : {}) }
+          : {}),
       });
   };
   return (
@@ -261,6 +325,11 @@ export function ReviewLimits({
             <br />
             <LimitSummary vi={vi} authority={a} />
           </div>
+          {a.expires > Date.now() && (
+            <button className="btn" type="button" onClick={() => save(a, true)}>
+              {t("Recheck limit", "Đối chiếu lại")}
+            </button>
+          )}
           <button
             className="btn ws-danger"
             type="button"
@@ -298,6 +367,7 @@ export function ReviewLimits({
                 role: fields.get("role") as WorkRole,
                 limit,
                 expires,
+                maxAgeHours: Number(fields.get("maxAgeHours")),
               });
           }}
         >
@@ -305,6 +375,7 @@ export function ReviewLimits({
             {t("Reviewer for limit", "Người duyệt nhận hạn mức")}
             <select
               name="uid"
+              onChange={(e) => chooseUser(e.target.value)}
               required
               defaultValue=""
               aria-label={t("Reviewer for limit", "Người duyệt nhận hạn mức")}
@@ -326,6 +397,7 @@ export function ReviewLimits({
             )}
             <select
               name="role"
+              onChange={(e) => chooseRole(e.target.value)}
               required
               defaultValue=""
               aria-label={t(
@@ -355,6 +427,19 @@ export function ReviewLimits({
               max={localMinute(Date.now() + days365)}
               required
               onChange={() => setDateError(false)}
+            />
+          </label>
+          <label>
+            {t("Recheck interval (hours)", "Chu kỳ đối chiếu (giờ)")}
+            <input
+              type="number"
+              name="maxAgeHours"
+              min={1}
+              max={8760}
+              step={1}
+              required
+              key={JSON.stringify([user, roleKey, previous?.maxAgeHours])}
+              defaultValue={previous?.maxAgeHours ?? defaultHours}
             />
           </label>
           {dateError && (

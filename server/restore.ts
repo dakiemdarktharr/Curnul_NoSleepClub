@@ -22,7 +22,7 @@ const known: Record<string, string> = {
   federated_accounts: 'uid binding',
   account_totp: 'uid sealed active expires last_step session',
   projects: 'id name revision controlled?',
-  project_authorities: 'project_id uid role amount_limit expires',
+  project_authorities: 'project_id uid role amount_limit expires checked_at? max_age_hours?',
   project_members: 'project_id uid role?',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
@@ -85,6 +85,11 @@ function schema(db: DatabaseSync) {
     const name = String(row.name)
     if (!Object.hasOwn(known, name)) invalid()
     const actual = new Set(columns.all(name).map((col) => String(col.name)))
+    if (
+      name === 'project_authorities' &&
+      actual.has('checked_at') !== actual.has('max_age_hours')
+    )
+      invalid()
     for (const token of known[name].split(' ')) {
       const optional = token.endsWith('?')
       if (!actual.delete(optional ? token.slice(0, -1) : token) && !optional)

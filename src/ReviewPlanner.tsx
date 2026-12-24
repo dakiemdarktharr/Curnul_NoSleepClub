@@ -20,7 +20,13 @@ type Props = {
 };
 
 function blank(data: WorkspaceData) {
-  return { data, start: 0, ids: [] as string[], candidates: [] as string[] };
+  return {
+    data,
+    start: 0,
+    declared: {} as Record<string, number>,
+    ids: [] as string[],
+    candidates: [] as string[],
+  };
 }
 
 export default function ReviewPlanner({ vi, data, busy, send }: Props) {
@@ -348,8 +354,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                         ) : noLimit ? (
                           <small className="ws-danger">
                             {t(
-                              "No independent reviewer has a matching limit through the end of this window.",
-                              "Không có người duyệt độc lập với hạn mức phù hợp đến hết ca.",
+                              "No current limit covers this window. Check reviewer access and recheck dates in Projects.",
+                              "Chưa có hạn mức phù hợp đến hết ca. Kiểm tra quyền và mốc đối chiếu trong Dự án.",
                             )}
                           </small>
                         ) : null}
@@ -402,7 +408,13 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                         }
                         checked={candidates.includes(person.id)}
                         onChange={() =>
-                          update({ candidates: toggle(candidates, person.id) })
+                          update({
+                            candidates: toggle(candidates, person.id),
+                            declared: {
+                              ...draft.declared,
+                              [person.id]: Date.now(),
+                            },
+                          })
                         }
                       />
                       <span>
@@ -515,6 +527,13 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                 const match = preview.links.find(
                   (link) => link.item.id === item.id,
                 );
+                const grant =
+                  match &&
+                  project(item)?.authorities?.find(
+                    (a) => a.uid === match.reviewer && a.role === item.role,
+                  );
+                const stamp = (value: number) =>
+                  new Date(value).toLocaleString(vi ? "vi-VN" : "en-GB");
                 return (
                   <div className="ws-planner-match" key={item.id}>
                     <span>
@@ -534,6 +553,16 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                     {match ? (
                       <span>
                         <b>{availableRoles.get(match.reviewer)?.name}</b>
+                        <small>
+                          {t("Availability marked", "Đánh dấu rảnh")} ·{" "}
+                          {stamp(draft.declared[match.reviewer])}
+                        </small>
+                        {grant?.checkedAt && (
+                          <small>
+                            {t("Limit checked", "Đối chiếu hạn mức")} ·{" "}
+                            {stamp(grant.checkedAt)}
+                          </small>
+                        )}
                         <small>
                           {t("Experience", "Kinh nghiệm")} · {match.experience}
                         </small>

@@ -54,3 +54,12 @@
     white-space: normal;
   }
 }
+
+.ws-authority-summary small,
+.ws-authority-summary strong {
+  display: block;
+  margin-top: 4px;
+}
+.ws-authority-summary .ws-fresh {
+  color: #11634b;
+}

@@ -146,7 +146,14 @@ it('validates owner, role, amounts, expiry, revisions and caller-specific author
   expect(current(p).authorities).toHaveLength(2)
   expect(current(p, author).authorities).toEqual([])
   expect(current(p, reviewer).authorities).toEqual([
-    { uid: reviewer.id, role: 'write', limit: 100, expires: end },
+    {
+      uid: reviewer.id,
+      role: 'write',
+      limit: 100,
+      expires: end,
+      checkedAt: now,
+      maxAgeHours: 720,
+    },
   ])
   expect(() => setAmount(db, author, { ...ref(id), amount: 100 })).toThrow(
     'FORBIDDEN',
@@ -241,6 +248,152 @@ it('hides expired history, activity and retries, never resurrects a renewed assi
   expect(item(id).granted).toBe(false)
 })
 
+it('K01 blocks decisions, retries and activity at the freshness deadline even with unexpired terms', () => {
+  const p = project()
+  grant(p, { expires: end + 3600000, maxAgeHours: 1 })
+  const pending = create(p),
+    decided = create(p, 'Decided'),
+    unassigned = create(p, 'Unassigned')
+  for (const id of [pending, decided, unassigned]) amount(id)
+  assign(pending)
+  assign(decided)
+  booked(pending)
+  vi.mocked(Date.now).mockReturnValue(end - 1)
+  expect(reservations(db, owner)).toHaveLength(1)
+  const decision = { ...ref(decided), requestId: 'verify-fresh' }
+  work(db, reviewer, 'verify', decision)
+  expect(activity(db, reviewer)).toHaveLength(1)
+  const before = snapshot(db, owner).items
+  vi.mocked(Date.now).mockReturnValue(end)
+  expect(snapshot(db, reviewer).items).toEqual([])
+  expect(activity(db, reviewer)).toEqual([])
+  expect(() => assign(unassigned)).toThrow('FORBIDDEN')
+  for (const action of ['verify', 'changes', 'decline'])
+    expect(() =>
+      work(db, reviewer, action, { ...ref(pending), note: 'Review' }),
+    ).toThrow('NOT_FOUND')
+  expect(() => work(db, reviewer, 'verify', decision)).toThrow('NOT_FOUND')
+  expect(() => work(db, reviewer, 'grant', ref(decided))).toThrow('NOT_FOUND')
+  expect(snapshot(db, owner).items).toEqual(before)
+  grant(p, { expires: end + 3600000, recheck: true })
+  expect(item(decided).state).toBe('verified')
+  expect(snapshot(db, reviewer).items).toEqual([])
+  assign(pending)
+  expect(snapshot(db, reviewer).items.map((i) => i.id)).toEqual([pending])
+})
+
+it('K01 rejects a slot one millisecond beyond freshness and rolls back the whole plan', () => {
+  const p = project(),
+    first = create(p),
+    second = create(p, 'Second')
+  const terms = { expires: end + 3600000, maxAgeHours: 1 }
+  vi.mocked(Date.now).mockReturnValue(now - 1)
+  grant(p, terms)
+  vi.mocked(Date.now).mockReturnValue(now)
+  grant(p, { ...terms, uid: other.id })
+  amount(first)
+  amount(second)
+  const entries = [{ ...ref(first), reviewer: other.id }, ref(second)]
+  expect(() =>
+    planReviews(db, owner, { action: 'planReviews', entries }),
+  ).toThrow('FORBIDDEN')
+  expect(reservations(db, owner)).toEqual([])
+  expect(item(first).assignedReviewer).toBeUndefined()
+  assign(second)
+  expect(() => booked(second)).toThrow('FORBIDDEN')
+  grant(p, { ...terms, recheck: true })
+  assign(second)
+  booked(second)
+  const visible = snapshot(db, reviewer).items
+  expect(assignedSlots(db, reviewer, visible)).toEqual([
+    { item: second, start },
+  ])
+  db.prepare('UPDATE project_authorities SET checked_at=? WHERE uid=?').run(
+    now - 1,
+    reviewer.id,
+  )
+  expect(snapshot(db, reviewer).items).toEqual(visible)
+  expect(assignedSlots(db, reviewer, visible)).toEqual([])
+  expect(reservations(db, owner)).toEqual([])
+  db.prepare('UPDATE project_authorities SET checked_at=? WHERE uid=?').run(
+    now + 1,
+    reviewer.id,
+  )
+  expect(snapshot(db, reviewer).items).toEqual([])
+  expect(reservations(db, owner)).toEqual([])
+  expect(() => booked(second)).toThrow('FORBIDDEN')
+})
+
+it('K01 rechecks only the selected role and leaves unrelated assignments and slots untouched', () => {
+  const p = project(),
+    affected = create(p),
+    unaffected = create(p, 'Test', 'test')
+  const terms = { expires: end + 3600000, maxAgeHours: 2 }
+  grant(p, terms)
+  grant(p, { ...terms, role: 'test' })
+  for (const id of [affected, unaffected]) {
+    amount(id)
+    assign(id)
+  }
+  booked(affected)
+  reserve(db, owner, { ...ref(unaffected), start: end, action: 'reserve' })
+  const before = reservations(db, owner),
+    untouched = item(unaffected)
+  const revision = current(p).revision
+  vi.mocked(Date.now).mockReturnValue(now + 1)
+  grant(p, terms)
+  expect(current(p).revision).toBe(revision)
+  expect(reservations(db, owner)).toEqual(before)
+  grant(p, { ...terms, recheck: true })
+  expect(current(p).revision).toBe(revision + 1)
+  expect(item(affected).assignedReviewer).toBeUndefined()
+  expect(item(unaffected)).toEqual(untouched)
+  expect(reservations(db, owner)).toEqual(
+    before.filter((s) => s.item === unaffected),
+  )
+  expect(snapshot(db, reviewer).items.map((i) => i.id)).toEqual([unaffected])
+  expect(() => grant(p, { ...terms, recheck: true, revision })).toThrow(
+    'STALE_VERSION',
+  )
+})
+
+it('K01 fails closed for a legacy database until each grant is checked, without restoring old bookings', () => {
+  const p = project(),
+    id = create(p)
+  grant(p)
+  grant(p, { uid: other.id })
+  amount(id)
+  assign(id)
+  booked(id)
+  db.exec(
+    'ALTER TABLE project_authorities DROP COLUMN checked_at; ALTER TABLE project_authorities DROP COLUMN max_age_hours',
+  )
+  db.exec('PRAGMA query_only=ON')
+  try {
+    expect(current(p, reviewer).authorities).toEqual([
+      { uid: reviewer.id, role: 'write', limit: 100, expires: end },
+    ])
+    expect(snapshot(db, reviewer).items).toEqual([])
+    expect(reservations(db, owner)).toEqual([])
+  } finally {
+    db.exec('PRAGMA query_only=OFF')
+  }
+  expect(() => work(db, reviewer, 'verify', ref(id))).toThrow('NOT_FOUND')
+  grant(p, { recheck: true })
+  expect(current(p, reviewer).authorities?.[0]).toMatchObject({
+    checkedAt: now,
+    maxAgeHours: 720,
+  })
+  expect(current(p, other).authorities?.[0]).not.toHaveProperty('checkedAt')
+  expect(item(id).assignedReviewer).toBeUndefined()
+  expect(reservations(db, owner)).toEqual([])
+  expect(() =>
+    assignReviewer(db, owner, { ...ref(id), reviewer: other.id }),
+  ).toThrow('FORBIDDEN')
+  assign(id)
+  expect(snapshot(db, reviewer).items).toHaveLength(1)
+})
+
 it('drops grants on project demotion and workspace removal, and preserves independent revocation rules', () => {
   const p = project(),
     id = create(p, 'own', 'write', owner)
@@ -325,7 +478,19 @@ it('records grant terms and amount changes in the owner audit log', async () => 
       expires: end,
     }
     const result = await call('setAuthority', terms)
-    expect(JSON.parse(result.workspace.audit[0].target)).toEqual(terms)
+    expect(JSON.parse(result.workspace.audit[0].target)).toEqual({
+      ...terms,
+      checkedAt: now,
+      maxAgeHours: 720,
+    })
+    vi.mocked(Date.now).mockReturnValue(now + 1)
+    const recheck = { ...terms, revision: 3, recheck: true }
+    const refreshed = await call('setAuthority', recheck)
+    expect(JSON.parse(refreshed.workspace.audit[0].target)).toEqual({
+      ...recheck,
+      checkedAt: now + 1,
+      maxAgeHours: 720,
+    })
     const id = (await call('create', { projectId, ...sample, source: 'Demo' }))
       .workspace.items[0].id
     const value = { id, version: 1, revision: 1, amount: 100 }

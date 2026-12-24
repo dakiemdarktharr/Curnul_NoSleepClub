@@ -6,6 +6,28 @@ export type Authority = {
   role: WorkRole
   limit: number
   expires: number
+  checkedAt?: number
+  maxAgeHours?: number
+}
+
+const defaultAge = 720
+const maxAge = 8760
+
+function grantColumns(db: DatabaseSync) {
+  return new Set(
+    db
+      .prepare("SELECT name FROM pragma_table_info('project_authorities')")
+      .all()
+      .map((row) => row.name),
+  )
+}
+
+// Leave old rows unchecked until an owner actually changes or rechecks them.
+function migrateGrants(db: DatabaseSync) {
+  const columns = grantColumns(db)
+  for (const name of ['checked_at', 'max_age_hours'])
+    if (!columns.has(name))
+      db.exec(`ALTER TABLE project_authorities ADD COLUMN ${name} INTEGER`)
 }
 
 export function hasControls(db: DatabaseSync) {
@@ -34,6 +56,7 @@ export function enableControls(db: DatabaseSync, id: string) {
   db.exec(`CREATE TABLE IF NOT EXISTS project_authorities (
     project_id TEXT NOT NULL, uid TEXT NOT NULL, role TEXT NOT NULL,
     amount_limit INTEGER NOT NULL, expires INTEGER NOT NULL,
+    checked_at INTEGER, max_age_hours INTEGER,
     PRIMARY KEY(project_id,uid,role),
     FOREIGN KEY(project_id,uid) REFERENCES project_members(project_id,uid)
   ) STRICT`)
@@ -45,7 +68,7 @@ export function authorities(db: DatabaseSync, actor: Actor) {
   if (!hasControls(db)) return map
   for (const row of db
     .prepare(
-      `SELECT project_id,uid,role,amount_limit,expires FROM project_authorities
+      `SELECT * FROM project_authorities
     WHERE ?=1 OR uid=? ORDER BY project_id,uid,role`,
     )
     .iterate(Number(actor.role === 'owner'), actor.id)) {
@@ -56,6 +79,10 @@ export function authorities(db: DatabaseSync, actor: Actor) {
       role: row.role as WorkRole,
       limit: Number(row.amount_limit),
       expires: Number(row.expires),
+      ...(row.checked_at != null && { checkedAt: Number(row.checked_at) }),
+      ...(row.max_age_hours != null && {
+        maxAgeHours: Number(row.max_age_hours),
+      }),
     })
     map.set(id, grants)
   }
@@ -68,8 +95,8 @@ export function saveAuthority(
   projectId: string,
   uid: string,
   input: Record<string, unknown>,
-) {
-  const { role, limit, expires } = input
+): Authority | undefined {
+  const { role, limit, expires, recheck } = input
   if (!isControlled(db, projectId)) throw Error('INVALID_STATE')
   if (
     (role !== 'detect' &&
@@ -80,7 +107,8 @@ export function saveAuthority(
     !Number.isSafeInteger(limit) ||
     limit < 0 ||
     typeof expires !== 'number' ||
-    !Number.isSafeInteger(expires)
+    !Number.isSafeInteger(expires) ||
+    (recheck !== undefined && typeof recheck !== 'boolean')
   )
     throw Error('INVALID_INPUT')
   const now = Date.now()
@@ -90,21 +118,44 @@ export function saveAuthority(
       : expires <= now || expires > now + 365 * 86400000
   )
     throw Error('INVALID_INPUT')
-  const changed =
-    limit === 0
-      ? db
-          .prepare(
-            'DELETE FROM project_authorities WHERE project_id=? AND uid=? AND role=?',
-          )
-          .run(projectId, uid, role)
-      : db
-          .prepare(
-            `INSERT INTO project_authorities(project_id,uid,role,amount_limit,expires) VALUES(?,?,?,?,?)
-      ON CONFLICT(project_id,uid,role) DO UPDATE SET amount_limit=excluded.amount_limit,expires=excluded.expires
-      WHERE amount_limit<>excluded.amount_limit OR expires<>excluded.expires`,
-          )
-          .run(projectId, uid, role, limit, expires)
-  return changed.changes ? role : undefined
+  if (limit === 0) {
+    const deleted = db
+      .prepare(
+        'DELETE FROM project_authorities WHERE project_id=? AND uid=? AND role=?',
+      )
+      .run(projectId, uid, role)
+    return deleted.changes ? { uid, role, limit, expires } : undefined
+  }
+  const previous = db
+    .prepare(
+      'SELECT * FROM project_authorities WHERE project_id=? AND uid=? AND role=?',
+    )
+    .get(projectId, uid, role)
+  const age =
+    input.maxAgeHours === undefined
+      ? (previous?.max_age_hours ?? defaultAge)
+      : input.maxAgeHours
+  if (
+    typeof age !== 'number' ||
+    !Number.isInteger(age) ||
+    age < 1 ||
+    age > maxAge
+  )
+    throw Error('INVALID_INPUT')
+  if (
+    !recheck &&
+    previous?.amount_limit === limit &&
+    previous.expires === expires &&
+    (input.maxAgeHours === undefined || previous.max_age_hours === age)
+  )
+    return
+  migrateGrants(db)
+  db.prepare(
+    `INSERT INTO project_authorities(project_id,uid,role,amount_limit,expires,checked_at,max_age_hours) VALUES(?,?,?,?,?,?,?)
+     ON CONFLICT(project_id,uid,role) DO UPDATE SET amount_limit=excluded.amount_limit,expires=excluded.expires,
+     checked_at=excluded.checked_at,max_age_hours=excluded.max_age_hours`,
+  ).run(projectId, uid, role, limit, expires, now, age)
+  return { uid, role, limit, expires, checkedAt: now, maxAgeHours: age }
 }
 
 export function dropAuthorities(
@@ -118,12 +169,28 @@ export function dropAuthorities(
     ).run(projectId, uid)
 }
 
+// Shared by write checks and read-only projections, including old snapshots.
+function freshGrant(db: DatabaseSync, through?: '?' | 's.start+1800000') {
+  const columns = grantColumns(db)
+  const now = Date.now()
+  const deadline =
+    columns.has('checked_at') && columns.has('max_age_hours')
+      ? `CASE WHEN typeof(g.checked_at)='integer' AND g.checked_at BETWEEN 1 AND ${now}
+    AND typeof(g.max_age_hours)='integer' AND g.max_age_hours BETWEEN 1 AND ${maxAge}
+    THEN min(g.expires, g.checked_at + g.max_age_hours * 3600000) END`
+      : 'NULL'
+  // Integer milliseconds: still active now and valid through the slot end.
+  return through
+    ? `${deadline}>=max(${now + 1}, ${through})`
+    : `${deadline}>${now}`
+}
+
 // Role and membership checks are still required by the caller.
 export function requireAuthority(
   db: DatabaseSync,
   uid: string,
   item: Pick<Item, 'projectId' | 'amount' | 'role'>,
-  through = Date.now() + 1,
+  through = 0,
 ) {
   if (!item.projectId || !isControlled(db, item.projectId)) return
   if (
@@ -132,7 +199,7 @@ export function requireAuthority(
     item.amount <= 0 ||
     !db
       .prepare(
-        'SELECT 1 FROM project_authorities WHERE project_id=? AND uid=? AND role=? AND amount_limit>=? AND expires>=?',
+        `SELECT 1 FROM project_authorities g WHERE project_id=? AND uid=? AND role=? AND amount_limit>=? AND ${freshGrant(db, '?')}`,
       )
       .get(item.projectId, uid, item.role, item.amount, through)
   )
@@ -152,6 +219,5 @@ export function assignedAuthority(db: DatabaseSync, booking = false) {
         AND g.role=w.contribution_role
         AND json_type(w.data,'$.amount')='integer'
         AND json_extract(w.data,'$.amount') BETWEEN 1 AND g.amount_limit
-        AND g.expires>${Date.now()}
-        ${booking ? 'AND g.expires>=s.start+1800000' : ''}))`
+        AND ${freshGrant(db, booking ? 's.start+1800000' : undefined)}))`
 }

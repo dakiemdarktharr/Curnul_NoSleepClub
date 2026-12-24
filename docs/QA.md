@@ -252,3 +252,7 @@ Trên bản có khóa ký, dùng tài khoản giả lập. Kiểm tra không g�
 ### K07 và K05 · Xếp lịch duyệt
 
 Kiểm tra 729 ma trận nhỏ bằng cách liệt kê độc lập. Trên Chromium 375 px, dựng phản hồi giả với 10 phiếu và 10 người. Lượt nhanh chưa kết luận. Lượt đầy đủ phải ghép đủ 10. Với 8 phiếu và 12 người, lượt nhanh có thể xác nhận khi đã ghép đủ và phải nêu rõ chưa chứng minh tối ưu. Chặn tải worker để kiểm tra lỗi, đổi ca để loại kết quả cũ. Không gửi lệnh ghi trong ca này. Ca scope dùng máy chủ cục bộ để xác nhận xung đột đặt lịch và thử lại. Đối chiếu tài khoản OIDC giả bị tạm dừng giữa lúc xem và ghi, bao gồm quyền hủy lịch.
+
+### K01 · Độ mới của hạn mức duyệt
+
+Kiểm tra K01 trong authority, authorityFreshness, appealCoverage và ca trình duyệt authority. Thử thời điểm thiếu, tương lai, đúng mốc, hết hạn đối chiếu trước hạn quyền, ca dài hơn hạn đúng 1 ms, đồng bộ lại cùng giá trị và chuyển bảng cũ. Đối chiếu việc chặn phiếu, hoạt động và quyết định, giữ nguyên lịch khác vai trò. Trên tab mở lâu thử hai mốc liên tiếp. Kiểm tra người duyệt mất mạng không còn thấy phiếu khi đến hạn. Dữ liệu, tài khoản và mức tiền đều giả lập.

@@ -318,3 +318,7 @@ checkStatus dùng cùng POST và phiên đăng nhập, chỉ nhận thêm token.
 ### K07 và K05 · Xếp lịch duyệt
 
 Chủ nhóm nhận danh sách ID tài khoản liên kết đang bật nhưng không còn được phép đăng nhập theo cấu hình hiện hành. Người dùng khác không nhận danh sách. Kiểm tra lại khi giao phiếu và giữ lịch, kể cả trong lô. Tạm dừng đăng nhập không tự hủy lịch hay gỡ phân công cũ. Chủ nhóm có thể hủy lịch, thay hoặc gỡ người duyệt. Nếu cấp lại đăng nhập, phân công còn giữ có thể hoạt động trở lại. Khi nghỉ việc, dùng quy trình gỡ tài khoản.
+
+### K01 · Độ mới của hạn mức duyệt
+
+Lệnh setAuthority nhận maxAgeHours nguyên từ 1 đến 8760. Tạo mới mặc định 720 giờ, chỉnh sửa bỏ trống trường này giữ nguyên chu kỳ cũ. Đây là cấu hình thử nghiệm. Máy chủ tự ghi checkedAt, bỏ qua thời điểm do máy khách cung cấp. Với điều khoản giữ nguyên, gửi recheck bằng true sau khi chủ nhóm thực sự đối chiếu. Việc đối chiếu lại, sửa hay thu hồi sẽ gỡ phân công và lịch của đúng người, dự án và vai trò liên quan. Phải chọn lại người trước khi tiếp tục. Không tự gia hạn ngày hết hiệu lực. Bản sao lưu chấp nhận lược đồ cũ hoặc đủ cả hai cột checked_at và max_age_hours. Khôi phục vẫn xóa quyền.

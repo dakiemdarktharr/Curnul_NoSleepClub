@@ -157,3 +157,7 @@ status_passes giữ tối đa một hàng mỗi phiếu, gồm id nội bộ, b�
 ### K07 và K05 · Xếp lịch duyệt
 
 Trình duyệt chạy quy hoạch động trong Web Worker cùng nguồn. Mỗi trạng thái là tập phiếu đã ghép. Mỗi người chỉ được dùng một lần. Trong cùng tập, giữ phương án có nhiều cặp có ít nhất một đóng góp đã xác minh cùng vai trò và dự án nhất. Không cộng điểm theo số lượng đóng góp. Lượt nhanh xét tối đa 8.192 phép ghép từ trạng thái hợp lệ. Lượt đầy đủ bỏ ngưỡng này. Cả hai có bộ hẹn giờ 10 giây trên trang. Đây là giới hạn thử nghiệm. Thay lựa chọn, đổi dữ liệu, hết ca hoặc rời màn hình sẽ hủy tác vụ. Kết quả chỉ dùng để xem trước.
+
+### K01 · Độ mới của hạn mức duyệt
+
+Mỗi hạn mức trong dự án có kiểm soát gắn với một người và một vai trò. Máy chủ ghi thời điểm chủ nhóm đối chiếu và chu kỳ tính theo giờ. Thời điểm ngừng chấp nhận là mốc sớm hơn giữa ngày hết hiệu lực và hạn đối chiếu tiếp theo. Ca kết thúc đúng tại mốc đó vẫn hợp lệ. Khi đã tới mốc, không cho duyệt. Bản ghi cũ thiếu thời điểm, dữ liệu sai hoặc thời điểm trong tương lai đều không cấp quyền. Bảng cũ bổ sung hai cột khi ghi, không tự gắn thời điểm hiện tại cho các hàng khác.

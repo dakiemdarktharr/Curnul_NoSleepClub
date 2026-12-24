@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
+import { covers, effectiveEnd } from "../src/ReviewLimits";
 import { appealCoverage } from "../src/appealCoverage";
 
 const owner = { id: "boss", role: "owner" as const, name: "Owner" };
@@ -60,7 +61,16 @@ it("respects scoped reviewer membership, controlled limits and exact expiry", ()
     controlled: true,
     memberIds: [member.id, reviewer.id],
     memberRoles: { writer: "member", reader: "reviewer" },
-    authorities: [{ uid: reviewer.id, role: "write", limit: 10, expires }],
+    authorities: [
+      {
+        uid: reviewer.id,
+        role: "write",
+        limit: 10,
+        expires,
+        checkedAt: expires - 3600000,
+        maxAgeHours: 2,
+      },
+    ],
   };
   w.projects.push(project);
   expect(appealCoverage(w, task, expires - 1)).toBe("assigned");
@@ -86,4 +96,44 @@ it("excludes suspended sign-ins from assigned and available appeal coverage", ()
   expect(appealCoverage(w, assigned)).toBe("blocked");
   w.members.push({ ...reviewer, id: "backup" });
   expect(appealCoverage(w, assigned)).toBe("available");
+});
+
+it("blocks stale, future and legacy checks independently of the nominal limit", () => {
+  const w = setup();
+  const now = Date.now();
+  const task = { ...item, projectId: "caps", amount: 100 };
+  const grant = {
+    uid: reviewer.id,
+    role: task.role,
+    limit: 100,
+    expires: now + 86400000,
+    checkedAt: now,
+    maxAgeHours: 1,
+  };
+  const end = now + 3600000;
+  const project: WorkspaceData["projects"][number] = {
+    id: "caps",
+    name: "Demo",
+    role: "owner",
+    revision: 1,
+    controlled: true,
+    memberIds: [member.id, reviewer.id],
+    memberRoles: { writer: "member", reader: "reviewer" },
+    authorities: [grant],
+  };
+  w.projects.push(project);
+  expect(covers(project, task, reviewer.id, end, now)).toBe(true);
+  expect(covers(project, task, reviewer.id, end + 1, now)).toBe(false);
+  expect(appealCoverage(w, task, end - 1)).toBe("available");
+  expect(appealCoverage(w, task, end)).toBe("blocked");
+  expect(effectiveEnd(grant, now - 1)).toBe(0);
+  for (const missing of [
+    { checkedAt: undefined },
+    { maxAgeHours: undefined },
+    { maxAgeHours: 0 },
+    { maxAgeHours: 8761 },
+  ]) {
+    project.authorities = [{ ...grant, ...missing }];
+    expect(appealCoverage(w, task, now)).toBe("blocked");
+  }
 });

@@ -789,14 +789,20 @@ export async function execute(
           a === "createProject" ? id : id + " / " + String(input.uid),
         );
       } else if (a === "setAuthority") {
-        const projectId = mutateProject(db, user, input);
-        const { revision, uid, role, limit, expires } = input;
-        log(
-          db,
-          user.name,
-          a,
-          JSON.stringify({ projectId, revision, uid, role, limit, expires }),
-        );
+        mutateProject(db, user, input, (grant) => {
+          const { projectId, revision, recheck } = input;
+          log(
+            db,
+            user.name,
+            a,
+            JSON.stringify({
+              projectId,
+              revision,
+              ...grant,
+              ...(recheck === true && { recheck }),
+            }),
+          );
+        });
       } else if (a === "setAmount") {
         setAmount(db, user, input);
         const { id, version, revision, amount } = input;
