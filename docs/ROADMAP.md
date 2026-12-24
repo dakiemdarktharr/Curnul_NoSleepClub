@@ -307,3 +307,7 @@ Bản demo cục bộ đã có hai dự án cá nhân, hai nhóm riêng và mộ
 ## Thu hồi phiên và nghỉ việc
 
 Chủ nhóm có thể kết thúc các phiên hiện có của một người mà vẫn giữ phân công và quyền đăng nhập. Còn cần kiểm chứng với tổ chức cách ngừng cấp phiên mới ở nhà cung cấp, đối chiếu đủ các nhóm khi nghỉ việc, kiểm tra thời điểm thiết bị ngoại tuyến nhận biết thay đổi và chính sách xử lý dữ liệu đã tải. Không dùng thao tác đăng xuất đơn lẻ để xác nhận hoàn tất nghỉ việc.
+
+## Mốc 6 · Kiểm tra trước khi phục hồi
+
+Đã bổ sung `restore-checked local` để ngăn tạo nhóm từ bản sao có lịch sử khác sổ. Cần diễn tập với người vận hành độc lập, bản sao lưu sổ ngoài máy và điểm đối chiếu từ nguồn nghiệp vụ. Ghi giờ giao dịch cuối được xác nhận, giờ bản sao gần nhất, giờ bắt đầu sự cố và giờ cấp lại quyền an toàn. Chưa có cam kết mức mất dữ liệu hoặc thời gian khôi phục trên hạ tầng doanh nghiệp.

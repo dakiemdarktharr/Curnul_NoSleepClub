@@ -323,3 +323,9 @@ Chỉ phản hồi dành cho chủ nhóm có memberSessionGuards. Mỗi thành v
 Hiện tại mỗi nhóm dùng SQLite riêng. Một thao tác nhỏ có thể phải tải và ghi lại cả tệp. Tách theo nhóm giảm tranh chấp giữa các nhóm nhưng vẫn tuần tự hóa nhiều thao tác trong một nhóm. Hai lần ghi khi chuyển nhóm không tạo thành một giao dịch chung.
 
 Giữ mô hình hiện tại cho dữ liệu giả trong trần 4 MiB và 50 tài khoản. Trước khi nhận đơn vị vượt trần hoặc cần thu hồi đồng thời nhiều nhóm, thử trên cơ sở dữ liệu tách biệt được cấp phép. So cùng tải, kích thước gần trần, độ trễ P90, tỷ lệ xung đột, chi phí lưu và truyền, thời gian phục hồi và lượng dữ liệu mất sau sự cố. Tách khóa theo đơn vị, thử quyền chéo và khôi phục vào môi trường rỗng. Chỉ đề xuất chuyển sau khi đối chiếu đủ hồ sơ, phiên bản, nhật ký, quyền bị thu hồi và diễn tập quay lại bản cũ. Chưa cấp phát dịch vụ hoặc di chuyển dữ liệu.
+
+## Ràng buộc bản sao với kết quả đối chiếu
+
+`restore-checked local` đọc và giải mã bản sao một lần. Từ cùng bộ byte, công cụ tạo một bản tạm đã đặt lại quyền và một bản chỉ đọc để so lịch sử gốc với sổ. So sánh trước khi công bố và không mở lại đường dẫn bản sao để lấy dữ liệu đích. Sự kiện restore mới chỉ có ở bản đã đặt lại. Nếu dùng bản này để đối chiếu, chính sự kiện mới sẽ làm sai số đếm.
+
+Lệnh không khóa đồng thời nguồn, sổ và đích. Người vận hành cần dừng ghi và bảo vệ các đường dẫn trong suốt diễn tập. Đây là kiểm tra ngoại tuyến cho SQLite cục bộ. Chưa có giao dịch chung với Blob hoặc bản sao sổ độc lập ngoài máy.

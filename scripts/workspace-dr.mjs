@@ -13,12 +13,21 @@ import {
   mkdtemp,
   open,
   readFile,
+  realpath,
   rm,
   stat,
   unlink,
   writeFile,
 } from 'node:fs/promises'
-import { basename, dirname, join, resolve } from 'node:path'
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path'
 import { tmpdir, homedir } from 'node:os'
 import { resetForRestore } from '../server/restore.ts'
 
@@ -27,6 +36,7 @@ const id = () => randomBytes(10).toString('hex')
 const [operation, env, code, file, ...extra] = process.argv.slice(2)
 const pass = process.env.CURNUL_BACKUP_PASSPHRASE
 const witnessing = operation === 'witness'
+const checkedRestore = operation === 'restore-checked'
 const comparing = operation === 'compare' || witnessing
 const verifying = operation === 'verify' || comparing
 const local = resolve(
@@ -206,15 +216,33 @@ function compareAudit(first, second) {
   return { common, firstTail: tail(a), secondTail: tail(b) }
 }
 
-async function witness(stage, target, password) {
+// Resolve existing ancestors without creating a destination after source loss.
+async function destinationPath(path) {
+  try {
+    return await realpath(path)
+  } catch (error) {
+    if (error.code !== 'ENOENT' || dirname(path) === path) throw error
+    return join(await destinationPath(dirname(path)), basename(path))
+  }
+}
+function inside(root, path) {
+  const r = relative(root, path)
+  return !isAbsolute(r) && r !== '..' && !r.startsWith('..' + sep)
+}
+
+async function witness(stage, original) {
   const { compareWitness } = await import('../server/witness.ts')
   const { withWitness } = await import('../server/witnessFile.ts')
-  const { original } = await rehearse(stage, target, password)
   const copy = stage + '-original'
   await writeFile(copy, original, { mode: 0o600, flag: 'wx' })
   const db = new DatabaseSync(copy, { readOnly: true })
   try {
     db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
+    if (checkedRestore) {
+      const dir = await realpath(process.env.CURNUL_WITNESS_DIR)
+      const dest = await destinationPath(local)
+      if (inside(dir, dest) || inside(dest, dir)) fail('INVALID_WITNESS')
+    }
     const result = withWitness(code, undefined, (ledger, key) =>
       compareWitness(db, ledger, code, key),
     )
@@ -280,13 +308,18 @@ async function compare(stage, first, second) {
 
 async function run(stage) {
   if (
-    (witnessing && env !== 'local') ||
+    ((witnessing || checkedRestore) && env !== 'local') ||
     (comparing && !witnessing
       ? extra.length !== 1 || !extra[0].endsWith('.curnul-backup')
       : extra.length !== 0) ||
-    !['backup', 'restore', 'verify', 'compare', 'witness'].includes(
-      operation,
-    ) ||
+    ![
+      'backup',
+      'restore',
+      'restore-checked',
+      'verify',
+      'compare',
+      'witness',
+    ].includes(operation) ||
     !['prod', 'dev', 'local'].includes(env) ||
     !code ||
     !/^[a-f0-9]{20}$/.test(code) ||
@@ -462,10 +495,22 @@ async function run(stage) {
   const password = verifying
     ? randomBytes(32).toString('hex')
     : process.env.CURNUL_NEW_OWNER_PASSWORD
-  if (!password || password === pass) fail('INVALID_INPUT')
-  if (witnessing) return witness(stage, target, password)
-  if (comparing) return compare(stage, target, resolve(extra[0]))
-  const { fresh, bytes, counts } = await rehearse(stage, target, password)
+  if (
+    !password ||
+    password === pass ||
+    (checkedRestore && password === process.env.CURNUL_WITNESS_KEY)
+  )
+    fail('INVALID_INPUT')
+  if (operation === 'compare') return compare(stage, target, resolve(extra[0]))
+  const { original, fresh, bytes, counts } = await rehearse(
+    stage,
+    target,
+    password,
+  )
+  if (witnessing || checkedRestore) {
+    const report = await witness(stage, original)
+    if (witnessing || report.relation !== 'match') return report
+  }
   if (verifying) return { ...counts, verified: true }
   if (env === 'local') {
     await mkdir(local, { recursive: true, mode: 0o700 })
@@ -476,7 +521,11 @@ async function run(stage) {
     console.error('Candidate workspace ' + fresh + ' (unverified)')
     await publishWorkspace(fresh, env, bytes)
   }
-  return { ...counts, workspace: fresh }
+  return {
+    ...counts,
+    workspace: fresh,
+    ...(checkedRestore ? { relation: 'match' } : {}),
+  }
 }
 try {
   const dir = await mkdtemp(join(tmpdir(), 'curnul-dr-'))

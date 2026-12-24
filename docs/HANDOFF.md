@@ -336,3 +336,7 @@ Chạy bản đã kiểm thử trên Node 24. Dùng cửa sổ sạch với giao
 | 2:35–3:00 | Chủ nhóm chọn Members → Force sign-out và xác nhận đúng tên. Tải lại cửa sổ thành viên. | “Khi mất thiết bị, có thể đóng các phiên trong nhóm mà vẫn giữ quyền làm việc. Nếu nhân viên nghỉ việc, tổ chức cần gỡ quyền từng nhóm. Đội chưa thử với ngân hàng hoặc gọi VNPT thật.” |
 
 Nếu máy chủ không phản hồi, dừng thao tác ghi, kiểm tra nhật ký và chuyển sang trình bày giới hạn. Không diễn giải bản quét mô phỏng là OCR thật. Khi giám khảo hỏi về khác biệt, mở [ma trận](COMPETITION.md) và nêu rõ chưa có đối chứng trực tiếp với VERYFY.
+
+## Khi chỉ còn bản sao và sổ đối chiếu
+
+Dừng ghi và dùng [quy trình phục hồi có đối chiếu](BACKEND.md#phục-hồi-có-đối-chiếu-sổ). Chỉ mở nhóm đích khi `restore-checked local` trả mã 0, `relation: match` và mã nhóm mới. Nếu nhận mã 2, kiểm tra cả lịch sử truy cập. Số phiếu vẫn có thể khớp dù bản sao thiếu lần gỡ nhân viên. Không dùng lệnh này với Vercel.

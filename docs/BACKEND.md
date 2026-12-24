@@ -114,6 +114,8 @@ Trình đọc tại [#wallet](https://curnul.vercel.app/#wallet) dùng khóa cô
 
 ## Phục hồi nhóm từ bản sao mã hóa
 
+Nếu có sổ theo dõi tại máy, xem [phục hồi có đối chiếu sổ](#phục-hồi-có-đối-chiếu-sổ) trước khi chọn lệnh.
+
 Dành cho người vận hành có quyền quản lý kho dữ liệu giả lập. Chỉ dùng tệp do chính đơn vị tạo và kiểm soát. Không nhận tệp người dùng gửi lên. Chạy Node 24 sau npm ci từ gốc repo. Chọn thư mục riêng ngoài repo, có quyền truy cập hạn chế, hỗ trợ liên kết cứng. Máy chạy cần giữ an toàn cả thư mục tạm nơi SQLite tồn tại dưới dạng rõ trong lúc thao tác. Kiểm tra và dọn đúng thư mục tạm của phiên nếu máy bị ngắt đột ngột.
 
 1. Ghi riêng mã nhóm nguồn, môi trường, thời điểm, phiên bản mã và tên chủ nhóm. Cấp biến môi trường CURNUL_BACKUP_PASSPHRASE ngẫu nhiên, dài 24–256 ký tự từ kho bí mật. Giữ khóa tách khỏi tệp sao lưu. Không đưa khóa vào dòng lệnh, chat hay Git. CURNUL_DR_DIR trỏ đến thư mục dữ liệu khi dùng local, mặc định là .curnul-local trong thư mục người dùng.
@@ -568,3 +570,25 @@ Chủ nhóm gửi POST /api/workspace với action `revokeMemberSessions`, actor
 Xóa các phiên của tài khoản và thiết lập TOTP dở dang trong nhóm hiện tại. Chỉ ghi sự kiện khi đã xóa ít nhất một phiên còn hạn ở thời điểm đối chiếu. Dọn cả các dòng hết hạn để chúng không có hiệu lực trở lại nếu đồng hồ máy chủ lùi. Không đổi mật khẩu, mã khôi phục, TOTP đã bật, vai trò, dự án, quyền xuất hoặc ca duyệt. Thao tác được dùng phần dung lượng dự phòng cho lệnh an toàn và không tự phát lại. Khi mất phản hồi, đọc lại trạng thái và kiểm tra nhật ký. Không có sự kiện mới có thể do không còn phiên để xóa.
 
 Quyền đăng nhập vẫn còn. Phiên cấp sau giao dịch, phiên ở nhà cung cấp danh tính và phiên các nhóm khác nằm ngoài phạm vi lệnh. Thiết bị đang mở có thể còn hiển thị nội dung cũ đến khi làm mới. Máy chủ từ chối phiên đã thu hồi ở yêu cầu kế tiếp.
+
+## Phục hồi có đối chiếu sổ
+
+Dùng `restore-checked` khi đã bật [sổ đối chiếu cục bộ](#sổ-đối-chiếu-cục-bộ) trước sự cố. Lệnh `restore` thông thường vẫn hoạt động mà không kiểm tra sổ. Khi cần đối chiếu, không tự chuyển sang lệnh thường sau khi bị từ chối.
+
+1. Dừng ghi ở nguồn và sổ. Giữ nguyên đường dẫn trong suốt lần chạy. Bảo vệ thư mục tạm và chỉ dùng bản sao do đơn vị quản lý.
+2. Cấp CURNUL_BACKUP_PASSPHRASE, CURNUL_WITNESS_DIR và CURNUL_WITNESS_KEY tương ứng với nhóm nguồn. Đặt CURNUL_DR_DIR trỏ tới kho đích cách ly, ngoài thư mục sổ. Hai thư mục không được trùng hoặc chứa nhau. Cấp CURNUL_NEW_OWNER_PASSWORD mới, khác mật khẩu gốc, mật khẩu bản sao và khóa sổ.
+3. Từ gốc kho, thay SOURCE bằng mã nhóm nguồn, PATH bằng đường dẫn đến bản sao. Chỉ hỗ trợ local.
+
+```sh
+node scripts/workspace-dr.mjs restore-checked local SOURCE PATH.curnul-backup
+```
+
+| Mã thoát | Kết quả | Hành động |
+| --- | --- | --- |
+| 0 | `relation: match` và mã workspace mới | Đăng nhập bằng tên chủ nhóm cũ và mật khẩu mới. Kiểm tra phiếu, vai trò, lịch sử, trạng thái chia sẻ và danh sách tài khoản trước khi cấp lại quyền. |
+| 2 | `archive-behind`, `witness-behind` hoặc `inconsistent` | Không tạo nhóm. Đối chiếu riêng work và audit. Tìm bản mới hơn khi thiếu sự kiện trong bản sao. Khi thiếu sự kiện trong sổ hoặc có khác biệt, giữ nguyên hai bên và điều tra. |
+| 1 | Lỗi đầu vào, kho, sổ hoặc bản sao | Dừng. Kiểm tra thông báo, khóa, quyền và đường dẫn. Nếu đã đến bước ghi đích, đối chiếu thư mục trước khi thao tác tiếp. |
+
+Mã 2 vẫn có thể in `verified: true` vì bản sao đã qua kiểm tra trên bản tạm. Trường này không chứng minh bản sao khớp sổ. Không dùng riêng trường này để quyết định chuyển hệ thống. Không đưa mã nhóm, khóa, mật khẩu hoặc bản sao vào nhật ký công khai.
+
+Sổ đối chiếu các sự kiện công việc và truy cập tại thời điểm đọc. Nếu cả sổ lẫn bản sao cùng thiếu một sự kiện, lệnh không phát hiện được. Sổ không so từng bảng hoặc khôi phục phần thiếu. Hãy đối chiếu riêng các nguồn và quyết định phát sinh sau thời điểm chụp.

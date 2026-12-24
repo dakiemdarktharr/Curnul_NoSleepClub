@@ -512,3 +512,11 @@ Trên 6c0465d, load:local đo P90 130,03 ms với một nhóm và 1.048,57 ms v�
 Chạy `npx vitest run tests/vnptDeadline.test.ts tests/vnpt.test.ts tests/vnptCase.test.ts`. Dùng đồng hồ giả và chặn fetch toàn cục. Kiểm tra cả mẫu cố định và hồ sơ SOP khi bộ gửi bỏ qua tín hiệu hủy, nhận phản hồi muộn, đang đọc thì luồng ngừng, quá kích thước, sai kiểu nội dung hoặc thao tác hủy không kết thúc. Kiểm tra ở 7.999 ms và 8.000 ms. Không trả nội dung thô hoặc tự gọi lần hai. Trước sửa 14/16 ca mới lỗi, sau sửa cả ba tệp đạt 27/27. Đây là kiểm tra hành vi của Curnul.
 
 Bản tích hợp ngày 24/12 đạt 800 kiểm thử, build, 51 ca Chromium và load:processes mặc định với cache bật và tắt. Kiểm toán adapter độc lập trên nền 6c0465d đã chạy 41 ca liên quan, kiểm tra biên 64 KiB và ba tình huống treo bằng đồng hồ thật với bộ gửi giả. Ghi nhận 8.003–8.007 ms, mỗi tình huống đúng một lần gửi. Đã chạy thử kịch bản trong HANDOFF bằng hai tài khoản giả độc lập, từ mô phỏng 224/895 đến hồ sơ có một phiếu đã xác nhận và thu hồi phiên.
+
+## Phục hồi sau khi thu hồi quyền
+
+Chạy `npx vitest run tests/witness.test.ts tests/witnessDr.test.ts tests/dr.test.ts` bằng Node 24. Chụp bản sao trước và sau khi gỡ người duyệt, rồi mô phỏng mất kho nguồn. Bản trước phải trả mã 2 vì thiếu một sự kiện truy cập, dù lịch sử công việc vẫn khớp. Bản sau phải tạo nhóm mới với một chủ nhóm hoạt động, không có phiên hoặc lời mời cũ, giữ cả sự kiện gỡ người và phục hồi.
+
+Thử sổ chậm, cùng số sự kiện nhưng nội dung khác, thiếu sổ, sai khóa, sổ rỗng, mật khẩu trùng khóa và thư mục chồng lấn. Kiểm tra cả mã thoát và tệp được tạo. Thử riêng tình huống buộc đăng xuất nhưng giữ vai trò. Bản trước khi đăng xuất cũng phải bị chặn.
+
+Ngày 24/12, chạy riêng năm ca mới trên 0278ceb cho bốn lỗi. Ca từ chối đầu vào đã trả đúng mã vì CLI cũ chưa nhận diện lệnh. Bản mới đạt 9/9 ca witnessDr, toàn bộ 805 kiểm thử, build, 51 ca Chromium và load:processes mặc định ở cả hai chế độ cache. Kiểm toán độc lập chạy 77 ca liên quan và hai bài riêng. Thay tệp ngay sau lần đọc đầu vẫn phục hồi đúng nội dung đã đối chiếu. Đường dẫn qua liên kết thư mục Windows vào khu vực lưu sổ bị từ chối. Chưa diễn tập với dữ liệu doanh nghiệp hoặc kho từ xa.
