@@ -189,3 +189,7 @@ Máy chủ hỗ trợ khai báo điều kiện xác minh, chỉ ra vòng và ki�
 ## K04–K05 · Điều kiện đặt ca
 
 Đã kết nối điều kiện duyệt với đặt ca đơn, đặt theo lượt và phản hồi. Thử nghiệm giả lập giải phóng ca khi điều kiện mất hiệu lực, giữ phân công và yêu cầu đặt lại thủ công. Cần xác nhận với đơn vị cách thông báo khi trả ca, nhất là ca đã bắt đầu.
+
+## K05 · Thông báo hủy ca riêng tư
+
+Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tải lại dữ liệu. Bản thử giữ tối đa 48 thông báo cho mỗi tài khoản tới cuối ca. Cần đo thời gian từ khi hủy đến khi người duyệt biết tin, nhất là với ca đã bắt đầu, trước khi chốt kênh báo và thời hạn lưu.

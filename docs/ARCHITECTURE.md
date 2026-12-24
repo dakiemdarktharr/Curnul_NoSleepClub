@@ -199,3 +199,7 @@ Trong cùng giao dịch, máy chủ duyệt ngược các cạnh bằng tập h�
 ## K04–K05 · Điều kiện đặt ca
 
 Sau khi mở lại các phiếu đã xác minh, máy chủ kiểm tra cả ca của phiếu đang chờ. Khi tự trả ca, máy chủ ghi dependencyRelease vào lịch sử, tăng revision và giữ version. Yêu cầu cũ không thể đặt lại ca sau khi phiếu đủ điều kiện. Chỉ chủ nhóm thấy chi tiết trả ca trong lịch sử. Với tài khoản khác, sự kiện hiển thị dưới dạng thay đổi điều kiện, không đổi độ dài lịch sử.
+
+## K05 · Thông báo hủy ca riêng tư
+
+Máy chủ đối chiếu các ca trước và sau thao tác trong cùng giao dịch SQLite. Khi một ca mất hiệu lực, thông báo riêng chỉ cung cấp giờ bắt đầu và mã đọc dùng một lần cho tài khoản đã nhận lịch. Lịch mới trùng giờ có mã đặt riêng. Khôi phục dữ liệu xóa lịch và thông báo cũ. Không gửi thư hay thông báo đẩy.

@@ -29,6 +29,7 @@ const known: Record<string, string> = {
   review_responses: 'item booking reviewer start version revision status',
   review_availability: 'uid revision checked_at starts manual?',
   review_slots: 'item reviewer start version revision booking?',
+  review_notices: 'uid id start',
   intake_events: 'source id title version?',
   intake_links:
     'ticket sop confirmed_by confirmed_at link_id? linked_revision?',
@@ -447,6 +448,7 @@ export async function resetForRestore(
     if (tables.has('review_responses')) db.exec('DELETE FROM review_responses')
     if (tables.has('review_availability')) db.exec('DELETE FROM review_availability')
     if (tables.has('review_slots')) db.exec('DELETE FROM review_slots')
+    if (tables.has('review_notices')) db.exec('DELETE FROM review_notices')
     if (tables.has('nominations')) {
       db.exec(`
         UPDATE nominations SET state='cancelled' WHERE state IN ('offered','inquiry');

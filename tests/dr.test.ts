@@ -210,6 +210,19 @@ it('restores an isolated operational workspace, preserving history and retiring 
     expected: 'accepted',
     response: 'declined',
   })
+  const cancelled = {
+    id: item.id,
+    revision: 2,
+    version: 1,
+    reviewer: reviewer.w.actor.id,
+    start: hold!.start + 3600000,
+  }
+  await owner.call('reserve', cancelled)
+  await owner.call('release', { ...cancelled, booking: owner.w.slots[0].booking })
+  await reviewer.call('state')
+  expect(reviewer.w.slotNotices).toEqual([
+    { id: expect.any(String), start: cancelled.start },
+  ])
   await owner.call('reserve', {
     id: item.id,
     revision: 2,
@@ -280,6 +293,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
       'review_availability',
       'review_responses',
       'review_declines',
+      'review_notices',
       'assessment_votes',
     ])
       expect(db.prepare('SELECT * FROM ' + table).all()).toEqual([])

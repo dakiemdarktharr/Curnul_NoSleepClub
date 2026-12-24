@@ -81,6 +81,12 @@ import {
   cancelReservations,
   assignedSlots,
 } from "./reservations.js";
+import {
+  clearSlotNotices,
+  dismissSlotNotice,
+  slotNotices,
+  watchSlots,
+} from "./slotNotices.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access, storageUsage } from "./storage.js";
@@ -243,6 +249,11 @@ function checkBinding(
   )
     fail("UNAUTHORIZED");
 }
+function repairSchedule(db: DatabaseSync) {
+  const finish = watchSlots(db);
+  const reopened = reopenDependencies(db);
+  return finish() || reopened;
+}
 function view(
   db: DatabaseSync,
   actor: Actor,
@@ -315,6 +326,7 @@ function view(
     signing: signingRequired(),
     vnptReady: admin && allowedAI(code),
     assignedSlots: assignedSlots(db, actor, visible.items),
+    ...slotNotices(db, actor),
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
@@ -403,6 +415,7 @@ export async function execute(
         )
           fail("INVALID_RECOVERY");
         await replacePassword(db, account.id, newPassword);
+        clearSlotNotices(db, account.id);
         log(db, account.name, a, "");
         return { body: { ok: true, workspace: null } };
       }
@@ -488,7 +501,7 @@ export async function execute(
         }
         const sid = newSession(db, code, actor.id);
         log(db, actor.name, a, actor.role);
-        reopenDependencies(db);
+        repairSchedule(db);
         return {
           body: { ok: true, workspace: view(db, actor, code, sid) },
           cookie: sid,
@@ -516,12 +529,16 @@ export async function execute(
       if (a !== "state") checkBinding(user, cookie, input);
       // Reconcile older approvals before any authenticated projection, status
       // check or export. Clean workspaces remain read-only on state requests.
-      const repaired = reopenDependencies(db);
+      const repaired = repairSchedule(db);
       // Only these authenticated reads have no other writes. A command that
       // also repairs old approvals must still fit its own storage budget.
       repairOnly = repaired && (a === "state" || a === "checkStatus");
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      if (a === "dismissSlotNotice") {
+        dismissSlotNotice(db, user, input);
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
       if (a === "issueStatus" || a === "checkStatus") {
         const fields =
           a === "issueStatus"
@@ -818,6 +835,8 @@ export async function execute(
         log(db, user.name, a, "");
         return { body: { ok: true, workspace: null }, cookie: "" };
       }
+      const finishSlots = watchSlots(db);
+      let selfResolvedItem: { item: string; reviewer: string } | undefined;
       let invite: string | undefined, credential;
       let stats: ImportStats | undefined;
       if (a === "pullFeeds") {
@@ -935,6 +954,8 @@ export async function execute(
         );
       } else if (a === "replySlot") {
         replySlot(db, user, input);
+        if (input.response === "declined")
+          selfResolvedItem = { item: String(input.id), reviewer: user.id };
         log(
           db,
           user.name,
@@ -1026,8 +1047,10 @@ export async function execute(
             a === "setRole" &&
             (role === "viewer" ||
               (role === "member" && target.role === "reviewer"));
-          if (a === "remove") removeTotp(db, id);
-          else clearPending(db, id);
+          if (a === "remove") {
+            removeTotp(db, id);
+            clearSlotNotices(db, id);
+          } else clearPending(db, id);
           revokeRecovery(db, id);
           removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
@@ -1100,10 +1123,13 @@ export async function execute(
           }
         }
         const record = work(db, user, a, input);
+        if (!replay && ["verify", "changes", "decline"].includes(a))
+          selfResolvedItem = { item: record.id, reviewer: user.id };
         if (!replay && (a === "changes" || a === "decline"))
           closeForCorrection(db, record.id);
         credential = record.credential;
       }
+      finishSlots(selfResolvedItem);
       return {
         body: {
           ok: true,
@@ -1136,6 +1162,7 @@ export async function execute(
       "declineNomination",
       "unlink",
       "release",
+      "dismissSlotNotice",
       "remove",
       "withdraw",
       "unshare",

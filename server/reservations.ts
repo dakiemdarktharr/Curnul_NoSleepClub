@@ -74,11 +74,18 @@ function hasBooking(db: DatabaseSync) {
 }
 export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
   if (!owner(db, actor) || !initialized(db)) return []
+  return bookedSlots(db, true)
+}
+
+// Internal transaction snapshot only. A raw hold may have lost access since
+// the previous request. It remains the source of its one cancellation notice.
+export function bookedSlots(db: DatabaseSync, activeOnly: boolean): Slot[] {
+  if (!initialized(db)) return []
   return db
     .prepare(
       `
     SELECT item,reviewer,start,${hasBooking(db) ? 'booking' : "'legacy'"} AS booking FROM review_slots
-    WHERE rowid IN (${active(db)}) ORDER BY start,item
+    WHERE ${activeOnly ? `rowid IN (${active(db)})` : 'start > ?'} ORDER BY start,item
   `,
     )
     .all(Date.now() - halfHour)

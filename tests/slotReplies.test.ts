@@ -22,14 +22,11 @@ afterEach(async () => {
 })
 
 async function account(name: string, fields: object) {
-  const { body, cookie } = await execute(
-    { ...fields, name, password: randomUUID() },
-    '',
-    dir,
-  )
+  const password = randomUUID()
+  const { body, cookie } = await execute({ name, password, ...fields }, '', dir)
   if (!body.ok || !body.workspace || !cookie)
     throw Error('Authentication failed')
-  const { actor, sessionTag } = body.workspace
+  const { actor, sessionTag, code } = body.workspace
   const call = async (action: string, data: object = {}) => {
     const result = await execute(
       { action, actorId: actor.id, sessionTag, ...data },
@@ -40,7 +37,11 @@ async function account(name: string, fields: object) {
     if (!result.body.workspace) throw Error('Missing workspace')
     return { ...result.body.workspace, invite: result.body.invite }
   }
-  return { id: actor.id, call, state: () => call('state') }
+  const login = (): Promise<{
+    state: () => ReturnType<typeof call>
+    call: typeof call
+  }> => account(name, { action: 'login', code, password })
+  return { id: actor.id, call, state: () => call('state'), login }
 }
 
 async function team(role = 'reviewer') {
@@ -178,6 +179,7 @@ it('withdraws an accepted slot without changing assignment and never restores a 
   })
   const declined = { ...pending, status: 'declined' }
   expect(withdrawn.assignedSlots).toEqual([])
+  expect(withdrawn.slotNotices ?? []).toEqual([])
   expect(withdrawn.slotReplies).toEqual([declined])
   const state = await owner.state()
   expect(state.items).toEqual(booked.items)
@@ -214,7 +216,8 @@ it('allows a decline one millisecond before start and closes replies exactly at 
   const first = await book('decline')
   const second = await book('boundary', owner, '', start + step)
   vi.mocked(Date.now).mockReturnValue(start - 1)
-  await reviewer.call('replySlot', first.decline)
+  const declined = await reviewer.call('replySlot', first.decline)
+  expect(declined.slotNotices ?? []).toEqual([])
   expect((await owner.state()).slotReplies).toContainEqual({
     ...first.pending,
     status: 'declined',
@@ -230,6 +233,10 @@ it('allows a decline one millisecond before start and closes replies exactly at 
   expect((await owner.state()).slots).toEqual(
     second.booked.slots.filter((slot) => slot.item === second.request.id),
   )
+  vi.mocked(Date.now).mockReturnValue(start + 2 * step)
+  const expired = await reviewer.state()
+  expect(expired.assignedSlots).toEqual([])
+  expect(expired.slotNotices ?? []).toEqual([])
 })
 
 it('removes declined replies on reassignment and denies the previous reviewer', async () => {
@@ -281,6 +288,9 @@ it('honors project-only review rights and removes both pending and declined repl
   await expect(reviewer.call('replySlot', second.accept)).rejects.toThrow(
     'FORBIDDEN',
   )
+  expect((await reviewer.state()).slotNotices).toEqual([
+    { id: expect.stringMatching(/^[a-f0-9]{32}$/), start: start + step },
+  ])
   for (const actor of [owner, reviewer])
     expect((await actor.state()).slotReplies ?? []).toEqual([])
 })
@@ -424,6 +434,11 @@ it.each(['pending', 'accepted'])(
       { item: other.request.id, start: start + step },
     ])
     expect(assigned.slotReplies).toEqual([other.pending])
+    expect(assigned.slotNotices).toEqual([
+      { id: expect.stringMatching(/^[a-f0-9]{32}$/), start },
+    ])
+    expect(lost.slotNotices ?? []).toEqual([])
+    expect((await author.state()).slotNotices ?? []).toEqual([])
     expect(assigned.dependencies).toEqual([{ id, blocked: true }])
     for (const view of [assigned, await author.state()]) {
       expect(
@@ -511,6 +526,9 @@ it('repairs a blocked legacy hold without a booking column once, even when the r
   const assigned = await reviewer.state()
   expect(assigned.assignedSlots).toEqual([])
   expect(assigned.slotReplies ?? []).toEqual([])
+  expect(assigned.slotNotices).toEqual([
+    { id: expect.stringMatching(/^[a-f0-9]{32}$/), start },
+  ])
   const repaired = await owner.state()
   expect(repaired.slots).toEqual([])
   const item = repaired.items.find((row) => row.id === entry.id)!
@@ -658,4 +676,210 @@ it('keeps a standalone decline across dependency edits including a legacy respon
   })
   expect(other.slots[0].start).toBe(start + step)
   expect(other.declinedSlots).toEqual([{ item: id, start }])
+}, 15000)
+
+const noticeId = /^[a-f0-9]{32}$/
+
+it('delivers each cancellation privately and dismisses only the authenticated recipient’s matching notice', async () => {
+  const { owner, reviewer, add, book } = await team()
+  const author = await add('Author', 'member')
+  const peer = await add('Peer', 'reviewer')
+  const { request, accept } = await book('Private assignment', author)
+  const release = { ...request, booking: accept.booking }
+  await owner.call('release', release)
+  const first = (await reviewer.state()).slotNotices
+  expect(first).toEqual([{ id: expect.stringMatching(noticeId), start }])
+  const { id } = first![0]
+  expect(id).not.toBe(accept.booking)
+  await owner.call('release', release)
+  expect((await reviewer.state()).slotNotices).toEqual(first)
+  for (const actor of [owner, peer, author]) {
+    expect(JSON.stringify(await actor.state())).not.toContain(id)
+    const result = await actor.call('dismissSlotNotice', { id })
+    expect(result.slotNotices ?? []).toEqual([])
+    expect(JSON.stringify(result)).not.toContain(id)
+  }
+  await expect(
+    peer.call('dismissSlotNotice', { id, actorId: reviewer.id }),
+  ).rejects.toThrow('UNAUTHORIZED')
+  for (const payload of [
+    {},
+    { id: 'bad' },
+    { id: 'A'.repeat(32) },
+    { id: 123 },
+    { id, uid: reviewer.id },
+    { id, start },
+  ])
+    await expect(reviewer.call('dismissSlotNotice', payload)).rejects.toThrow(
+      'INVALID_INPUT',
+    )
+  expect((await reviewer.state()).slotNotices).toEqual(first)
+  const next = await owner.call('reserve', request)
+  const booking = next.slots[0].booking
+  expect(
+    (await reviewer.call('replySlot', { ...accept, booking })).slotNotices,
+  ).toEqual(first)
+  await owner.call('release', { ...request, booking })
+  const both = (await reviewer.state()).slotNotices!
+  expect(both).toEqual([
+    { id: expect.stringMatching(noticeId), start },
+    first![0],
+  ])
+  expect(both[0].id).not.toBe(id)
+  expect(both[0].id).not.toBe(booking)
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const dismissed = await reviewer.call('dismissSlotNotice', { id })
+    expect(dismissed.slotNotices).toEqual([both[0]])
+  }
+  const state = await owner.state()
+  expect(JSON.stringify(state)).not.toContain(id)
+  expect(JSON.stringify(state)).not.toContain(both[0].id)
+  expect(
+    (await reviewer.call('dismissSlotNotice', { id: both[0].id }))
+      .slotNotices ?? [],
+  ).toEqual([])
+}, 20000)
+
+it('notifies the displaced reviewer without exposing the reassigned item or its new reviewer', async () => {
+  const { owner, reviewer, add, book } = await team()
+  const peer = await add('Peer', 'reviewer')
+  const { request, accept } = await book('Hidden after reassignment')
+  await reviewer.call('replySlot', accept)
+  await owner.call('assignReviewer', { ...request, reviewer: peer.id })
+  const old = await reviewer.state()
+  expect(old.items).toEqual([])
+  expect(old.assignedSlots).toEqual([])
+  expect(old.slotNotices).toEqual([
+    { id: expect.stringMatching(noticeId), start },
+  ])
+  for (const value of [request.id, accept.booking, 'Hidden after reassignment'])
+    expect(JSON.stringify(old)).not.toContain(value)
+  const replacement = await peer.state()
+  expect(replacement.items[0].id).toBe(request.id)
+  expect(replacement.slotNotices ?? []).toEqual([])
+  expect(JSON.stringify(replacement)).not.toContain(old.slotNotices![0].id)
+}, 15000)
+
+it('expires a cancellation at the original end even if the reviewer was demoted and signed back in', async () => {
+  const { owner, reviewer, book } = await team()
+  await book('Demotion')
+  vi.mocked(Date.now).mockReturnValue(start)
+  await owner.call('setRole', { id: reviewer.id, role: 'viewer' })
+  const viewer = await reviewer.login()
+  const state = await viewer.state()
+  expect(state.actor.role).toBe('viewer')
+  expect(state.items).toEqual([])
+  expect(state.slotNotices).toEqual([
+    { id: expect.stringMatching(noticeId), start },
+  ])
+  vi.mocked(Date.now).mockReturnValue(start + step - 1)
+  expect((await viewer.state()).slotNotices).toEqual(state.slotNotices)
+  vi.mocked(Date.now).mockReturnValue(start + step)
+  expect((await viewer.state()).slotNotices ?? []).toEqual([])
+}, 15000)
+
+it('retains the newest 48 notices per reviewer and clears them permanently on removal', async () => {
+  const { owner, reviewer, add, book } = await team()
+  const peer = await add('Peer', 'reviewer')
+  const { request, accept, booked } = await book('Retention')
+  await owner.call('release', { ...request, booking: accept.booking })
+  const oldest = (await reviewer.state()).slotNotices![0]
+  const db = new DatabaseSync(join(dir, booked.code + '.sqlite'))
+  try {
+    const put = db.prepare(
+      'INSERT INTO review_notices(uid,id,start) VALUES(?,?,?)',
+    )
+    const peerNotice = { id: randomUUID().replaceAll('-', ''), start }
+    put.run(peer.id, peerNotice.id, start)
+    for (let i = 1; i < 48; i++)
+      put.run(reviewer.id, randomUUID().replaceAll('-', ''), start + i * step)
+    const previous = (await reviewer.state()).slotNotices!
+    expect(previous).toHaveLength(48)
+    expect(previous.at(-1)).toEqual(oldest)
+    const next = await owner.call('reserve', request)
+    await owner.call('release', { ...request, booking: next.slots[0].booking })
+    const latest = (await reviewer.state()).slotNotices!
+    expect(latest).toHaveLength(48)
+    expect(latest[0]).toEqual({ id: expect.stringMatching(noticeId), start })
+    expect(latest.slice(1)).toEqual(previous.slice(0, 47))
+    const count = () =>
+      db
+        .prepare('SELECT count(*) n FROM review_notices WHERE uid=?')
+        .get(reviewer.id)!.n
+    expect(count()).toBe(48)
+    await owner.call('remove', { id: reviewer.id })
+    expect(count()).toBe(0)
+    expect((await peer.state()).slotNotices).toEqual([peerNotice])
+  } finally {
+    db.close()
+  }
+}, 15000)
+
+it('skips the assigned reviewer’s own decisions and notifies once when the owner decides instead', async () => {
+  const { owner, reviewer, add, book } = await team()
+  const author = await add('Author', 'member')
+  for (const action of ['verify', 'changes', 'decline']) {
+    const { request, accept } = await book('Personal ' + action)
+    await reviewer.call('replySlot', accept)
+    const decision = await reviewer.call(action, {
+      id: request.id,
+      version: request.version,
+      revision: request.revision,
+      ...(action === 'changes' && { note: 'Needs correction' }),
+    })
+    expect(decision.assignedSlots).toEqual([])
+    expect(decision.slotNotices ?? []).toEqual([])
+    expect((await reviewer.state()).slotNotices ?? []).toEqual([])
+  }
+  const { request, accept } = await book('External decision', author)
+  await reviewer.call('replySlot', accept)
+  const command = {
+    id: request.id,
+    version: request.version,
+    revision: request.revision,
+    requestId: randomUUID(),
+  }
+  await owner.call('verify', command)
+  const notices = (await reviewer.state()).slotNotices
+  expect(notices).toEqual([{ id: expect.stringMatching(noticeId), start }])
+  await owner.call('verify', command)
+  expect((await reviewer.state()).slotNotices).toEqual(notices)
+  await reviewer.call('dismissSlotNotice', { id: notices![0].id })
+  expect((await reviewer.state()).slotNotices ?? []).toEqual([])
+}, 20000)
+
+it('uses the first decision after a legacy hold to distinguish personal and external cancellation', async () => {
+  const { owner, reviewer, add, book } = await team()
+  const author = await add('Author', 'member')
+  const own = await book('Own decision', author)
+  const external = await book('External decision', author, '', start + step)
+  const db = new DatabaseSync(join(dir, own.booked.code + '.sqlite'))
+  try {
+    // Earlier workspaces could retain raw bookings after later history changes.
+    db.exec(
+      'CREATE TEMP TABLE legacy AS SELECT * FROM review_slots; DELETE FROM review_slots',
+    )
+    await reviewer.call('verify', own.request)
+    await owner.call('changes', {
+      ...own.request,
+      revision: 3,
+      note: 'Needs correction',
+    })
+    await owner.call('verify', external.request)
+    await reviewer.call('changes', {
+      ...external.request,
+      revision: 3,
+      note: 'Correction requested',
+    })
+    db.exec('INSERT INTO review_slots SELECT * FROM legacy')
+    const repaired = await reviewer.state()
+    expect(repaired.assignedSlots).toEqual([])
+    expect(repaired.slotNotices).toEqual([
+      { id: expect.stringMatching(noticeId), start: start + step },
+    ])
+    expect(db.prepare('SELECT count(*) n FROM review_slots').get()!.n).toBe(0)
+    expect((await reviewer.state()).slotNotices).toEqual(repaired.slotNotices)
+  } finally {
+    db.close()
+  }
 }, 15000)

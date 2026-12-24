@@ -197,3 +197,7 @@ Thử yêu cầu sửa B sau khi A và B đã được xác minh. Chọn Cần d
 ## K04–K05 · Điều kiện đặt ca
 
 Trong Lên lịch duyệt, mở Kiểm tra điều kiện và chọn phiếu để xem nguyên nhân. Danh sách chọn loại các phiếu đang chờ điều kiện. Nếu một ca tự trả, xem người đã phân công ở mục Đóng góp và đặt ca mới sau khi đủ điều kiện. Xác nhận lại với người duyệt khi họ chưa chia sẻ giờ rảnh.
+
+## K05 · Thông báo hủy ca riêng tư
+
+Thử bằng hai phiên độc lập. Chủ nhóm đặt và hủy ca. Người duyệt tải lại mục Đóng góp hoặc Giờ rảnh. Kiểm tra giờ trong Ca đã hủy, đặt lại cùng giờ rồi mở ca mới từ thông báo. Đánh dấu đã đọc và tải lại. Thông báo cũ phải biến mất và lịch mới vẫn còn.

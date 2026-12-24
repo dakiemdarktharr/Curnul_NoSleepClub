@@ -67,3 +67,67 @@
     white-space: normal;
   }
 }
+
+.ws .slot-notices {
+  background: #ffdabd;
+  color: #201c26;
+  padding: clamp(14px, 2vw, 22px);
+  border-radius: 18px;
+}
+.ws .slot-notices .slot-notice-title,
+.ws .slot-notices li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ws .slot-notices h2 {
+  margin: 0;
+  font-size: 18px;
+  color: inherit;
+}
+.ws .slot-notices ul {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  max-height: 20rem;
+  overflow: auto;
+}
+.ws .slot-notices li {
+  padding: 10px 3px;
+  justify-content: space-between;
+  border-top: 1px solid #201c2633;
+}
+.ws .slot-notices li > div {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ws .slot-notices button {
+  padding: 8px 12px;
+  font-size: 14px;
+  min-height: 36px;
+  font-weight: 600;
+  border-radius: 24px;
+  color: #201c26;
+  border: 1px solid currentColor;
+}
+.ws .slot-notices .slot-read {
+  background: #201c26;
+  color: #fff;
+}
+.ws .slot-notices .slot-replacement {
+  text-decoration: underline;
+  text-align: left;
+  border: none;
+  padding: 3px 0;
+}
+.ws .slot-notices button:focus-visible {
+  outline: 2px solid #201c26;
+  outline-offset: 1px;
+}
+.ws .slot-notices button:hover {
+  text-decoration: underline;
+}

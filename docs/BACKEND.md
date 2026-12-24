@@ -405,3 +405,7 @@ Máy chủ kiểm tra lại điều kiện ngay trong giao dịch verify. Từng
 ## K04–K05 · Điều kiện đặt ca
 
 Phiếu thiếu điều kiện xác minh không thể giữ ca, kể cả khi đặt nhiều phiếu trong cùng lượt. Nếu bất kỳ phiếu nào bị chặn, cả lượt bị hủy. Máy chủ trả DEPENDENCY_BLOCKED cho yêu cầu hợp lệ bị chặn. Khi điều kiện mất hiệu lực, ca đang giữ được giải phóng và phân công vẫn còn. Không tự đặt lại sau khi đủ điều kiện. Giờ đã từ chối vẫn được tôn trọng khi chỉnh điều kiện trên cùng phân công.
+
+## K05 · Thông báo hủy ca riêng tư
+
+Khi một lượt giữ chỗ bị hủy trước lúc kết thúc, slotNotices trả tối đa 48 thông báo mới nhất cho từng tài khoản, gồm id ngẫu nhiên và start. Không kèm tên, mã phiếu, lý do hoặc mã đặt ca. Đánh dấu đã đọc bằng dismissSlotNotice với id và thông tin phiên. Gửi lại cùng yêu cầu không làm mất thông báo mới. Thông báo tự ẩn khi hết giờ, các dòng cũ được dọn khi ghi thông báo tiếp theo.

@@ -322,3 +322,7 @@ Kiểm tra chuỗi hình thoi, hoàn tác khi ghi thất bại, bằng chứng n
 ## K04–K05 · Điều kiện đặt ca
 
 Chạy tests/slotReplies.test.ts và e2e/dependencies.spec.ts. Kiểm tra chặn cả lượt có một phiếu thiếu điều kiện, giải phóng sức chứa khi điều kiện mất hiệu lực, không phục hồi ca đã trả, giữ giờ đã từ chối trên cùng phân công và ẩn chi tiết lịch khỏi tác giả.
+
+## K05 · Thông báo hủy ca riêng tư
+
+Chạy tests/slotReplies.test.ts, tests/dr.test.ts và e2e/scope.spec.ts. Kiểm tra ca bị hủy, đổi người, đặt lại cùng giờ, đọc thông báo từ tài khoản khác, khôi phục, hết giờ và trường hợp người duyệt tự từ chối.

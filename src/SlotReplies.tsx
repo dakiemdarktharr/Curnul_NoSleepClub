@@ -1,3 +1,5 @@
+import { useEffect, useState } from "react";
+import { CalendarX2 } from "lucide-react";
 import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
 import { slotMs } from "../shared/availability";
@@ -151,6 +153,98 @@ export function SlotReply({
             </button>
           </div>
         )
+      )}
+    </section>
+  );
+}
+
+export function SlotNotices({
+  data,
+  vi,
+  busy,
+  clockOffset,
+  send,
+  open,
+}: {
+  data: WorkspaceData;
+  vi: boolean;
+  busy: boolean;
+  clockOffset: number;
+  send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
+  open: (id: string) => void;
+}) {
+  const [, tick] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const now = Date.now() + clockOffset;
+  const notices = (data.slotNotices ?? []).filter(
+    (row) => row.start + slotMs > now,
+  );
+  const expiry = Math.min(...notices.map((row) => row.start + slotMs));
+  useEffect(() => {
+    if (!Number.isFinite(expiry)) return;
+    const timer = window.setTimeout(
+      () => tick((n) => n + 1),
+      Math.max(0, expiry - Date.now() - clockOffset + 10),
+    );
+    return () => window.clearTimeout(timer);
+  }, [expiry, clockOffset]);
+  if (!notices.length) return null;
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const current = new Map(
+    data.assignedSlots?.map((row) => [row.start, row.item]),
+  );
+  const title = t("Cancelled bookings", "Ca đã hủy");
+  return (
+    <section aria-label={title} className="slot-notices">
+      <div className="slot-notice-title">
+        <CalendarX2 aria-hidden="true" size={20} />
+        <h2 aria-live="polite">
+          {title} · {notices.length}
+        </h2>
+      </div>
+      <ul>
+        {(expanded ? notices : notices.slice(0, 3)).map((row) => {
+          const replacement = current.get(row.start);
+          const when = range(row.start, vi);
+          return (
+            <li key={row.id}>
+              <div>
+                <time dateTime={new Date(row.start).toISOString()}>{when}</time>
+                {replacement && (
+                  <button
+                    type="button"
+                    className="slot-replacement"
+                    onClick={() => open(replacement)}
+                  >
+                    {t("View new booking at this time", "Xem ca mới cùng giờ")}{" "}
+                    ↗
+                  </button>
+                )}
+              </div>
+              <button
+                type="button"
+                className="slot-read"
+                disabled={busy}
+                aria-label={t("Mark as read", "Đánh dấu đã đọc") + " · " + when}
+                onClick={() => void send("dismissSlotNotice", { id: row.id })}
+              >
+                {t("Mark as read", "Đã đọc")}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {notices.length > 3 && (
+        <button
+          type="button"
+          aria-expanded={expanded}
+          className="slot-more"
+          onClick={() => setExpanded(!expanded)}
+        >
+          {expanded
+            ? t("Show fewer", "Thu gọn")
+            : t("View all", "Xem tất cả") + " · " + notices.length}
+        </button>
       )}
     </section>
   );

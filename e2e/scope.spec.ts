@@ -231,6 +231,45 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
       reviewer,
       booking: old.booking,
     })
+    await button(peer, 'Refresh').click()
+    const notices = peer.getByRole('region', { name: 'Cancelled bookings' })
+    await expect(notices.locator('time')).toHaveAttribute(
+      'datetime',
+      new Date(old.start).toISOString(),
+    )
+    await expect(notices).not.toContainText(row.title)
+    await expect(page.locator('.slot-notices')).toHaveCount(0)
+    const refreshed = await call(page, {
+      ...owner,
+      action: 'reserve',
+      reviewer,
+      id: row.id,
+      revision: row.history.length,
+      version: row.version,
+      start: old.start,
+      manualRevision: returned.availability[0].revision,
+    })
+    const replacement = refreshed.workspace.slots.find(
+      (s: { item: string }) => s.item === row.id,
+    )
+    await peer.reload()
+    await notices.getByRole('button', { name: /View new booking/ }).click()
+    await expect(peer.locator('#record-' + row.id)).toBeFocused()
+    await notices.getByRole('button', { name: /Mark as read/ }).click()
+    await expect(notices).toHaveCount(0)
+    await peer.reload()
+    await expect(button(peer, 'Refresh')).toBeVisible()
+    await expect(notices).toHaveCount(0)
+    await call(page, {
+      ...owner,
+      action: 'release',
+      reviewer,
+      id: row.id,
+      revision: row.history.length,
+      version: row.version,
+      start: old.start,
+      booking: replacement.booking,
+    })
     await button(page, 'Refresh').click()
     await button(page, 'Contributions').click()
     const card = page.getByRole('article').filter({ hasText: row.title })

@@ -49,7 +49,7 @@ import { StorageUsage } from "./StorageUsage";
 import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
-import { ReplySummary, SlotReply } from "./SlotReplies";
+import { ReplySummary, SlotReply, SlotNotices } from "./SlotReplies";
 import ReviewPlanner from "./ReviewPlanner";
 import Availability, {
   confirmManual,
@@ -481,6 +481,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             pilotWrite ||
             action === "issueStatus" ||
             action === "replySlot" ||
+            action === "dismissSlotNotice" ||
             action === "setAvailability" ||
             action === "reserve" ||
             action === "planReviews" ||
@@ -736,6 +737,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "assignReviewer",
             "planReviews",
             "replySlot",
+            "dismissSlotNotice",
             "setAvailability",
             "wallet",
             "setAuthority",
@@ -864,6 +866,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           [
             "planReviews",
             "replySlot",
+            "dismissSlotNotice",
             "reserve",
             "setAuthority",
             "setAmount",
@@ -2176,6 +2179,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </button>
                     ))}
                 </div>
+                {(panel === "items" || panel === "availability") &&
+                  !!data.slotNotices?.length && (
+                    <SlotNotices
+                      vi={vi}
+                      data={data}
+                      busy={busy}
+                      send={request}
+                      open={openRecord}
+                      clockOffset={clockOffset}
+                    />
+                  )}
                 {panel === "availability" &&
                   (data.actor.role === "reviewer" ||
                     data.actor.role === "member") && (

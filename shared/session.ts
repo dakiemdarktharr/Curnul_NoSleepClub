@@ -129,6 +129,7 @@ export interface WorkspaceData extends WorkSnapshot {
   sessions: { id: string; current: boolean; expires: number }[];
   assignedSlots?: { item: string; start: number }[];
   slotReplies?: SlotReply[];
+  slotNotices?: { id: string; start: number }[];
   declinedSlots?: { item: string; start: number }[]; // owner only
   availability?: ReviewAvailability[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
