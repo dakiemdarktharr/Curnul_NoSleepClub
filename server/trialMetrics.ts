@@ -22,6 +22,9 @@ function valid(label?: Label): label is Label {
 }
 
 const duration = (value: number) => Number.isSafeInteger(value) && value >= 0
+function exact(label: Label, gold: Label) {
+  return label.decision === gold.decision && label.clause === gold.clause
+}
 function mean(values: number[]) {
   if (!values.length) return null
   const sum = values.reduce((a, b) => a + b, 0)
@@ -75,9 +78,14 @@ export function trialScores(
       const totals: number[] = []
       const delays: number[] = []
       const waits: number[] = []
+      const manualTotals: number[] = []
+      const savings: number[] = []
+      let improved = 0
+      let regressed = 0
       const s: TrialScore = {
         method,
         split,
+        paired: null,
         total: 0,
         completed: 0,
         important: 0,
@@ -102,13 +110,26 @@ export function trialScores(
         if (c.split !== split) continue
         const gold = labels.get(c.id)
         const r = keyed.get(c.id + '/' + method)
-        if (!r || !valid(gold)) throw Error('INVALID_STATE')
+        const manual = keyed.get(c.id + '/manual')
+        if (!r || !manual || !valid(gold)) throw Error('INVALID_STATE')
+        if (method !== 'manual') {
+          const wasCorrect = exact(manual.label, gold)
+          const isCorrect = exact(r.label, gold)
+          if (isCorrect && !wasCorrect) improved++
+          if (!isCorrect && wasCorrect) regressed++
+        }
         times.push(r.elapsedMs)
         s.total++
         s.completed++
         if (r.queueMs !== null) {
           delays.push(r.queueMs)
-          totals.push(r.queueMs + r.elapsedMs)
+          const time = r.queueMs + r.elapsedMs
+          totals.push(time)
+          if (method !== 'manual' && manual.queueMs !== null) {
+            const baseline = manual.queueMs + manual.elapsedMs
+            manualTotals.push(baseline)
+            savings.push(baseline - time)
+          }
         }
         if (r.handoff) {
           s.handoffs++
@@ -137,6 +158,23 @@ export function trialScores(
       s.totalMedianMs = total.median
       s.totalP90Ms = total.p90
       s.handoffWaitMeanMs = mean(waits)
+      if (method !== 'manual') {
+        // Pair before sorting. The median saving and the reduction in the
+        // two medians can differ even in sign.
+        const baseline = distribution(manualTotals).median
+        s.paired = {
+          faster: savings.length ? savings.filter((x) => x > 0).length : null,
+          tied: savings.length ? savings.filter((x) => x === 0).length : null,
+          slower: savings.length ? savings.filter((x) => x < 0).length : null,
+          medianSavingMs: distribution(savings).median,
+          improved,
+          regressed,
+          medianReduction:
+            baseline !== null && baseline > 0 && total.median !== null
+              ? 1 - total.median / baseline
+              : null,
+        }
+      }
       return s
     }),
   )

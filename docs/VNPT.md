@@ -48,3 +48,12 @@ Mở [workspace](https://curnul.vercel.app/#workspace) và chọn **Đánh giá 
 5. So văn bản đánh dấu dòng đầu tiên thay đổi. Bộ luật chỉ đọc một số mẫu câu tiếng Việt về ngưỡng và ngoại lệ. Gặp ký tự mờ hoặc trang bị thiếu sẽ chuyển người xét. Đây là mô phỏng lỗi đầu vào, chưa xử lý ảnh hay tệp ngân hàng.
 
 Báo riêng từng phần. Mẫu số phát hiện là mọi trường hợp tham chiếu đổi quyết định, kể cả khi máy chuyển người xét. Báo động sai là ca tham chiếu giữ nguyên nhưng máy báo đổi. Ca chưa đủ căn cứ có cột riêng cho kết luận dứt khoát. Độ đúng trích dẫn là số mã điều khoản khớp chia cho số dự đoán có trích dẫn, chưa đánh giá chất lượng diễn giải. Mẫu số bằng không hiển thị gạch ngang. Thời gian chỉ tính hàm dự đoán trong một lần chạy, không đo mạng, chi phí, thời gian chờ hay năng suất con người. Chưa so sánh AI và AI kết hợp luật.
+
+## So sánh có tính giờ trên cùng hồ sơ
+
+Phần này đo lượt xử lý của người tham gia, tách riêng phép đo hàm dự đoán ở trên. Máy chủ ghép ba lượt của cùng mã hồ sơ sau khi đủ 90 quyết định. Kết quả mỗi phương pháp có hỗ trợ được so với lượt thủ công trên cùng bộ. Đúng nghĩa là khớp cả quyết định và điều khoản đã khóa. Đếm riêng hai chiều đổi đúng sai. Kết quả chỉ có số tổng hợp.
+
+- Tổng thời gian gồm chờ từ lúc mở lô đến lần nhận đầu và thời gian từ đó đến khi chốt. Mỗi hồ sơ góp một lần vào nhóm nhanh hơn, bằng nhau hoặc chậm hơn.
+- Mức giảm dùng cho mục tiêu 25% là 1 trừ tỷ số giữa trung vị tổng thời gian có hỗ trợ và trung vị thủ công. Mẫu số bằng 0 thì không tính.
+- Thời gian tiết kiệm mỗi cặp lấy trung vị của các hiệu số thủ công trừ có hỗ trợ. Hai chỉ số có thể trái dấu. Không thay thế chỉ số này cho mục tiêu 25%.
+- Lô cũ thiếu mốc mở chỉ so độ đúng ở thẻ ghép cặp. Thứ tự nhận, nhân lực và thời gian chờ ảnh hưởng tới phép đo. Đây là diễn tập trên dữ liệu công khai, chưa đủ bằng chứng kết luận tác động của AI.

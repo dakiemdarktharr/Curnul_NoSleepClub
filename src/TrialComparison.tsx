@@ -85,6 +85,80 @@ function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
           )}
         </small>
       )}
+      <section className="trial-pairs">
+        <h3>
+          {t("Same cases vs manual review", "Cùng hồ sơ so với duyệt thủ công")}
+        </h3>
+        {rows.map(({ paired: p, method, total }) => {
+          if (!p) return null;
+          const bins = [
+            [p.faster, t("Faster", "Nhanh hơn")],
+            [p.tied, t("Tied", "Bằng nhau")],
+            [p.slower, t("Slower", "Chậm hơn")],
+          ] as const;
+          return (
+            <article key={method} data-pair={method}>
+              <header>
+                <b>{methods(vi)[method]}</b>
+                <span>
+                  {total} {t("cases", "ca")}
+                </span>
+              </header>
+              {!legacy && (
+                <>
+                  <div className="pair-track" aria-hidden="true">
+                    {bins.map(([n, label]) => (
+                      <i
+                        key={label}
+                        style={{ width: ((n ?? 0) / total) * 100 + "%" }}
+                      />
+                    ))}
+                  </div>
+                  <div className="pair-key">
+                    {bins.map(([n, label]) => (
+                      <span key={label}>
+                        {label} <b>{n ?? "—"}</b>
+                      </span>
+                    ))}
+                  </div>
+                </>
+              )}
+              <dl>
+                {!legacy && (
+                  <>
+                    <dt>
+                      {t(
+                        "Median time reduction",
+                        "Mức giảm thời gian trung vị",
+                      )}
+                    </dt>
+                    <dd>
+                      {p.medianReduction == null
+                        ? "—"
+                        : number.format(100 * p.medianReduction) + "%"}
+                    </dd>
+                    <dt>
+                      {t(
+                        "Median saved per pair",
+                        "Trung vị thời gian tiết kiệm mỗi cặp",
+                      )}
+                    </dt>
+                    <dd>
+                      {p.medianSavingMs == null
+                        ? "—"
+                        : number.format(p.medianSavingMs) + " ms"}
+                    </dd>
+                  </>
+                )}
+                <dt>{t("Wrong → correct", "Sai → đúng")}</dt>
+                <dd>{p.improved}</dd>
+                <dt>{t("Correct → wrong", "Đúng → sai")}</dt>
+                <dd>{p.regressed}</dd>
+              </dl>
+            </article>
+          );
+        })}
+      </section>
       <div className="trial-scores">
         {rows.map((s) => (
           <div
@@ -177,6 +251,12 @@ function Summary({ vi, report }: Pick<Props, "vi" | "report">) {
       </div>
       <details className="trial-notes">
         <summary>{t("How to read the results", "Cách đọc kết quả")}</summary>
+        <p>
+          {t(
+            "A correct case matches both the locked decision and clause. Median reduction compares the two total-time medians and is undefined for a zero manual median. Time saved is the median of manual minus assisted time on each case. Negative values mean a slowdown.",
+            "Ca đúng phải khớp cả quyết định và điều khoản đã khóa. Mức giảm so hai trung vị tổng thời gian và không tính được nếu trung vị thủ công bằng 0. Thời gian tiết kiệm lấy trung vị của từng hiệu số thủ công trừ có hỗ trợ. Số âm nghĩa là chậm hơn.",
+          )}
+        </p>
         <p>
           {t(
             "Total time runs from batch release to the final decision. It includes the initial queue and later waits. Staffing and pickup order affect this comparison.",

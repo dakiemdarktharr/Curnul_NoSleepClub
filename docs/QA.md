@@ -268,3 +268,7 @@ Thử chuyển từ đang chia sẻ và từ tạm dừng. Kiểm tra đóng h�
 ### K05 và K06 · Người duyệt trả lời lịch hẹn
 
 Thử trong slotReplies.test.ts, dr.test.ts và scope.spec.ts. Phân biệt người giao, người nhận, tác giả và tài khoản khác. Thử trả lời từ tab cũ sau khi nhận ca, hủy rồi đặt lại cùng giờ, hết quyền, sát giờ bắt đầu, kho vượt hạn mức ghi thông thường. Sau khi từ chối A, đặt rồi hủy hoặc từ chối B và gửi lại A. Không được tạo lại A trong lượt phân công đó. Kiểm tra không còn phản hồi hoạt động sau phục hồi.
+
+### Mốc 4 · Đối chiếu theo từng hồ sơ
+
+Chạy `npx vitest run tests/pairedTrial.test.ts tests/trialMetrics.test.ts tests/trials.test.ts` và `npm run e2e -- e2e/trials.spec.ts`. Kiểm tra đủ 90 quyết định trước khi thấy số liệu. Đổi giữa 20 ca đánh giá và 10 ca phát triển. Với từng phương pháp hỗ trợ, tổng số ca nhanh hơn, bằng nhau và chậm hơn phải bằng cỡ tập đang xem. Kiểm tra ca đảo thứ tự, sai điều khoản, hai cách lấy trung vị, mẫu số bằng 0 và lô cũ thiếu mốc mở hàng đợi. Dừng lô phải ẩn báo cáo.

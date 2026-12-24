@@ -153,3 +153,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### K05 và K06 · Người duyệt trả lời lịch hẹn
 
 Đã có phản hồi trong ứng dụng cho ca có mã riêng. Phân công và giữ chỗ xảy ra ngay khi chủ nhóm đặt. Đang chờ trả lời không có nghĩa là đồng ý. Chưa có thông báo đẩy, quy tắc tự giải phóng ca không phản hồi hay xác minh danh tính thật. Cần kiểm nghiệm khả năng từ chối tự nguyện và cách xử lý khi chưa có phản hồi trong thí điểm.
+
+### Bằng chứng diễn tập mốc 4
+
+[So sánh trên cùng hồ sơ](VNPT.md) đã hỗ trợ ba phương pháp thủ công, so văn bản và luật. Phân tích riêng tốc độ và hai chiều thay đổi độ đúng trên từng tập. Còn thiếu hai nhánh VNPT, bộ kín độc lập và kết quả do nghiệp vụ xác nhận.

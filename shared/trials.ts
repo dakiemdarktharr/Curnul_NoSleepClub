@@ -11,6 +11,15 @@ export type TrialTask = Omit<Case, 'split'> & {
 export type TrialScore = {
   method: TrialMethod
   split: Case['split']
+  paired: null | {
+    faster: number | null
+    tied: number | null
+    slower: number | null
+    medianSavingMs: number | null
+    improved: number
+    regressed: number
+    medianReduction: number | null
+  }
   total: number
   completed: number
   important: number

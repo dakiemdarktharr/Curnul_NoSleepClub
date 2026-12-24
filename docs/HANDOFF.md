@@ -151,3 +151,7 @@ Dùng hai phiên độc lập. Thành viên mở Giờ rảnh, chọn ngày và 
 ### K05 và K06 · Người duyệt trả lời lịch hẹn
 
 Mở Đóng góp rồi mở Phản hồi lịch duyệt. Chọn một dòng để đi tới phiếu. Chỉ người nhận được trả lời cho chính mình. Nếu từ chối hoặc rút xác nhận, chủ nhóm tải lại rồi chọn giờ khác. Phiếu vẫn được giao cho người đó. Khi thay người cần dùng chức năng đổi phân công. Ca cũ thiếu mã riêng không có nút phản hồi, chủ nhóm có thể hủy và đặt lại.
+
+### Báo cáo so sánh SOP theo hồ sơ
+
+Trong Đánh giá SOP, mở so sánh có tính giờ. Sau khi hoàn tất cả ba lượt trên 30 hồ sơ, xem hai thẻ so với thủ công. Chọn riêng bộ đánh giá hoặc phát triển. Xem [quy ước đo](VNPT.md) trước khi đọc mức giảm. Không suy ra hiệu quả VNPT từ số đo của luật và so văn bản.

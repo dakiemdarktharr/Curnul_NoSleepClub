@@ -20,7 +20,7 @@ Sau khi khóa nhãn, 30 cặp SOP được thử thủ công, có gợi ý so v�
 ### Phạm vi vòng 2
 Mô phỏng trong trình duyệt dùng luật so hai phiên bản, thử phiếu trễ, gom 3 ticket và 5 lần sửa thành một kết quả có 4 vai trò. Tại không gian máy chủ, người duyệt độc lập kiểm tra bằng chứng và cấp quyền. Người viết tự sửa nội dung khi trình duyệt cảnh báo. Máy chủ kiểm tra lại theo quy tắc. Người đóng góp xác nhận, chọn chia sẻ hoặc rút lại. Chưa kết nối ngân hàng. K01–K08 đã duyệt, còn phải kiểm thử.
 ### Ngưỡng thử đề xuất
-Hai người nghiệp vụ gán nhãn độc lập 30 cặp tài liệu, dùng 10 cặp phát triển và giữ riêng 20 cặp theo họ tài liệu. Đảo thứ tự thử. Tính cả chờ và chuyển người. Báo số ca, trung vị, phân vị 90, lỗi nghiêm trọng và chi phí.
+Hai người nghiệp vụ gán nhãn độc lập 30 cặp tài liệu, dùng 10 cặp phát triển và giữ riêng 20 cặp theo họ tài liệu. Đảo thứ tự thử. So từng ca với cách làm thủ công, tính cả thời gian chờ và bàn giao. Đếm riêng ca từ sai thành đúng và từ đúng thành sai. Báo số ca, trung vị, phân vị 90, lỗi nghiêm trọng và chi phí.
 Mục tiêu thử gồm phát hiện ít nhất 90% thay đổi quan trọng, ít nhất 95% trích dẫn đúng, giảm 25% thời gian duyệt trung vị, không lộ dữ liệu mồi hoặc đếm trùng khi phát lại. Đây là ngưỡng pilot, chưa có số đo. Ca chuyển người được báo riêng, không tính là AI tự phát hiện.
 
 ## VI 03 · Khác biệt và thương mại
@@ -53,7 +53,7 @@ Once labels are locked, reviewers try 30 public SOP pairs manually, with text co
 ### Round two scope
 Browser simulations use rules to compare versions, test late votes and reconcile three tickets and five edits into one outcome with four roles. In the server workspace an independent reviewer checks evidence and grants permission. Authors correct flagged text before sending. The server repeats the rule checks. Contributors confirm, opt into sharing or withdraw. No live bank connection. K01–K08 are approved for testing.
 ### Proposed evaluation
-Two practitioners independently label 30 document pairs. Use ten for development and hold back twenty by document family. Counterbalance trial order. Include waiting and handoffs. Report counts, median and 90th percentile times, serious errors and cost.
+Two practitioners independently label 30 document pairs. Use ten for development and hold back twenty by document family. Counterbalance trial order. Compare each case with manual review, including waits and handoffs. Count corrections and new errors separately. Report counts, median and 90th percentile times, serious errors and cost.
 Pilot targets include at least 90% recall on material changes, 95% citation accuracy, 25% lower median review time, zero seeded disclosures and zero duplicate results on replay. These are targets. Report human escalations separately from automated detections.
 
 ## EN 03 · Competition and adoption

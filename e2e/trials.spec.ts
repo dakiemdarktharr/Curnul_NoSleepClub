@@ -218,6 +218,30 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await expect(
       mobile.getByRole('heading', { name: 'Comparison summary' }),
     ).toBeVisible()
+    const pairs = mobile.locator('[data-pair]')
+    await expect(pairs).toHaveCount(2)
+    for (const [split, size] of [
+      ['evaluation', 20],
+      ['dev', 10],
+    ] as const) {
+      if (split === 'dev') await btn(mobile, 'Development cases').click()
+      for (const score of last.scores.filter(
+        (s) => s.split === split && s.method !== 'manual',
+      )) {
+        const card = mobile.locator('[data-pair="' + score.method + '"]')
+        await expect(card).toContainText(size + ' cases')
+        const p = score.paired!
+        expect(p.improved).toBe(0)
+        expect(p.regressed).toBe(0)
+        expect(p.faster! + p.tied! + p.slower!).toBe(size)
+        await expect(card.locator('.pair-key b')).toHaveText(
+          [p.faster, p.tied, p.slower].map(String),
+        )
+        expect(
+          await card.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true)
+      }
+    }
     await mobile.getByLabel('Hourly assumption (VND)').fill('100000')
     // A late incident can retire a completed report without republishing its scores.
     const sibling = await page.context().newPage()
