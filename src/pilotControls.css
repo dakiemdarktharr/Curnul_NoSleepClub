@@ -1,0 +1,43 @@
+.ws .pilot-controls .pilot-choice,
+.pilot-review > div {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+}
+.ws .pilot-controls .pilot-choice input {
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  margin: 0;
+  accent-color: #076642;
+}
+.pilot-review {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pilot-review > div {
+  flex: 1 1 210px;
+  min-width: 0;
+  background: #ffe1c6;
+  color: #211f21;
+  padding: 14px;
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.pilot-review > div + div {
+  background: #d9efad;
+}
+.pilot-review strong {
+  font-size: 28px;
+  font-weight: 500;
+  margin-left: auto;
+  line-height: 1;
+}
+.pilot-review svg {
+  flex-shrink: 0;
+}
+.pilot-controls button {
+  white-space: normal;
+}

@@ -35,7 +35,7 @@ import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
 import RecordInsights from "./RecordInsights";
 import WorkspaceStats from "./WorkspaceStats";
-import PilotControls from "./PilotControls";
+import PilotControls, { auditLabels } from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
 import CostComparison from "./CostComparison";
@@ -147,6 +147,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [stats, setStats] = useState<ImportStats>();
   const [snapshotAt, setSnapshotAt] = useState(Date.now);
+  const [clockOffset, setClockOffset] = useState(0);
   const [data, setData] = useState<WorkspaceData | null>(null);
   const [mode, setMode] = useState<Auth>("login");
   const [panel, setPanel] = useState<Panel>("items");
@@ -366,6 +367,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       hideRecovery();
       const issuedAt = recoveryEpoch.current;
       const requestedPolicy = pilotEpoch.current;
+      const pilotWrite = action === "setPilot" || action === "pilotDecision";
       const refreshing = action === "state";
       const trialWrite = [
         "evaluateCase",
@@ -466,7 +468,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         );
         if (
           (accountMutation ||
-            action === "setPilot" ||
+            pilotWrite ||
             action === "issueStatus" ||
             action === "replySlot" ||
             action === "setAvailability" ||
@@ -556,14 +558,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             missingRecord = "FEED_CAPACITY";
             return false;
           }
-          if (current && action === "setPilot" && result.error === "CAPACITY") {
+          if (current && pilotWrite && result.error === "CAPACITY") {
             missingRecord = "PILOT_CAPACITY";
             return false;
           }
           if (
             current &&
             (result.error === "PILOT_LOCKED" ||
-              ((action === "setPilot" || "pilotRevision" in input) &&
+              (pilotWrite && result.error === "INVALID_STATE") ||
+              ((pilotWrite || "pilotRevision" in input) &&
                 (result.error === "STALE_VERSION" ||
                   result.error === "CONFLICT")))
           ) {
@@ -574,7 +577,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             missingRecord =
               result.error === "PILOT_LOCKED"
                 ? result.error
-                : action === "setPilot"
+                : pilotWrite
                   ? "PILOT_CHANGED"
                   : result.error;
             return false;
@@ -694,6 +697,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (action !== "logout") {
           const stamp = Number(res.headers.get("X-Curnul-Snapshot-At"));
+          setClockOffset(
+            Number.isSafeInteger(stamp) &&
+              stamp > 0 &&
+              stamp <= 8640000000000000
+              ? stamp - Date.now()
+              : 0,
+          );
           setSnapshotAt(
             Number.isSafeInteger(stamp) &&
               stamp > 0 &&
@@ -763,7 +773,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (action === "profile" && next) setPanel("profile");
         if ((action === "assessment" || action === "trialState") && next)
           setPanel("assessment");
-        if (action === "setPilot") channel.current?.postMessage("pilot");
+        if (pilotWrite) channel.current?.postMessage("pilot");
         if (result.wallet) {
           const a = document.createElement("a");
           a.download =
@@ -810,7 +820,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           else missingRecord = "TRIAL_UNCONFIRMED";
           return false;
         }
-        if (action === "setPilot" && current) {
+        if (pilotWrite && current) {
           channel.current?.postMessage("pilot");
           missingRecord = "PILOT_UNCONFIRMED";
           return false;
@@ -2041,6 +2051,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     )}
                   </p>
                 )}
+                {pilotLocked &&
+                  data.actor.role === "reviewer" &&
+                  data.pilotReview?.pendingUntil && (
+                    <PilotControls
+                      key={data.pilot.revision}
+                      vi={vi}
+                      pilot={data.pilot}
+                      review={data.pilotReview}
+                      clockOffset={clockOffset}
+                      deciding
+                      send={request}
+                      busy={busy}
+                    />
+                  )}
                 <div className="workspace-code">
                   {t("Workspace code", "Mã không gian")}{" "}
                   <code>{data.code}</code>
@@ -2334,8 +2358,16 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     {data.pilot && (
                       <PilotControls
                         vi={vi}
+                        key={data.pilot.revision}
                         pilot={data.pilot}
+                        review={data.pilotReview}
+                        clockOffset={clockOffset}
+                        reviewers={
+                          data.members.filter((m) => m.role === "reviewer")
+                            .length
+                        }
                         send={request}
+                        busy={busy}
                       />
                     )}
                     <section className="panel ws-box ws-stack">
@@ -2457,18 +2489,23 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         </tr>
                       </thead>
                       <tbody>
-                        {data.audit.map((e, i) => (
-                          <tr key={i}>
-                            <td>
-                              <time dateTime={e.at}>{time(e.at)}</time>
-                            </td>
-                            <td>{e.actor}</td>
-                            <td>
-                              <span>{e.action}</span>
-                            </td>
-                            <td>{e.target}</td>
-                          </tr>
-                        ))}
+                        {data.audit
+                          .map((entry) => ({
+                            ...entry,
+                            ...auditLabels(entry, vi),
+                          }))
+                          .map((e, i) => (
+                            <tr key={i}>
+                              <td>
+                                <time dateTime={e.at}>{time(e.at)}</time>
+                              </td>
+                              <td>{e.actor}</td>
+                              <td>
+                                <span>{e.action}</span>
+                              </td>
+                              <td>{e.target}</td>
+                            </tr>
+                          ))}
                       </tbody>
                     </table>
                   </section>

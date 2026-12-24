@@ -179,3 +179,7 @@ Khi còn quyền, chọn ký từng mục trong Hồ sơ và lưu tệp. Sau khi
 ## C01–C02 · Lịch cá nhân 2D và 3D
 
 Đăng nhập nhóm giả lập, mở Hồ sơ của tôi. Mặc định 2D hiển thị mọi hoạt động trong phạm vi được phép. Chế độ 3D giữ lưới ngày bên dưới để chọn cả những ô bị cột khác che. Chọn một tháng để tới ngày hoạt động cuối tháng đó, hoặc ngày đầu tháng nếu trống. Bộ lọc đã xác minh áp dụng đồng thời cho ba chỉ số, biểu đồ, lịch và chi tiết.
+
+## Mốc 5 · Duyệt mở lại chia sẻ
+
+Trong Thành viên, kiểm tra có người duyệt cấp nhóm hoặc chọn bắt buộc duyệt trước khi khóa. Kiểm tra bằng tài khoản người xem. Chủ nhóm gửi yêu cầu mở lại. Người duyệt tải lại trang, kiểm tra đúng nhóm và hạn UTC+7 rồi chọn Giữ khóa hoặc Duyệt mở khóa. Nếu chủ nhóm hủy, thay người hoặc hết hạn, cần yêu cầu mới. Sau khôi phục, mời người duyệt mới, tải lại, chỉ định và yêu cầu lại. Kiểm tra Nhật ký và cấp lại quyền xuất theo từng phiếu.

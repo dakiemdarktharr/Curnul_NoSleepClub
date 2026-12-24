@@ -377,3 +377,11 @@ node scripts/checkpoints.mjs inspect local SOURCE MIRROR_DIR
 ## J05 · Chứng nhận sau khi rời nhóm
 
 Khi tác giả chọn ký từng mục, wallet nhận portable=true. Máy chủ áp dụng cùng kiểm tra cho toàn bộ lựa chọn, ký từng mục dưới dạng curnul-receipt-v1 rồi ký cả danh sách kèm các chữ ký trong curnul-portable-v1. Thiếu khóa sẽ dừng xuất theo chế độ này. Trình đọc kiểm tra cả hai cấp trước khi cho tải riêng tên, vai trò và phiên bản. Tệp cũ và tệp chưa ký giữ nguyên khả năng đọc.
+
+## Mốc 5 · Duyệt mở lại chia sẻ
+
+Khi setPilot khóa, máy chủ chốt danh sách reviewer đang bật của nhóm. Nếu chưa có người duyệt, chủ nhóm có thể đặt requireReview=true để bắt buộc duyệt. Khi có người duyệt, máy chủ tự bật chính sách này. Khóa cũ và khóa demo không có người duyệt lúc khóa, không bật tùy chọn, vẫn cho phép chủ nhóm tự mở. Gọi khóa lặp lại không đổi chính sách.
+
+pilotDecision nhận actorId, sessionTag, revision mới nhất và decision. Chủ nhóm gửi request hoặc cancel. Người duyệt đủ quyền chọn approve để mở khóa ngay hoặc decline để giữ khóa. Sau 24 giờ kể từ lúc máy chủ nhận yêu cầu, khóa vẫn giữ nguyên và cần gửi lại. Mỗi thay đổi tăng phiên bản và ghi nhật ký. Hủy và từ chối có thể dùng dung lượng dự phòng. Phê duyệt cần dung lượng thường. Chỉ chủ nhóm và người duyệt đủ điều kiện nhận pilotReview gồm eligible và pendingUntil theo mili giây hoặc null.
+
+Khi gỡ hoặc hạ vai trò người duyệt trong danh sách, máy chủ hủy yêu cầu đang chờ. Cấp lại vai trò không phục hồi quyền duyệt của đợt này. Chỉ khi không còn ai đủ quyền, chủ nhóm dùng replace để chốt lại người duyệt đang hoạt động chưa bị loại rồi gửi yêu cầu mới. Nếu hết chỗ thêm người mới và không thể cấp quyền cho thành viên đủ điều kiện, giữ khóa và chuyển vận hành xử lý.

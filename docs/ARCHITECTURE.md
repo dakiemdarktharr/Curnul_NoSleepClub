@@ -181,3 +181,7 @@ Tác giả tùy chọn ký từng mục khi tải theo lô. Chỉ sau khi kiểm
 ## C01–C02 · Lịch cá nhân 2D và 3D
 
 Hồ sơ tính lại thống kê từ các sự kiện thuộc phiếu còn hiển thị. Mã kết quả chỉ có nghĩa trong một phản hồi. Tạo tập mã riêng cho từng ngày, từng tháng và cả năm theo nhãn ngày Việt Nam do máy chủ cấp. Giữ mọi sự kiện trong danh sách chi tiết. Không dùng dữ liệu dashboard mẫu, không lưu thêm bản sao lịch ở trình duyệt.
+
+## Mốc 5 · Duyệt mở lại chia sẻ
+
+Cột guard tùy chọn trong workspace_pilot phân biệt khóa demo cũ với khóa cần người duyệt, kể cả khi danh sách rỗng. Kiểm tra hạn, quyền và phiên bản trong giao dịch. Khôi phục giữ khóa có điều kiện, bỏ danh sách và yêu cầu cũ. Duyệt mở khóa không khôi phục quyền xuất và chia sẻ. Hai tài khoản có thể do cùng một người điều khiển, nhất là khi chủ nhóm cấp lời mời. Cần xác minh độc lập danh tính và giám sát thay người trước pilot.

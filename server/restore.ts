@@ -17,7 +17,7 @@ const known: Record<string, string> = {
   ...required,
   status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
-  workspace_pilot: 'id locked revision',
+  workspace_pilot: 'id locked revision guard?',
   account_recovery: 'uid digest expiry',
   federated_accounts: 'uid binding',
   account_totp: 'uid sealed active expires last_step session',
@@ -344,6 +344,21 @@ export async function resetForRestore(
     const at = new Date().toISOString()
     if (tables.has('federated_accounts'))
       db.exec('DELETE FROM federated_accounts')
+    // Preserve dual control, but retire the old workspace's identities and
+    // pending request. Only a new roster can review a fresh request.
+    if (
+      tables.has('workspace_pilot') &&
+      db
+        .prepare(
+          "SELECT 1 FROM pragma_table_info('workspace_pilot') WHERE name='guard'",
+        )
+        .get()
+    ) {
+      db.prepare(
+        `UPDATE workspace_pilot SET guard=?,revision=revision+1
+         WHERE guard IS NOT NULL`,
+      ).run(JSON.stringify({ roster: [], retired: [], pendingUntil: null }))
+    }
     if (tables.has('status_passes')) db.exec('DELETE FROM status_passes')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')

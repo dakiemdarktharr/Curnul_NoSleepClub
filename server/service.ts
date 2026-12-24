@@ -6,7 +6,14 @@ import {
   sessionAllowed,
   staffIdentity,
 } from "./federation.js";
-import { checkPublication, pilot, setPilot } from "./pilot.js";
+import {
+  checkPublication,
+  pilot,
+  pilotDecision,
+  pilotReview,
+  retirePilotReviewer,
+  setPilot,
+} from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { readCosts, readCostHistory, saveCosts } from "./costs.js";
@@ -237,10 +244,13 @@ function view(
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
   const recoveryExpires = recoveryExpiry(db, actor.id);
+  const policy = pilot(db);
+  const reviewState = policy.locked ? pilotReview(db, actor) : undefined;
   return {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
-    pilot: pilot(db),
+    pilot: policy,
+    ...(reviewState && { pilotReview: reviewState }),
     ...(roster
       ? { ...roster, storage: storageUsage(db) }
       : isFederated(db, actor.id)
@@ -547,8 +557,11 @@ export async function execute(
         workspace.recognition = recognition(db, user);
         return { body: { ok: true, workspace } };
       }
-      if (a === "setPilot") {
-        const change = setPilot(db, user, input);
+      if (a === "setPilot" || a === "pilotDecision") {
+        const change =
+          a === "setPilot"
+            ? setPilot(db, user, input)
+            : pilotDecision(db, user, input);
         if (change) log(db, user.name, a, JSON.stringify(change));
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
@@ -991,6 +1004,14 @@ export async function execute(
           revokeRecovery(db, id);
           removeFromProjects(db, user, id);
           if (target.role === "reviewer") {
+            const revision = retirePilotReviewer(db, id);
+            if (revision !== undefined)
+              log(
+                db,
+                user.name,
+                "pilotReviewerRemoved",
+                JSON.stringify({ revision }),
+              );
             invalidateVotes(db, id);
             invalidateTrialClaims(db, id);
             clearAssignments(db, user, id);
@@ -1094,6 +1115,8 @@ export async function execute(
       "revoke",
     ].includes(a) ||
       (a === "setPilot" && input.locked === true) ||
+      (a === "pilotDecision" &&
+        (input.decision === "cancel" || input.decision === "decline")) ||
       (a === "setAuthority" && input.limit === 0) ||
       (a === "assignReviewer" && input.reviewer === "") ||
       (a === "setProjectMember" && input.enabled === false) ||

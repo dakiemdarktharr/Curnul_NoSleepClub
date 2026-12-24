@@ -142,7 +142,7 @@ Trên hai phiên Chromium ở 375 px, thử đặt vai trò ngay lúc thêm lạ
 
 Dùng hai trình duyệt và một tab cùng hồ sơ. Hủy hộp thoại thu hồi rồi kiểm tra phiên vẫn còn. Thu hồi từng phiên, thu hồi tất cả phiên khác và đổi mật khẩu. Kiểm tra phiên bị hủy không đọc lại được dữ liệu, phản hồi state không ghi cookie, tab cùng hồ sơ thoát và mật khẩu cũ bị từ chối. Hủy lời mời trước khi tham gia, thử dùng lại và kiểm tra tài khoản đang hoạt động. Tắt trace, ảnh và video cho ca đăng nhập.
 
-Playwright dùng sáu tiến trình preview trên 127.0.0.1. Hồ sơ 3D dùng riêng cổng 43174 để không làm hết lượt đăng ký của ca thử lời mời. Bộ kiểm thử phiên chạy ở cổng 4174, khôi phục ở 4175 và TOTP ở 4176 để không dùng chung bộ đếm với các kịch bản ở 43173 và 43180. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
+Playwright dùng bảy tiến trình preview trên 127.0.0.1. Hồ sơ 3D dùng riêng cổng 43174 và duyệt mở khóa dùng 43175 để không làm hết lượt đăng ký của ca thử lời mời. Bộ kiểm thử phiên chạy ở cổng 4174, khôi phục ở 4175 và TOTP ở 4176 để không dùng chung bộ đếm với các kịch bản ở 43173 và 43180. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
 
 ## Mã khôi phục tài khoản
 
@@ -287,7 +287,7 @@ Chạy `npx vitest run tests/sourceLoss.test.ts --reporter=verbose` trên Node 2
 
 Lần chạy đơn lẻ ngày 24/12/2026 trên Windows ghi nhận 3.187 ms từ trước khi mô phỏng mất kho đến khi có thể ghi phiếu mới, gồm thời gian kiểm tra bản sao và đối chiếu. Bản dùng được bắt đầu chụp 9.537 ms trước sự cố. Khôi phục đúng 1 phiếu và nhận diện 2 phiếu thiếu so với danh mục đã biết. Các phiếu thiếu chưa được tái tạo. Không suy ra RTO hoặc RPO cam kết cho Vercel. Chưa đo thời gian con người phát hiện sự cố, cấp quyền và đối chiếu dữ liệu bên ngoài.
 
-Máy chủ Playwright dùng cổng loopback 43173, 43174, 4174, 4175, 4176 và 43180. Nếu cổng đang bận, không dùng lại máy chủ của ứng dụng khác.
+Máy chủ Playwright dùng cổng loopback 43173, 43174, 43175, 4174, 4175, 4176 và 43180. Nếu cổng đang bận, không dùng lại máy chủ của ứng dụng khác.
 
 ### Mốc 6 · Đối chiếu hai đích khi mất nguồn
 
@@ -304,3 +304,7 @@ Chạy tests/portableReceipt.test.ts, e2e/workspace.spec.ts và e2e/savedProfile
 ## C01–C02 · Lịch cá nhân 2D và 3D
 
 Chạy tests/activitySummary.test.ts với ngày nhuận, cùng kết quả qua hai tháng, dữ liệu khác năm và thay đổi phạm vi. Chạy e2e/profileTerrain.spec.ts trên nhóm cục bộ. Kiểm tra chọn ngày từ lưới phẳng khi đang ở 3D, đổi tháng, phím mũi tên, Home, End, bộ lọc, đổi năm và quay lại. Thử cả 320 px với nhãn tháng 10–12. Một kết quả lặp qua hai tháng được tính một lần trong từng tháng và một lần trong cả năm.
+
+## Mốc 5 · Duyệt mở lại chia sẻ
+
+Chạy tests/pilotDecision.test.ts, tests/statusPass.test.ts, tests/dr.test.ts và e2e/pilotDecision.spec.ts. Kiểm tra danh sách khi khóa, hết hạn đúng 24 giờ, tab cũ, hủy, từ chối, phê duyệt, mất quyền, thay người, phục hồi và quyền đã thu hồi. Dùng hai phiên tách biệt với đồng hồ người duyệt lệch hai ngày. Kiểm tra nhật ký hiển thị quyết định và phiên bản. Thử cả nhóm không có người duyệt.

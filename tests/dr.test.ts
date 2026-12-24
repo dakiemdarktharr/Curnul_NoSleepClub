@@ -935,3 +935,44 @@ it('verifies an archive offline without touching a source, publishing a workspac
   rmSync(stage)
   expect(verify('local')).toEqual(rejected)
 }, 45000)
+
+it('preserves guarded publication on recovery but retires the pending request and source reviewers', async () => {
+  const { owner, auth, backup, restore, replacement } = await setup()
+  const reviewer = await auth({
+    action: 'join',
+    name: 'Original reviewer',
+    invite: (await owner.call('invite', { role: 'reviewer' })).invite,
+  })
+  await owner.call('setPilot', { locked: true, revision: 0 })
+  await owner.call('pilotDecision', { decision: 'request', revision: 1 })
+  const pending = owner.w.pilotReview
+  expect(pending).toEqual({ eligible: 1, pendingUntil: expect.any(Number) })
+  backup()
+  const copy = await auth({
+    action: 'login',
+    code: restore(),
+    name: 'Demo owner',
+    password: replacement,
+  })
+  expect(copy.w.pilot).toEqual({ locked: true, revision: 3 })
+  expect(copy.w.pilotReview).toEqual({ eligible: 0, pendingUntil: null })
+  await expect(
+    copy.call('setPilot', { locked: false, revision: 3 }),
+  ).rejects.toThrow('FORBIDDEN')
+  const successor = await auth({
+    action: 'join',
+    name: 'Recovery reviewer',
+    invite: (await copy.call('invite', { role: 'reviewer' })).invite,
+  })
+  expect(successor.w.pilotReview).toBeUndefined()
+  await copy.call('pilotDecision', { decision: 'replace', revision: 3 })
+  await expect(
+    successor.call('pilotDecision', { decision: 'approve', revision: 4 }),
+  ).rejects.toThrow('INVALID_STATE')
+  await copy.call('pilotDecision', { decision: 'request', revision: 4 })
+  await successor.call('pilotDecision', { decision: 'approve', revision: 5 })
+  expect(successor.w.pilot).toEqual({ locked: false, revision: 6 })
+  await reviewer.call('state')
+  expect(reviewer.w.pilot).toEqual({ locked: true, revision: 2 })
+  expect(reviewer.w.pilotReview).toEqual(pending)
+}, 45000)

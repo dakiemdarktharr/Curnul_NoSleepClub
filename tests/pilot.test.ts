@@ -7,7 +7,7 @@ import { it, expect, beforeEach, afterEach } from 'vitest'
 import type { Actor } from '../shared/work'
 import { initWork, work, snapshot } from '../server/work'
 import { wallet } from '../server/wallet'
-import { pilot, setPilot } from '../server/pilot'
+import { pilot, pilotReview, setPilot } from '../server/pilot'
 import { mutateProject } from '../server/projects'
 import { activity } from '../server/activity'
 import { execute } from '../server/service'
@@ -271,3 +271,15 @@ it('checks the live session and lock before returning cached results, records on
     await rm(dir, { recursive: true, force: true })
   }
 }, 20000)
+
+it('reports the same eligible count in audit and workspace for a suspended organization account', () => {
+  db.exec(`
+    INSERT INTO accounts(id,name,role) VALUES('r','Fixture','reviewer');
+    CREATE TABLE federated_accounts(uid TEXT PRIMARY KEY, binding TEXT);
+    INSERT INTO federated_accounts VALUES('r','inactive');
+  `)
+  const change = lock()
+  expect(change).toMatchObject({ guarded: true, eligible: 0 })
+  expect(pilotReview(db, owner)).toEqual({ eligible: 0, pendingUntil: null })
+  expect(() => lock(1, false)).toThrow('FORBIDDEN')
+})

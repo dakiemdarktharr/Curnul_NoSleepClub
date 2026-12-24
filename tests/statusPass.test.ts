@@ -12,7 +12,7 @@ import {
 } from '../server/work'
 import { mutateProject } from '../server/projects'
 import { upgradeProjectScope } from '../server/projectPolicy'
-import { setPilot } from '../server/pilot'
+import { pilotDecision, setPilot } from '../server/pilot'
 
 const author: Actor = { id: 'a', name: 'Author', role: 'member' }
 const owner: Actor = { id: 'o', name: 'Owner', role: 'owner' }
@@ -233,15 +233,19 @@ it('blocks an expired source and locked pilot, even across unlock and renewed gr
   setPilot(db, owner, { locked: true, revision: 0 })
   expect(checkStatus(db, viewer, token)).toBeNull()
   expect(() => issue()).toThrow('PILOT_LOCKED')
-  setPilot(db, owner, { locked: false, revision: 1 })
-  work(db, owner, 'grant', { ...ref(), pilotRevision: 2 })
-  work(db, author, 'share', { ...ref(), pilotRevision: 2 })
+  expect(() => setPilot(db, owner, { locked: false, revision: 1 })).toThrow(
+    'FORBIDDEN',
+  )
+  pilotDecision(db, owner, { decision: 'request', revision: 1 })
+  pilotDecision(db, reviewer, { decision: 'approve', revision: 2 })
+  work(db, owner, 'grant', { ...ref(), pilotRevision: 3 })
+  work(db, author, 'share', { ...ref(), pilotRevision: 3 })
   expect(checkStatus(db, viewer, token)).toBeNull()
   expect(() => issue()).toThrow('STALE_VERSION')
-  const pass = issueStatus(db, author, { ...ref(), pilotRevision: 2 })
+  const pass = issueStatus(db, author, { ...ref(), pilotRevision: 3 })
   invalidateEvidence(db, owner, ref().id)
   expect(checkStatus(db, viewer, pass.token)).toBeNull()
-  expect(() => issueStatus(db, author, { ...ref(), pilotRevision: 2 })).toThrow(
+  expect(() => issueStatus(db, author, { ...ref(), pilotRevision: 3 })).toThrow(
     'INVALID_STATE',
   )
 })

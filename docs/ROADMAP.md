@@ -92,7 +92,7 @@ K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cù
 
 ## Mốc 5 · Điều kiện trước khi chạy song song
 
-Đã có khóa chia sẻ và tải chứng nhận theo nhóm. Chủ nhóm phải bật trước khi bắt đầu và kiểm tra bằng tài khoản người xem. Bản demo mặc định mở, chỉ cho phép dữ liệu giả lập. Cần đơn vị thí điểm, quy trình phê duyệt việc mở khóa, đối chứng thủ công và kết quả đo độc lập trước khi nghiệm thu mốc này.
+Đã có khóa chia sẻ và tải chứng nhận theo nhóm. Chủ nhóm phải bật trước khi bắt đầu và kiểm tra bằng tài khoản người xem. Bản demo mặc định mở, chỉ cho phép dữ liệu giả lập. Đã có quy trình duyệt mở khóa bằng hai tài khoản. Cần đơn vị thí điểm, xác nhận danh tính và thẩm quyền độc lập, đối chứng thủ công và kết quả đo độc lập trước khi nghiệm thu mốc này.
 
 ## Mốc 4 · Diễn tập ba phương pháp
 
@@ -173,3 +173,7 @@ J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi r�
 ## C01–C02 · Lịch cá nhân 2D và 3D
 
 Đã đưa lịch 3D vào hồ sơ có đăng nhập. Người dùng chọn ngày từ cả lưới 2D và biểu đồ 3D. Thống kê theo tháng dùng cùng quyền và bộ lọc với chi tiết. Còn cần kiểm tra với người dùng thử về cách hiểu kết quả lặp giữa các tháng. Số ngày và tháng có hoạt động không đánh giá năng suất.
+
+## Mốc 5 · Duyệt mở lại chia sẻ
+
+Đã triển khai duyệt mở lại trong 24 giờ và thay người khi không còn ai đủ quyền. Khóa có điều kiện vẫn giữ sau khôi phục. Chưa xác minh người điều khiển hai tài khoản là hai người khác nhau. Kiểm tra quy trình cấp và thay tài khoản bằng danh tính tổ chức trước pilot. Khóa demo một tài khoản không đủ cho mốc này.
