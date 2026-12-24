@@ -96,7 +96,10 @@ test('Owner can trace and clear a cycle without revealing the second contributio
       ),
     ).toBe(true)
     await expect(page.locator('.dep-summary strong')).toHaveText(['2', '0'])
-    await page.getByLabel('Go to blocked contribution').selectOption(a)
+    const picker = page.getByLabel('Go to blocked contribution')
+    await expect(picker).toHaveCSS('color', 'rgb(32, 28, 38)')
+    await expect(picker).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+    await picker.selectOption(a)
     await expect(first).toBeFocused()
     const cycle = first.locator('.dep-cycle button')
     await cycle.filter({ hasText: 'Private check B' }).first().click()
