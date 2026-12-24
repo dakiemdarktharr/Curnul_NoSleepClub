@@ -1,0 +1,84 @@
+.storage-usage {
+  font-variant-numeric: tabular-nums;
+}
+.storage-usage h2 {
+  font-size: 21px;
+}
+.su-numbers {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+.su-numbers div {
+  background: #ffd1af;
+  border-radius: 15px;
+  padding: 16px;
+  font-size: 14px;
+}
+.su-numbers div + div {
+  background: #d6caff;
+}
+.su-numbers strong {
+  display: block;
+  margin-top: 16px;
+  font-size: clamp(27px, 3.5vw, 43px);
+  font-weight: 500;
+  letter-spacing: -0.045em;
+}
+.su-strip {
+  display: flex;
+  gap: 3px;
+  height: 26px;
+  overflow: hidden;
+  border-radius: 7px;
+}
+.storage-usage {
+  --band: #ff834c;
+}
+.storage-usage :is(span, dl div):nth-child(2) {
+  --band: #ab96fa;
+}
+.storage-usage :is(span, dl div):nth-child(3) {
+  --band: #a5cd70;
+}
+.su-strip span {
+  background: var(--band);
+}
+.su-strip i {
+  display: block;
+  height: 100%;
+  background: repeating-linear-gradient(
+    120deg,
+    #25232b 0 3px,
+    transparent 3px 6px
+  );
+}
+.storage-usage dl {
+  margin: 0;
+  font-size: 14px;
+}
+.storage-usage dl div {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 7px 0;
+  border-bottom: 1px solid #dedad4;
+}
+.storage-usage dt::before {
+  content: "";
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  background: var(--band);
+  margin-right: 7px;
+  border-radius: 3px;
+}
+.storage-usage dd {
+  margin: 0;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.storage-usage summary {
+  font-size: 14px;
+  cursor: pointer;
+}

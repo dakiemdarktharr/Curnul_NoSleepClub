@@ -431,3 +431,65 @@ it("logs out a suspended session without letting a stale tab revoke a newer logi
   expect(survivor.sessions).toHaveLength(1);
   expect((await active(ownerSid)).actor.id).toBe(admin.actor.id);
 }, 15000);
+
+it("budgets existing staff sessions separately from new identities and emergency revocation", async () => {
+  const sid = await login();
+  const member = await active(sid);
+  expect(member.storage).toBeUndefined();
+  expect(admin.storage).toMatchObject({
+    ordinaryLimit: 3584 * 1024,
+    sessionLimit: 3840 * 1024,
+    limit: 4096 * 1024,
+  });
+  const pad = async (kib: number) =>
+    access(
+      workspace,
+      false,
+      async (db) => {
+        db.exec("CREATE TABLE IF NOT EXISTS padding(bytes BLOB)");
+        const bytes =
+          Number(db.prepare("PRAGMA page_size").get()!.page_size) *
+          Number(db.prepare("PRAGMA page_count").get()!.page_count);
+        db.prepare("INSERT INTO padding VALUES(zeroblob(?))").run(
+          kib * 1024 - bytes,
+        );
+      },
+      dir,
+      true,
+    );
+  await pad(3660);
+  const snapshot = await active(ownerSid);
+  expect(snapshot.storage!.bytes).toBeGreaterThan(
+    snapshot.storage!.ordinaryLimit,
+  );
+  const local = () =>
+    execute(
+      { action: "login", name: admin.actor.name, password, code: workspace },
+      "",
+      dir,
+    );
+  expect((await local()).body.ok).toBe(true);
+  expect((await active(await login())).actor.id).toBe(member.actor.id);
+  await expect(login(second.sub)).rejects.toThrow("CAPACITY");
+  await expect(
+    manage("setRole", { id: member.actor.id, role: "reviewer" }),
+  ).rejects.toThrow("CAPACITY");
+  expect((await active(sid)).actor.role).toBe("member");
+  await pad(3920);
+  const before = await active(ownerSid);
+  await expect(login()).rejects.toThrow("CAPACITY");
+  await expect(local()).rejects.toThrow("CAPACITY");
+  expect((await active(ownerSid)).sessions).toEqual(before.sessions);
+  expect((await active(sid)).sessions).toHaveLength(2);
+  await manage("revokeOthers", {});
+  await manage("setRole", { id: member.actor.id, role: "viewer" });
+  const after = await active(ownerSid);
+  expect(after.sessions).toHaveLength(1);
+  expect(after.members.find((m) => m.id === member.actor.id)?.role).toBe(
+    "viewer",
+  );
+  expect(await state(sid)).toBeNull();
+  await manage("revokeOthers", {});
+  await manage("revokeInvites", {});
+  expect((await active(ownerSid)).audit).toEqual(after.audit);
+}, 30000);

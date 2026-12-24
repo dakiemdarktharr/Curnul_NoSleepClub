@@ -61,7 +61,7 @@ import {
 } from "./reservations.js";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
-import { access } from "./storage.js";
+import { access, storageUsage } from "./storage.js";
 import { initWork, snapshot, work, unpublishDeparting } from "./work.js";
 import { analyzeVnptSample, vnptConfigured } from "./vnpt.js";
 import type { Actor } from "../shared/work.js";
@@ -163,18 +163,21 @@ export async function federatedLogin(
   dir?: string,
 ): Promise<string> {
   const { workspace } = staffIdentity(issuer, clientId, sub);
+  let existing = false;
   return access(
     workspace,
     false,
     async (db) => {
       const pinned = staffIdentity(issuer, clientId, sub);
       if (pinned.workspace !== workspace) throw Error("FORBIDDEN");
-      const uid = provisionStaff(db, pinned);
-      const sid = newSession(db, workspace, uid);
+      const account = provisionStaff(db, pinned);
+      existing = account.existing;
+      const sid = newSession(db, workspace, account.uid);
       log(db, "staff", "federatedLogin", "");
       return sid;
     },
     dir,
+    () => (existing ? "session" : false),
   ).catch((error) => {
     if (error instanceof Error && error.message === "INVALID_LOGIN")
       throw Error("FORBIDDEN");
@@ -220,7 +223,7 @@ function view(
     sessions: sessions(db, actor.id, hash(sid)),
     pilot: pilot(db),
     ...(admin
-      ? { federatedIds: federatedIds(db) }
+      ? { federatedIds: federatedIds(db), storage: storageUsage(db) }
       : isFederated(db, actor.id)
         ? { federated: true }
         : {}),
@@ -324,6 +327,7 @@ export async function execute(
     // The workspace queue and connection are released while the provider runs.
     fetched = await fetchFeeds(release);
   }
+  let demotion = false;
   const result = await access<Result>(
     code,
     a === "register",
@@ -555,18 +559,22 @@ export async function execute(
         if (user.role !== "owner") fail("FORBIDDEN");
         db.prepare("DELETE FROM invites WHERE expiry<=?").run(now);
         const removed = db.prepare("DELETE FROM invites").run().changes;
-        log(db, user.name, a, String(removed));
+        const usage = storageUsage(db);
+        if (removed || usage.bytes < usage.ordinaryLimit)
+          log(db, user.name, a, String(removed));
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
       if (a === "revokeSession" || a === "revokeOthers") {
+        let removed = true;
         if (a === "revokeSession")
           revokeSession(db, user.id, hash(cookie), input.id);
         else
-          db.prepare("DELETE FROM sessions WHERE uid=? AND digest<>?").run(
-            user.id,
-            hash(cookie),
-          );
-        log(db, user.name, a, "");
+          removed = !!db
+            .prepare("DELETE FROM sessions WHERE uid=? AND digest<>?")
+            .run(user.id, hash(cookie)).changes;
+        const usage = storageUsage(db);
+        if (removed || usage.bytes < usage.ordinaryLimit)
+          log(db, user.name, a, "");
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
       if (
@@ -715,6 +723,15 @@ export async function execute(
       ) {
         if (user.role !== "owner") fail("FORBIDDEN");
         if (a === "createProject") upgradeProjectScope(db);
+        if (a === "setProjectRole") {
+          const previous = projects(db, user).find(
+            (p) => p.id === input.projectId,
+          )?.memberRoles?.[String(input.uid)];
+          demotion =
+            (previous === "reviewer" && input.role === "member") ||
+            ((previous === "reviewer" || previous === "member") &&
+              input.role === "viewer");
+        }
         const id = mutateProject(db, user, input);
         log(
           db,
@@ -833,6 +850,10 @@ export async function execute(
             .get(id);
           if (!target) return fail("FORBIDDEN");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          demotion =
+            a === "setRole" &&
+            (role === "viewer" ||
+              (role === "member" && target.role === "reviewer"));
           if (a === "remove") removeTotp(db, id);
           else clearPending(db, id);
           revokeRecovery(db, id);
@@ -934,10 +955,8 @@ export async function execute(
       "cancelNomination",
       "declineNomination",
       "unlink",
-      "login",
       "release",
       "remove",
-      "setRole",
       "withdraw",
       "unshare",
       "revoke",
@@ -946,10 +965,13 @@ export async function execute(
       (a === "setAuthority" && input.limit === 0) ||
       (a === "assignReviewer" && input.reviewer === "") ||
       (a === "setProjectMember" && input.enabled === false) ||
-      (a === "setProjectRole" &&
-        (input.role === "viewer" || input.role === "member")) ||
-      ((outcome: Result) =>
-        outcome.body.ok && !!outcome.body.workspace?.trial?.stopped),
+      ((outcome: Result) => {
+        if (a === "login") return outcome.body.ok ? "session" : true;
+        return (
+          demotion ||
+          (outcome.body.ok && !!outcome.body.workspace?.trial?.stopped)
+        );
+      }),
     (a === "create" &&
       typeof input.requestId === "string" &&
       input.requestId.length > 0) ||
@@ -958,6 +980,8 @@ export async function execute(
       a === "saveCosts" ||
       a === "stopTrials" ||
       a === "submitTrial" ||
+      (a === "setPilot" && input.locked === true) ||
+      ["withdraw", "unshare", "revoke"].includes(a) ||
       a === "logout",
   ).catch((e) => {
     if (e instanceof Error && e.message === "INVALID_LOGIN" && a === "recover")

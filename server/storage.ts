@@ -13,6 +13,21 @@ import {
 
 const telemetry = channel("curnul.storage");
 const limit = 4 * 1024 * 1024;
+const ordinaryLimit = limit - 512 * 1024;
+const sessionLimit = limit - 256 * 1024;
+// Only an explicit remote conditional-write rejection qualifies for a client replay.
+export class RejectedWrite extends Error {
+  constructor() {
+    super("CONFLICT");
+  }
+}
+type Budget = boolean | "session";
+export function storageUsage(db: DatabaseSync) {
+  const bytes =
+    Number(db.prepare("PRAGMA page_count").get()!.page_count) *
+    Number(db.prepare("PRAGMA page_size").get()!.page_size);
+  return { bytes, ordinaryLimit, sessionLimit, limit };
+}
 type Operation<T> = (db: DatabaseSync) => Promise<T>;
 // A workspace has its own SQLite file. Only publish a committed snapshot after
 // the callback succeeds; if another writer won the race, discard our result.
@@ -21,7 +36,7 @@ export async function access<T>(
   create: boolean,
   task: Operation<T>,
   localDir?: string,
-  reserveAccess: boolean | ((result: T) => boolean) = false,
+  reserveAccess: Budget | ((result: T) => Budget) = false,
   replaySafe = false,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
@@ -58,8 +73,11 @@ export async function access<T>(
             create ||
             attempt >= 3 ||
             performance.now() - start > 21000
-          )
+          ) {
+            if (!discardedRead && replaySafe && !create)
+              throw new RejectedWrite();
             throw Error("CONFLICT");
+          }
           if (telemetry.hasSubscribers)
             telemetry.publish({ type: "retry", attempt: attempt + 1 });
           await new Promise((resolve) =>
@@ -79,7 +97,7 @@ async function once<T>(
   create: boolean,
   task: Operation<T>,
   localDir: string | undefined,
-  reserveAccess: boolean | ((result: T) => boolean),
+  reserveAccess: Budget | ((result: T) => Budget),
   signal: AbortSignal,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
@@ -150,13 +168,9 @@ async function once<T>(
         : reserveAccess;
     const dirty =
       create || Number(db.prepare("SELECT total_changes() AS n").get()?.n) > 0;
-    if (
-      dirty &&
-      Number(db.prepare("PRAGMA page_count").get()?.page_count) *
-        Number(db.prepare("PRAGMA page_size").get()?.page_size) >
-        (reserve ? limit : limit - 512 * 1024)
-    )
-      throw Error("CAPACITY");
+    const ceiling =
+      reserve === "session" ? sessionLimit : reserve ? limit : ordinaryLimit;
+    if (dirty && storageUsage(db).bytes > ceiling) throw Error("CAPACITY");
     signal.throwIfAborted();
     db.exec("COMMIT");
     db.close();

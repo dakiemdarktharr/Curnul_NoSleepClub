@@ -125,3 +125,7 @@ Mốc 5 đã có thống kê nhận ghi công theo phiếu trong Kết quả xé
 ### Mốc 3 · Đồng bộ bốn trang
 
 Mốc 3 đã có bài thử độc lập cho lỗi ở trang cuối của hai nguồn mẫu đọc từ GitHub. Giữ đủ các lệnh rút khi nhập thẳng bản 4. Để nghiệm thu nguồn thực, cần hợp đồng về con trỏ phân trang, thời hạn hiệu lực ảnh chụp, quyền đọc, xử lý thay đổi giữa các trang và đối chiếu mã với bên cấp nguồn. Chưa kết nối hệ thống doanh nghiệp.
+
+### Mốc 6 · Đối chiếu ghi đồng thời
+
+Hai lượt đo cục bộ với 10 nhóm, mỗi nhóm 20 phiên, 5 vòng đã đối chiếu đủ 950 phiếu mỗi lượt. Xem [phương pháp và số liệu](QA.md). Chủ nhóm có cảnh báo dung lượng từ 3 MiB. Chưa có bằng chứng về độ trễ hoặc tải kéo dài trên nhiều máy thật. Phải đo lại trên môi trường được cấp phép, kiểm tra ảnh hưởng đến đăng nhập, thu hồi quyền và khả năng phục hồi trước khi mở thêm nhóm.

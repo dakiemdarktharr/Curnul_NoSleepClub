@@ -88,6 +88,14 @@ test('Server workspace: private invitation, independent review, sharing and cros
       .selectOption('DEMO-T-002')
     await fit(page)
     await button(page, 'Members').click()
+    await expect(
+      page.getByRole('heading', { name: 'Workspace storage' }),
+    ).toBeVisible()
+    await expect(page.locator('.storage-usage dd')).toHaveText([
+      '3,584 KiB',
+      '256 KiB',
+      '256 KiB',
+    ])
     await button(page, 'Create invitation').click()
     const invitation = page.locator('section code')
     await expect(invitation).toBeVisible()
@@ -112,8 +120,25 @@ test('Server workspace: private invitation, independent review, sharing and cros
     await expect(
       sibling.getByRole('table', { name: 'Matching records' }),
     ).toHaveCount(0)
+    const attempts: string[] = []
+    await member.route('**/api/workspace', async (route) => {
+      const req = route.request()
+      if (req.postDataJSON()?.action !== 'create') return route.continue()
+      attempts.push(req.postData()!)
+      if (attempts.length === 1)
+        return route.fulfill({
+          status: 409,
+          headers: { 'X-Curnul-Write': 'rejected' },
+          json: { ok: false, error: 'CONFLICT' },
+        })
+      return route.continue()
+    })
     await button(member, 'Submit for review').click()
     await expect(member.getByRole('article')).toContainText(title)
+    expect(attempts).toHaveLength(2)
+    expect(attempts[1] === attempts[0]).toBe(true)
+    expect(!!JSON.parse(attempts[0]).requestId).toBe(true)
+    await member.unroute('**/api/workspace')
     await expect(button(member, 'Verify role')).toHaveCount(0)
     await expect(button(sibling, 'Open ' + title)).toBeVisible()
     await sibling.close()

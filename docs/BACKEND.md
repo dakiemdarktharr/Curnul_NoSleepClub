@@ -84,7 +84,7 @@ API dùng `nominate` với `uid`, `linkId`, `role`, `title`. Gửi mã đề c�
 
 ## Tranh chấp ghi và khôi phục
 
-Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử lại tối đa ba lần đối với tạo phiếu có mã yêu cầu, nhập nguồn mẫu và đăng xuất. Mỗi lần đều tải lại bản chụp và kiểm tra lại quyền. Máy chủ dừng lên lịch thử tiếp nếu phát hiện xung đột sau 21 giây kể từ lúc vào hàng đợi. Mỗi lượt truy cập kho có ngân sách 24 giây gồm cả thời gian chờ. Lệnh vẫn có thể trả 409. Khi đó tải lại và đối chiếu trước khi gửi lại. Lỗi mạng không rõ kết quả ghi không được thử lại tự động ở tầng lưu trữ.
+Nếu Vercel Blob từ chối ghi có điều kiện, máy chủ có thể thử lại tối đa ba lần đối với tạo phiếu có mã yêu cầu, sync, import, saveCosts, stopTrials, submitTrial, đăng xuất, bật khóa pilot, rút ghi công, ngừng chia sẻ và thu hồi quyền xuất. Mỗi lần đều tải lại bản chụp và kiểm tra lại quyền. Máy chủ dừng lên lịch thử tiếp nếu phát hiện xung đột sau 21 giây kể từ lúc vào hàng đợi. Mỗi lượt truy cập kho có ngân sách 24 giây gồm cả thời gian chờ. Lệnh vẫn có thể trả 409. Khi đó tải lại và đối chiếu trước khi gửi lại. Lỗi mạng không rõ kết quả ghi không được thử lại tự động ở tầng lưu trữ.
 
 Chạy `npx vitest run tests/service.test.ts` để diễn tập ngoại tuyến bằng dữ liệu giả. Hàm `archive` chỉ nhận tệp mới có mã nhóm khớp trong bảng meta. Nhóm cũ vẫn đăng nhập được, chưa hỗ trợ lưu trữ ngoại tuyến nếu thiếu mã. Kiểm tra tổng kiểm giúp phát hiện hư hỏng ngẫu nhiên, không chứng thực nguồn. Chỉ dùng tệp nội bộ đáng tin trong thư mục riêng.
 
@@ -300,3 +300,11 @@ Chỉ chủ nhóm gọi reviewReport nhận recognition theo bốn vai trò. M�
 ### Mốc 3 · Đồng bộ bốn trang
 
 Bản 4 tải song song hai trang ticket và hai trang SOP trong cùng hạn 7 giây. Mỗi trang có 12 dòng. Kiểm tra độ dài byte và SHA-256 đã ghim cho từng đường dẫn, đúng nguồn và mã duy nhất trong mỗi nguồn. Mỗi trang vẫn qua bộ kiểm tra tệp nhập tay. Lỗi mạng hoặc sai trang trả FEED_UNAVAILABLE. Xung đột cùng phiên bản hoặc vượt 200 mã nhập ngoài mẫu tích hợp sẽ hủy toàn bộ giao dịch. Lần thử lại tải đủ bốn trang. Không lưu trang tạm, không tự tiếp tục từ điểm ngắt.
+
+### Mốc 6 · Ghi đồng thời và dự phòng dung lượng
+
+Chủ nhóm nhận storage trong workspace gồm bytes (số trang SQLite nhân kích thước trang), ordinaryLimit, sessionLimit và limit theo byte. Giao diện Thành viên cảnh báo từ 3 MiB. Dung lượng đã cấp phát có thể chứa trang dùng lại. Không suy ra số phiếu còn có thể tạo hoặc khả năng khôi phục từ số byte.
+
+Ghi thường, nâng quyền và cấp tài khoản mới dùng tối đa 3.584 KiB. Phiên đăng nhập thành công của tài khoản sẵn có, kể cả qua OIDC, được phép đến 3.840 KiB. Trên ngưỡng này, đăng nhập mới có thể thất bại. Phần cuối đến 4.096 KiB dành cho các thao tác bảo vệ, gồm ghi nhận đăng nhập sai, hạ quyền, thu hồi, đăng xuất và khóa pilot. Tại ngưỡng ghi thường, thu hồi hàng loạt không có phiên khác hoặc lời mời còn hiệu lực không tạo thêm nhật ký rỗng. Hết chỗ vẫn có thể khiến thu hồi thất bại. Đọc lại trạng thái trước khi xác nhận.
+
+API chỉ trả X-Curnul-Write với giá trị rejected cho yêu cầu create có requestId khi kho từ chối ghi có điều kiện sau các lần thử nội bộ. Trình duyệt chỉ thử lại nếu nhận đúng dấu này cùng HTTP 409, còn cùng phiên và cùng màn hình. Tối đa ba lần trong hạn 30 giây tính từ lần đầu, giữ nguyên thân yêu cầu. Không tự thử lại khi thiếu phản hồi, gặp lỗi nghiệp vụ, 5xx hoặc yêu cầu duyệt.

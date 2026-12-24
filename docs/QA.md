@@ -219,3 +219,26 @@ Chạy tests/feeds.test.ts và tests/feedSync.test.ts. Kiểm tra thứ tự ng�
 ### K03 · Phiên bản danh sách ứng viên
 
 Chọn Hai phiên bản danh sách trong bài thử sức chứa. Trang 1 có 100 người, trang 2 có người duy nhất đủ quyền từ bản cũ. Dù nhận đủ 101 mã, hệ thống phải dừng trước khi tìm phương án. Kiểm tra cả khi đảo thứ tự, khi hai trang cùng cũ và khi trang đầu thiếu một người nhưng trang sau thừa một người. Chọn Hai bước nối tiếp trên một phiên bản hợp lệ để kiểm tra phục hồi. Đây là mô phỏng riêng, chưa nhận lịch thật từ nhà cung cấp.
+
+### Mốc 6 · Ghi đồng thời và dự phòng dung lượng
+
+Chạy tests/replicas.test.ts cho tám tình huống có rào đồng bộ trước ghi. Hai máy chủ mô phỏng phải cùng gửi một ETag, chỉ một lần ghi được chấp nhận trên phiên bản đó. Kiểm tra không nhân đôi khi phát lại, không tự duyệt lại quyết định cũ, không ghi sau khi mất quyền, không rút theo lịch sử cũ và không bật khóa theo phiên bản cũ. tests/transport.test.ts và e2e/workspace.spec.ts kiểm tra tín hiệu 409, hạn thử lại và giữ mã yêu cầu. tests/federation.test.ts cùng tests/pilotCapacity.test.ts kiểm tra hạn mức theo tài khoản và bảo vệ thao tác khẩn cấp.
+
+Chạy riêng bằng PowerShell trên Node 24, không đặt khóa thật. Mỗi nhóm có một chủ nhóm kiểm kê và 19 thành viên ghi. Năm vòng, mỗi vòng có ba đợt tạo, gửi lại cùng mã ở bản dịch vụ kia và đọc. Kết thúc phải có đúng một phiếu theo từng cặp tác giả và vòng. Kiểm tra cả người xem, lịch sử một sự kiện và phạm vi dữ liệu. Đo từ lời gọi dịch vụ, loại trừ tạo tài khoản và kiểm kê cuối. Bài thử chỉ mô phỏng gửi lại sau từ chối ghi, không chạy qua HTTP.
+
+```powershell
+$env:CURNUL_BENCH_REPLICAS='1'
+$env:CURNUL_BENCH_GROUPS='10'
+$env:CURNUL_BENCH_WRITERS='19'
+$env:CURNUL_BENCH_ROUNDS='5'
+npm run load:replicas
+```
+
+[Hai lượt đo cục bộ ngày 24/12/2026](../bench/replicas-results.json) dùng Node 24.22.3 trên Windows. Mỗi lượt có 2.850 thao tác, đúng 95 phiếu mỗi nhóm sau 5 vòng và không có lỗi cuối. Lượt đầu trình đo thử lại khi gặp CONFLICT chung. Lượt sau chỉ thử lại khi kho từ chối ghi có điều kiện. Các tiến trình khác và mức tranh chấp không được cố định. Không dùng chênh lệch thời gian để kết luận cơ chế mới nhanh hơn.
+
+| Lượt | Ghi bị từ chối | Thử lại trong dịch vụ | Thử lại ở trình đo | p50 tổng (ms) | p90 tổng (ms) | p90 chờ (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ban đầu | 267 | 258 | 9 | 1148,09 | 3337,36 | 2907,24 |
+| Chỉ khi kho từ chối | 175 | 175 | 0 | 410,48 | 1219,96 | 1097,34 |
+
+Hàng đợi là điểm cần đo thêm. Các phân vị thuộc các phân phối riêng. Ở lượt sau, máy chủ giải quyết hết xung đột nên đường gửi lại trên trình duyệt được kiểm thử riêng bằng phản hồi 409 mô phỏng. Chưa thử kéo dài hoặc đo dịch vụ Blob thật.

@@ -1,3 +1,4 @@
+import { sendWorkspace } from "./sendWorkspace";
 import { BlockedCredential, PrivacyField, safeToSend } from "./Privacy";
 import { privacyFindings } from "../shared/privacy";
 import {
@@ -37,6 +38,7 @@ import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
 import CostComparison from "./CostComparison";
+import { StorageUsage } from "./StorageUsage";
 import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
@@ -439,19 +441,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           if (retry.current?.body !== body)
             retry.current = { body, id: crypto.randomUUID() };
         }
-        const res = await fetch("/api/workspace", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json" },
-          cache: "no-store",
-          body: JSON.stringify({
-            ...payload,
-            requestId: workAction ? retry.current?.id : undefined,
-          }),
-          signal: AbortSignal.timeout(
-            action === "analyze" || action === "pullFeeds" ? 60000 : 30000,
-          ),
-        });
+        const res = await sendWorkspace(
+          { ...payload, requestId: workAction ? retry.current?.id : undefined },
+          () =>
+            mounted.current &&
+            !stale.current &&
+            location.hash === "#workspace" &&
+            identity.current === current &&
+            current !== null,
+        );
         if (
           (accountMutation || action === "setPilot" || trialWrite) &&
           res.status >= 500
@@ -463,7 +461,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           clear();
           return false;
         }
-        if (workAction) retry.current = null;
+        if (workAction && res.status < 500) retry.current = null;
         const sourceOutage = !result.ok && result.error === "FEED_UNAVAILABLE";
         if (
           action === "pullFeeds" &&
@@ -1894,6 +1892,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   {data.actor.name} · {roles[data.actor.role]} ·{" "}
                   {t("Synthetic data only", "Chỉ dùng dữ liệu giả")}
                 </p>
+                {owner && data.storage && (
+                  <StorageUsage vi={vi} usage={data.storage} compact />
+                )}
                 {pilotLocked && (
                   <p className="ws-hint" role="status" data-pilot="">
                     {t(
@@ -2131,6 +2132,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "members" && (
                   <>
+                    {data.storage && (
+                      <StorageUsage vi={vi} usage={data.storage} />
+                    )}
                     {data.pilot && (
                       <PilotControls
                         vi={vi}

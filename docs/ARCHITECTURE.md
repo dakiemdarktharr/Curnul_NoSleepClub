@@ -143,3 +143,7 @@ Mỗi phiếu verified hiện hành đóng góp một lần vào mẫu số củ
 ### Mốc 3 · Đồng bộ bốn trang
 
 Tách tải mạng khỏi giao dịch ghi. Kiểm tra lại phiên, quyền, số mã và phiên bản hộp thư sau khi tải xong. Dù kết quả đến lệch thứ tự, xử lý ticket 1, 2 rồi SOP 1, 2. Đối soát đề cử một lần sau bốn trang. Mỗi lần nhập thành công ghi một nhật ký tổng hợp theo nguồn, kể cả lần phát lại không đổi nội dung. Bản 4 là tập cố định, không mô phỏng con trỏ động của nhà cung cấp.
+
+### Mốc 6 · Ghi đồng thời và dự phòng dung lượng
+
+Hai tiến trình có thể đọc cùng phiên bản Blob. Hàng đợi cục bộ không khóa được tiến trình kia. Sau khi kho từ chối ghi theo ETag, máy chủ bỏ bản SQLite tạm và mở lại dữ liệu mới, kiểm tra phiên, quyền và phiên bản trước khi ghi lại các thao tác được phép. Giao dịch không thể phát lại dừng ở 409. Mất xác nhận từ kho là trạng thái chưa rõ. Bài đo hai bản dịch vụ dùng chung một tiến trình, hai bộ mô-đun độc lập và kho trong bộ nhớ, chưa đo mạng, thời gian khởi động hàm hoặc mức phí Vercel.

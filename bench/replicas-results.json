@@ -1,0 +1,306 @@
+{
+  "dateLocal": "2026-12-24",
+  "node": "24.22.3",
+  "os": "Windows",
+  "backend": "two module graphs, shared in-memory blob, real SQLite, no network",
+  "initialBroadConflictRetry": {
+    "benchmark": "synthetic-replica-cas",
+    "groups": 10,
+    "writers": 19,
+    "rounds": 5,
+    "replicas": 2,
+    "retryLimit": 3,
+    "wallMs": 44249,
+    "logicalOpsPerSec": 64,
+    "latencyMs": {
+      "n": 2850,
+      "p50": 1148.09,
+      "p90": 3337.36,
+      "max": 6238.04
+    },
+    "byActionMs": {
+      "create": {
+        "n": 950,
+        "p50": 1778,
+        "p90": 4119.93,
+        "max": 5346.01
+      },
+      "replay": {
+        "n": 950,
+        "p50": 816.1,
+        "p90": 2390.49,
+        "max": 3248.79
+      },
+      "state": {
+        "n": 950,
+        "p50": 1121.75,
+        "p90": 3022.04,
+        "max": 6238.04
+      }
+    },
+    "waitMs": {
+      "n": 2859,
+      "p50": 928.84,
+      "p90": 2907.24,
+      "max": 5885.25
+    },
+    "maxAhead": 9,
+    "internalRetries": 258,
+    "casFailures": 267,
+    "conflicts": 9,
+    "clientRetries": 9,
+    "errors": 0,
+    "outcomes": [
+      {
+        "group": 1,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 1,
+        "clientRetries": 1,
+        "casFailures": 29,
+        "bytes": 217088
+      },
+      {
+        "group": 2,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 27,
+        "bytes": 217088
+      },
+      {
+        "group": 3,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 1,
+        "clientRetries": 1,
+        "casFailures": 23,
+        "bytes": 217088
+      },
+      {
+        "group": 4,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 25,
+        "bytes": 217088
+      },
+      {
+        "group": 5,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 27,
+        "bytes": 217088
+      },
+      {
+        "group": 6,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 3,
+        "clientRetries": 3,
+        "casFailures": 28,
+        "bytes": 217088
+      },
+      {
+        "group": 7,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 31,
+        "bytes": 217088
+      },
+      {
+        "group": 8,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 2,
+        "clientRetries": 2,
+        "casFailures": 23,
+        "bytes": 217088
+      },
+      {
+        "group": 9,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 2,
+        "clientRetries": 2,
+        "casFailures": 26,
+        "bytes": 217088
+      },
+      {
+        "group": 10,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 28,
+        "bytes": 217088
+      }
+    ]
+  },
+  "restrictedRetry": {
+    "benchmark": "synthetic-replica-cas",
+    "groups": 10,
+    "writers": 19,
+    "rounds": 5,
+    "replicas": 2,
+    "retryLimit": 3,
+    "wallMs": 15430,
+    "logicalOpsPerSec": 185,
+    "latencyMs": {
+      "n": 2850,
+      "p50": 410.48,
+      "p90": 1219.96,
+      "max": 2244.39
+    },
+    "byActionMs": {
+      "create": {
+        "n": 950,
+        "p50": 923.28,
+        "p90": 1562.72,
+        "max": 2244.39
+      },
+      "replay": {
+        "n": 950,
+        "p50": 305.51,
+        "p90": 548,
+        "max": 793.21
+      },
+      "state": {
+        "n": 950,
+        "p50": 315.23,
+        "p90": 564.63,
+        "max": 892.01
+      }
+    },
+    "waitMs": {
+      "n": 2850,
+      "p50": 321.68,
+      "p90": 1097.34,
+      "max": 2234.23
+    },
+    "maxAhead": 9,
+    "internalRetries": 175,
+    "casFailures": 175,
+    "conflicts": 0,
+    "clientRetries": 0,
+    "errors": 0,
+    "outcomes": [
+      {
+        "group": 1,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 18,
+        "bytes": 217088
+      },
+      {
+        "group": 2,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 17,
+        "bytes": 217088
+      },
+      {
+        "group": 3,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 15,
+        "bytes": 217088
+      },
+      {
+        "group": 4,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 19,
+        "bytes": 217088
+      },
+      {
+        "group": 5,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 17,
+        "bytes": 217088
+      },
+      {
+        "group": 6,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 16,
+        "bytes": 217088
+      },
+      {
+        "group": 7,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 20,
+        "bytes": 217088
+      },
+      {
+        "group": 8,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 15,
+        "bytes": 217088
+      },
+      {
+        "group": 9,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 18,
+        "bytes": 217088
+      },
+      {
+        "group": 10,
+        "records": 95,
+        "verified": true,
+        "errors": 0,
+        "conflicts": 0,
+        "clientRetries": 0,
+        "casFailures": 20,
+        "bytes": 217088
+      }
+    ]
+  }
+}

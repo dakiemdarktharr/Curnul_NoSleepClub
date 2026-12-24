@@ -119,7 +119,7 @@ export function provisionStaff(
       !["member", "reviewer", "viewer"].includes(String(known.role))
     )
       throw Error("FORBIDDEN");
-    return String(known.uid);
+    return { uid: String(known.uid), existing: true };
   }
   const name = identity.name.normalize("NFC").trim();
   if (
@@ -149,5 +149,5 @@ export function provisionStaff(
     id,
     identity.binding,
   );
-  return id;
+  return { uid: id, existing: false };
 }

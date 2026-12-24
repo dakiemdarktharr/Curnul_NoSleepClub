@@ -1,4 +1,5 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { RejectedWrite } from "../server/storage.js";
 import { execute, lifetime } from "../server/service.js";
 const status: Record<string, number> = {
   INVALID_INPUT: 400,
@@ -102,8 +103,13 @@ export default async function handler(
     ?.split(/;\s*/)
     .find((s) => s.startsWith(key + "="))
     ?.slice(key.length + 1);
+  let retryableCreate = false;
   try {
     const input = await read(req);
+    retryableCreate =
+      input.action === "create" &&
+      typeof input.requestId === "string" &&
+      !!input.requestId;
     checkBurst(req, input.action);
     const result = await execute(input, cookie);
     // A delayed state read for a revoked session can arrive after another tab
@@ -123,6 +129,8 @@ export default async function handler(
       res.setHeader("X-Curnul-Snapshot-At", String(Date.now()));
     send(result.body.ok ? 200 : status[result.body.error] || 400, result.body);
   } catch (e) {
+    if (retryableCreate && e instanceof RejectedWrite)
+      res.setHeader("X-Curnul-Write", "rejected");
     const message = e instanceof Error ? e.message : "";
     const error =
       e instanceof SyntaxError

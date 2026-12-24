@@ -13,6 +13,12 @@ export type ActivityEvent = {
 };
 export interface WorkspaceData extends WorkSnapshot {
   pilot: { locked: boolean; revision: number };
+  storage?: {
+    bytes: number;
+    ordinaryLimit: number;
+    sessionLimit: number;
+    limit: number;
+  };
   feedSync?: {
     release: 1 | 2 | 3 | 4;
     at: string;
