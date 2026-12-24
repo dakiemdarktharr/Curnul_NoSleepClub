@@ -342,3 +342,19 @@ Xem [quy trình vận hành](VNPT.md). `evaluateCase` chỉ nhận ràng buộc 
 ### Độ trễ và đối soát VNPT
 
 Máy chủ ghi vnpt_timing cùng giao dịch chốt phản hồi. `saveEvaluationInvoice` chỉ nhận thông tin phiên, trialRevision, revision, billed và totalVnd. Số lượt từ 0 đến 30, tổng phí là số nguyên từ 0 đến 10¹² VND. Lượt bằng 0 yêu cầu tổng phí 0. Khởi đầu revision bằng 0, cập nhật phải khớp bản hiện tại. Gửi lại bản vừa lưu cùng dữ liệu không ghi trùng. Mỗi lô giữ tối đa 12 phiên bản trong vnpt_invoices. Nhật ký ghi số phiên bản. Khi phục hồi sang nhóm khác, xóa cả hai bảng dữ liệu cùng các lượt đánh giá.
+
+## Kiểm tra ngoại tuyến và sao lưu định kỳ
+
+Node 24 chạy mỗi lệnh một lần. Dùng cùng điều kiện bảo quản khóa và mã nguồn như phần phục hồi ở trên. Dùng dữ liệu giả, thư mục riêng ngoài kho mã và ngoài thư mục SQLite nguồn, tốt nhất trên ổ độc lập. Đường dẫn ARCHIVE_DIR phải tuyệt đối và đã tồn tại, cho phép tạo liên kết cứng. Không dùng đường dẫn do người dùng cuối cung cấp.
+
+```sh
+node scripts/checkpoints.mjs capture local SOURCE ARCHIVE_DIR
+node scripts/checkpoints.mjs inspect local SOURCE ARCHIVE_DIR
+node scripts/workspace-dr.mjs verify local SOURCE PATH.curnul-backup
+```
+
+- Gắn lệnh capture vào lịch của đơn vị sau khi được cấp quyền. Không để cùng nhóm chạy chồng lịch. Lệnh tạo bản sao mã hóa mới, thử phục hồi ngoại tuyến rồi công bố tên mới trong thư mục. Dấu thời gian bắt đầu và mã ngẫu nhiên nằm trong bản sao đã mã hóa. Không ghi đè hoặc xóa các bản cũ. Theo dõi dung lượng và áp dụng chính sách lưu riêng. Công cụ không cài lịch trên máy.
+- Chạy inspect độc lập với capture. Đặt CURNUL_DR_MAX_AGE_MINUTES bằng ngưỡng nguyên dương do vận hành chọn, tối đa 7 chữ số. Nếu bỏ biến này, overdue là null và chưa kết luận về độ mới. ageMs tính từ đầu lúc chụp theo đồng hồ máy, không cho biết chính xác thời điểm giao dịch cuối. Lệnh thử lần lượt tối đa 8 thế hệ mới nhất cùng mã và môi trường, dừng ở bản đầu tiên hợp lệ. Chỉ các thế hệ do capture tạo mới tham gia danh sách. Đối chiếu tên và thời gian với biên bản lưu ở nơi độc lập để phát hiện tệp bị xóa hoàn toàn.
+- Đọc cả mã thoát lẫn JSON. Với inspect, 0 là bản mới nhất đã kiểm tra đạt và không vượt ngưỡng đã đặt, 2 là phải đối chiếu vì có bản bị bỏ qua hoặc quá hạn, 1 là lỗi hoặc chưa tìm được bản dùng được. skipped đếm số bản đã bỏ qua trong lần dò. Không tự động chuyển hệ thống sang bản cũ. Số sự kiện khi kiểm tra gồm các sự kiện phát sinh lúc phục hồi.
+- verify kiểm tra một tệp riêng, kể cả định dạng cũ. Bắt buộc đúng môi trường, mã nhóm và CURNUL_BACKUP_PASSPHRASE. Tạo mật khẩu dùng một lần trong bộ nhớ và thử phục hồi ở kho tạm. Không cần CURNUL_NEW_OWNER_PASSWORD hay quyền Blob. verify và inspect không công bố nhóm hoặc đọc kho nguồn. Cờ verified chỉ xác nhận khả năng phục hồi tạm. Cần kiểm tra quyền và đối chiếu nội dung trước khi vận hành.
+- Với kho dev hoặc prod, capture cần quyền đọc, chọn đúng CURNUL_DR_TARGET và biến Blob như hướng dẫn trên. Chưa thử lịch thật hay kho từ xa. Dùng tài khoản vận hành hạn chế quyền, bảo vệ thư mục tạm và kiểm tra thư mục curnul-checkpoint-, curnul-dr- hoặc .pending- còn sót nếu máy hoặc tiến trình cha dừng đột ngột. Chỉ dọn sau khi xác minh không còn lệnh đang chạy.

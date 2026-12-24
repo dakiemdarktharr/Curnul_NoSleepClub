@@ -8,7 +8,7 @@ test('Private project membership limits what the author sees after removal', asy
   page,
   baseURL,
 }) => {
-  const origin = 'http://127.0.0.1:4173'
+  const origin = 'http://127.0.0.1:43173'
   expect(baseURL).toBe(origin)
   const peer = await browser.newPage({
     locale: 'en-US',
@@ -115,7 +115,7 @@ test('Scoped review authority does not grant workspace access and ends on downgr
   baseURL,
 }) => {
   test.setTimeout(60000)
-  const origin = 'http://127.0.0.1:4173'
+  const origin = 'http://127.0.0.1:43173'
   expect(baseURL).toBe(origin)
   const peer = await browser.newPage({
     locale: 'en-US',

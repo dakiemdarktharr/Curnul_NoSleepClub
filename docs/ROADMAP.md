@@ -157,3 +157,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### Bằng chứng diễn tập mốc 4
 
 [So sánh trên cùng hồ sơ](VNPT.md) đã hỗ trợ ba phương pháp thủ công, so văn bản và luật. Phân tích riêng tốc độ và hai chiều thay đổi độ đúng trên từng tập. Đã thử hai nhánh VNPT và VNPT kết hợp luật bằng phản hồi mô phỏng sau 90 quyết định. Đã có đồng hồ đo thời gian gọi và bảng kê do chủ nhóm nhập. Còn thiếu kết nối thật, OCR, số đo và phí thực tế từ VNPT, bộ kín độc lập và kết quả do nghiệp vụ xác nhận.
+
+### Mốc 6 · Kiểm tra bản sao sau sự cố
+
+Đã có lệnh tạo thế hệ và kiểm tra ngoại tuyến cho bộ lập lịch. [Diễn tập mất kho](QA.md) khôi phục một phiếu cục bộ, phát hiện đúng hai phiếu thiếu và chặn phiên cũ. Vẫn cần lịch được phê duyệt, kho sao lưu độc lập, cảnh báo vận hành, kiểm tra mất dữ liệu từ xa và diễn tập tái lập các thay đổi sau bản sao trước khi chuyển người dùng.

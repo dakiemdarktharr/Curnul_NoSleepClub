@@ -1,5 +1,5 @@
 import { expect, it, afterEach, vi } from 'vitest'
-import { createDecipheriv, randomUUID, scryptSync } from 'node:crypto'
+import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
   mkdtempSync,
@@ -823,4 +823,115 @@ it('drops provider timing and reconciled charges with the original evaluation co
       check.close()
     }
   }
+}, 45000)
+
+it('verifies an archive offline without touching a source, publishing a workspace or requiring a new password', async () => {
+  const { owner, archive, code, dir, file, phrase, backup } = await setup()
+  await owner.call('create', sample)
+  const bytes = backup()
+  const original = readFileSync(file())
+  const entries = readdirSync(dir).sort()
+  const verify = (env: string, source = code, pass = phrase) => {
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/workspace-dr.mjs', 'verify', env, source, archive],
+      {
+        encoding: 'utf8',
+        timeout: 25000,
+        // Deliberately omit operator credentials, source storage and a new password.
+        env: {
+          SystemRoot: process.env.SystemRoot,
+          NODE_NO_WARNINGS: '1',
+          TEMP: dir,
+          TMP: dir,
+          TMPDIR: dir,
+          CURNUL_DR_DIR: join(dir, 'absent'),
+          CURNUL_BACKUP_PASSPHRASE: pass,
+        },
+      },
+    )
+    expect(result.error).toBeUndefined()
+    expect(readdirSync(dir).sort()).toEqual(entries)
+    expect(readFileSync(file()).equals(original)).toBe(true)
+    const output = result.stdout + result.stderr
+    for (const secret of [
+      code,
+      source,
+      pass,
+      phrase,
+      owner.cookie,
+      owner.w.actor.name,
+    ])
+      expect(output).not.toContain(secret)
+    return {
+      status: result.status,
+      out: result.stdout.trim(),
+      error: result.stderr.trim(),
+    }
+  }
+  const verified = (env: string) => {
+    const before = readFileSync(archive)
+    const result = verify(env)
+    expect(result).toMatchObject({ status: 0, error: '' })
+    // The isolated reset appends one restore event to the original create event.
+    expect(JSON.parse(result.out)).toEqual({
+      verified: true,
+      items: 1,
+      events: 2,
+      accounts: 1,
+    })
+    expect(readFileSync(archive).equals(before)).toBe(true)
+  }
+  const rejected = { status: 1, out: '', error: 'INVALID_ARCHIVE' }
+  verified('local')
+  expect(verify('local', code, randomUUID())).toEqual(rejected)
+  const other = (code[0] === '0' ? '1' : '0') + code.slice(1)
+  expect(verify('local', other)).toEqual(rejected)
+  for (const env of ['dev', 'prod']) expect(verify(env)).toEqual(rejected)
+  expect(readFileSync(archive).equals(bytes)).toBe(true)
+  const truncated = bytes.subarray(0, bytes.length - 1)
+  writeFileSync(archive, truncated)
+  expect(verify('local')).toEqual(rejected)
+  expect(readFileSync(archive).equals(truncated)).toBe(true)
+
+  // Build independent encrypted fixtures for remote namespaces without Blob.
+  const seal = (env: string, snapshot: Buffer) => {
+    const salt = randomBytes(16)
+    const iv = randomBytes(12)
+    const key = scryptSync(phrase, salt, 32, {
+      N: 131072,
+      r: 8,
+      p: 1,
+      maxmem: 180 * 1024 * 1024,
+    })
+    const cipher = createCipheriv('aes-256-gcm', key, iv)
+    cipher.setAAD(Buffer.from('CURNUL-DR-1/' + env + '/' + code))
+    writeFileSync(
+      archive,
+      Buffer.concat([
+        Buffer.from('CURNUL-DR-1/'),
+        salt,
+        iv,
+        cipher.update(snapshot),
+        cipher.final(),
+        cipher.getAuthTag(),
+      ]),
+    )
+  }
+  for (const env of ['dev', 'prod']) {
+    seal(env, original)
+    verified(env)
+  }
+  // A valid envelope and readable counts alone cannot establish readiness.
+  const stage = join(dir, 'incomplete.sqlite')
+  writeFileSync(stage, original)
+  const incomplete = new DatabaseSync(stage)
+  try {
+    incomplete.exec('DROP TABLE work_retries')
+  } finally {
+    incomplete.close()
+  }
+  seal('local', readFileSync(stage))
+  rmSync(stage)
+  expect(verify('local')).toEqual(rejected)
 }, 45000)

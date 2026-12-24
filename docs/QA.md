@@ -12,7 +12,7 @@ Lúc 02:17 trên Windows, Node 24.22.3, bản làm việc chưa commit, gói Vit
 | Nhân sự và điểm nghẽn | Thêm Hà giải quyết thiếu người ở ngưỡng 50 triệu. Tại 49.999.999 đồng, thiếu một người khi hai bước cùng giờ. Số phiếu bị chặn lần lượt là 6, 4, 3 và 2 trên 7 sau duyệt v3, hoàn tất OPS-42 và giao OPS-44 cho Hà. Tăng thêm một đồng trên ngưỡng thì hết người đủ quyền. Vòng phụ thuộc vẫn bị chặn. |
 | Bố cục | Trang tiếng Việt ban đầu chừa lề trái 208 px ở màn hình 375 px. Sau sửa, năm màn hình đã thử vừa khung 375 × 667 và 768 × 1024. Các ca tiếng Anh dùng 1440 × 900. |
 
-Để chạy lại sau khi cài gói và Chromium, dùng `npm run check` rồi `npm run e2e`. [Playwright](../playwright.config.ts) tự mở bản dựng ở cổng 4173, cần để cổng này trống. [Kịch bản](../e2e/smoke.spec.ts) lưu ảnh và trace khi lỗi trong `test-results/`. Kết quả chạy cục bộ chưa xác nhận CI, thiết bị thật, phân quyền máy chủ, liên kết sau khi nghỉ việc hoặc toàn bộ tiêu chí bên dưới. Bộ lọc theo mẫu có thể bỏ sót dữ liệu nhạy cảm.
+Để chạy lại sau khi cài gói và Chromium, dùng `npm run check` rồi `npm run e2e`. [Playwright](../playwright.config.ts) tự mở bản dựng ở cổng 43173, cần để cổng này trống. [Kịch bản](../e2e/smoke.spec.ts) lưu ảnh và trace khi lỗi trong `test-results/`. Kết quả chạy cục bộ chưa xác nhận CI, thiết bị thật, phân quyền máy chủ, liên kết sau khi nghỉ việc hoặc toàn bộ tiêu chí bên dưới. Bộ lọc theo mẫu có thể bỏ sót dữ liệu nhạy cảm.
 
 ## Kế hoạch kiểm tra đầy đủ
 
@@ -142,7 +142,7 @@ Trên hai phiên Chromium ở 375 px, thử đặt vai trò ngay lúc thêm lạ
 
 Dùng hai trình duyệt và một tab cùng hồ sơ. Hủy hộp thoại thu hồi rồi kiểm tra phiên vẫn còn. Thu hồi từng phiên, thu hồi tất cả phiên khác và đổi mật khẩu. Kiểm tra phiên bị hủy không đọc lại được dữ liệu, phản hồi state không ghi cookie, tab cùng hồ sơ thoát và mật khẩu cũ bị từ chối. Hủy lời mời trước khi tham gia, thử dùng lại và kiểm tra tài khoản đang hoạt động. Tắt trace, ảnh và video cho ca đăng nhập.
 
-Playwright dùng bốn tiến trình preview trên 127.0.0.1. Bộ kiểm thử phiên chạy ở cổng 4174, khôi phục ở 4175 và TOTP ở 4176 để không dùng chung bộ đếm với các kịch bản còn lại ở 4173. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
+Playwright dùng năm tiến trình preview trên 127.0.0.1. Bộ kiểm thử phiên chạy ở cổng 4174, khôi phục ở 4175 và TOTP ở 4176 để không dùng chung bộ đếm với các kịch bản ở 43173 và 43180. Giữ cấu hình giới hạn yêu cầu như bản triển khai.
 
 ## Mã khôi phục tài khoản
 
@@ -178,7 +178,7 @@ Chạy `npx vitest run tests/pilot.test.ts tests/pilotCapacity.test.ts tests/dr.
 
 Kiểm tra tổng theo vai trò, nghiệp vụ và tháng khớp 895 bản ghi demo đang hoạt động. Kiểm tra chuyển 2D/3D ở 320, 375, 768, 1024 và 1440 px, phím mũi tên, Enter và lọc ngày. Đọc bảng gần đây bằng tiêu đề cột. Không dùng số demo để suy ra năng suất.
 
-Chạy `npx vitest run tests/trials.test.ts tests/trialMetrics.test.ts tests/dr.test.ts` và sau khi build chạy `npx playwright test trials.spec.ts smoke.spec.ts`. Kịch bản thử 90 quyết định dùng nhãn hằng để kiểm tra luồng, không đo chất lượng. Kiểm tra gửi trùng, mất quyền, đổi người, không đếm chuyển ca hai lần, từ chối lệnh nhận cũ và không hiện điểm từng phần. Môi trường thử dùng cổng loopback 4180 cho ca này.
+Chạy `npx vitest run tests/trials.test.ts tests/trialMetrics.test.ts tests/dr.test.ts` và sau khi build chạy `npx playwright test trials.spec.ts smoke.spec.ts`. Kịch bản thử 90 quyết định dùng nhãn hằng để kiểm tra luồng, không đo chất lượng. Kiểm tra gửi trùng, mất quyền, đổi người, không đếm chuyển ca hai lần, từ chối lệnh nhận cũ và không hiện điểm từng phần. Môi trường thử dùng cổng loopback 43180 cho ca này.
 
 ## Mốc mở hàng đợi
 
@@ -280,3 +280,11 @@ Chạy `npx vitest run tests/vnpt.test.ts tests/vnptCase.test.ts tests/vnptTrial
 ### Mốc 4 · Độ trễ và bảng kê VNPT
 
 Chạy `npx vitest run tests/vnptTrial.test.ts tests/dr.test.ts` rồi thử trình duyệt trên bản dựng mới. Kiểm tra số đo bằng 0, lỗi có thời gian, lượt thiếu số đo, trung vị và P90. Thử quyền người duyệt, sửa trên tab cũ, gửi lại cùng dữ liệu, dừng lô và phục hồi sang nhóm khác. Trên màn hình 375 px, thử bảng kê giả 12.000 đồng cho 24 lượt trong 30 hồ sơ. Kỳ vọng 400 đồng mỗi hồ sơ và 500 đồng mỗi lượt tính phí.
+
+### Mốc 6 · Mất toàn bộ kho nguồn
+
+Chạy `npx vitest run tests/sourceLoss.test.ts --reporter=verbose` trên Node 24. Ca kiểm thử tạo kho tạm, bật khóa pilot, tạo ba phiếu và hai bản sao ở hai thời điểm. Thử ngưỡng quá hạn bằng đồng hồ tiến một giờ. Chép bản cũ sang tên mới để xác minh không thể dùng tên làm căn cứ về độ mới. Sau đó xóa kho tạm nguồn, làm hỏng thế hệ mới, kiểm tra cảnh báo và dùng thế hệ trước để phục hồi riêng. Kiểm tra lại khóa pilot, từ chối phiên cũ, đối chiếu mã phiếu và tạo một phiếu mới. Lần cuối làm hỏng cả hai bản để bảo đảm không báo đạt.
+
+Lần chạy đơn lẻ ngày 24/12/2026 trên Windows ghi nhận 3.187 ms từ trước khi mô phỏng mất kho đến khi có thể ghi phiếu mới, gồm thời gian kiểm tra bản sao và đối chiếu. Bản dùng được bắt đầu chụp 9.537 ms trước sự cố. Khôi phục đúng 1 phiếu và nhận diện 2 phiếu thiếu so với danh mục đã biết. Các phiếu thiếu chưa được tái tạo. Không suy ra RTO hoặc RPO cam kết cho Vercel. Chưa đo thời gian con người phát hiện sự cố, cấp quyền và đối chiếu dữ liệu bên ngoài.
+
+Máy chủ Playwright dùng cổng loopback 43173, 4174, 4175, 4176 và 43180. Nếu cổng đang bận, không dùng lại máy chủ của ứng dụng khác.

@@ -9,7 +9,7 @@ import type { ResponseData, WorkspaceData } from '../shared/session'
 
 // Synthetic HTTP contracts against the preview process started by Playwright.
 // Reject other base URLs before sending anything, including redirects.
-const origin = 'http://127.0.0.1:4173'
+const origin = 'http://127.0.0.1:43173'
 const endpoint = origin + '/api/workspace'
 const headers = { Origin: origin, 'Content-Type': 'application/json' }
 const fields = {
@@ -79,7 +79,7 @@ test('HTTP contract: method, origin, JSON and anonymous state', async ({
   expect(read.headers().allow).toBe('POST')
   const state = { action: 'state' }
   await check(
-    await post(request, state, { Origin: 'http://localhost:4173' }),
+    await post(request, state, { Origin: 'http://localhost:43173' }),
     403,
     'FORBIDDEN',
   )

@@ -17,16 +17,15 @@ import {
   unlink,
   writeFile,
 } from 'node:fs/promises'
-import { dirname, join, resolve } from 'node:path'
+import { basename, dirname, join, resolve } from 'node:path'
 import { tmpdir, homedir } from 'node:os'
 import { resetForRestore } from '../server/restore.ts'
-import { downloadWorkspace, publishWorkspace } from '../server/drBlob.ts'
 
 const max = 4 * 1024 * 1024
 const id = () => randomBytes(10).toString('hex')
 const [operation, env, code, file, ...extra] = process.argv.slice(2)
 const pass = process.env.CURNUL_BACKUP_PASSPHRASE
-const password = process.env.CURNUL_NEW_OWNER_PASSWORD
+const verifying = operation === 'verify'
 const local = resolve(
   process.env.CURNUL_DR_DIR || join(homedir(), '.curnul-local'),
 )
@@ -113,10 +112,23 @@ function check(db, expected) {
     accounts: count('accounts'),
   }
 }
+// Only named checkpoints carry this row. The encrypted snapshot protects
+// its capture time and nonce. The metadata never enters a restored workspace.
+function takeCheckpoint(db) {
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='dr_checkpoint'").get()) return {}
+  const rows = db.prepare('SELECT started,nonce FROM dr_checkpoint').all()
+  if (rows.length !== 1 || !Number.isSafeInteger(rows[0].started) ||
+      !/^[0-9]{13}$/.test(String(rows[0].started)) ||
+      typeof rows[0].nonce!=='string' || !/^[0-9a-f]{24}$/.test(rows[0].nonce))
+    fail('INVALID_ARCHIVE')
+  db.exec('DROP TABLE dr_checkpoint')
+  return { startedAt: rows[0].started, nonce: rows[0].nonce }
+}
+
 async function run(stage) {
   if (
     extra.length ||
-    !['backup', 'restore'].includes(operation) ||
+    !['backup', 'restore', 'verify'].includes(operation) ||
     !['prod', 'dev', 'local'].includes(env) ||
     !code ||
     !/^[a-f0-9]{20}$/.test(code) ||
@@ -127,12 +139,16 @@ async function run(stage) {
   )
     fail('INVALID_INPUT')
   if (
+    !verifying &&
     env !== 'local' &&
     (!process.env.BLOB_READ_WRITE_TOKEN || process.env.CURNUL_DR_TARGET !== env)
   )
     fail('REMOTE_NOT_SELECTED')
   const target = resolve(file)
   if (operation === 'backup') {
+    const nonce=process.env.CURNUL_CHECKPOINT_NONCE
+    const startedAt=Date.now()
+    if (nonce !== undefined && !/^[0-9a-f]{24}$/.test(nonce)) fail('INVALID_INPUT')
     if (env === 'local') {
       const source = join(local, code + '.sqlite')
       if ((await stat(source)).size > max) fail('CAPACITY')
@@ -142,15 +158,22 @@ async function run(stage) {
       } finally {
         db.close()
       }
-    } else
+    } else {
+      const { downloadWorkspace } = await import('../server/drBlob.ts')
       await writeFile(stage, await downloadWorkspace(code, env), {
         mode: 0o600,
         flag: 'wx',
       })
+    }
     const db = new DatabaseSync(stage)
     let counts
     try {
       counts = check(db, code)
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='dr_checkpoint'").get()) fail('INVALID_ARCHIVE')
+      if(nonce){
+        db.exec('CREATE TABLE dr_checkpoint(started INTEGER NOT NULL,nonce TEXT NOT NULL) STRICT')
+        db.prepare('INSERT INTO dr_checkpoint VALUES(?,?)').run(startedAt,nonce)
+      }
       db.exec('PRAGMA secure_delete=ON')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'").get())
         db.exec('DELETE FROM review_declines')
@@ -191,6 +214,7 @@ async function run(stage) {
     // A backup is not ready until a disposable restore also fits the write budget.
     const probe = new DatabaseSync(stage)
     try {
+      takeCheckpoint(probe)
       const trial = id()
       await resetForRestore(probe, code, trial, randomBytes(32).toString('hex'))
       check(probe, trial)
@@ -199,8 +223,13 @@ async function run(stage) {
     }
     if ((await stat(stage)).size > max - 576 * 1024) fail('CAPACITY')
     await publish(target, seal(bytes))
-    return counts
+    return nonce ? {...counts,startedAt,nonce} : counts
   }
+  // Verification authenticates the original environment and source, but
+  // exercises the restore only inside the disposable staging directory.
+  const password = verifying
+    ? randomBytes(32).toString('hex')
+    : process.env.CURNUL_NEW_OWNER_PASSWORD
   if (!password || password === pass) fail('INVALID_INPUT')
   if ((await stat(target)).size > max + header.length + 44)
     fail('INVALID_ARCHIVE')
@@ -213,8 +242,12 @@ async function run(stage) {
   let counts
   try {
     const before = check(db, code)
+    const meta = takeCheckpoint(db)
+    const generation=/^[a-f0-9]{24}-([0-9]{13})-([a-f0-9]{24})[.]curnul-backup$/.exec(basename(target))
+    if(generation && (meta.startedAt!==Number(generation[1]) || meta.nonce!==generation[2]))
+      fail('INVALID_ARCHIVE')
     await resetForRestore(db, code, fresh, password)
-    counts = check(db, fresh)
+    counts = {...check(db, fresh), ...(verifying ? meta : {})}
     if (
       before.accounts !== counts.accounts ||
       before.items !== counts.items ||
@@ -226,10 +259,12 @@ async function run(stage) {
   }
   const bytes = await readFile(stage)
   if (bytes.length > max - 576 * 1024) fail('CAPACITY')
+  if (verifying) return { ...counts, verified: true }
   if (env === 'local') {
     await mkdir(local, { recursive: true, mode: 0o700 })
     await publish(join(local, fresh + '.sqlite'), bytes)
   } else {
+    const { publishWorkspace } = await import('../server/drBlob.ts')
     // Retain the candidate ID even when a remote write acknowledgement is lost.
     console.error('Candidate workspace ' + fresh + ' (unverified)')
     await publishWorkspace(fresh, env, bytes)

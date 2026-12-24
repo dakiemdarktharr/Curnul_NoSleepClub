@@ -1,6 +1,6 @@
 import { defineConfig } from '@playwright/test'
 
-const baseURL = 'http://127.0.0.1:4173'
+const baseURL = 'http://127.0.0.1:43173'
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,7 +15,7 @@ export default defineConfig({
   },
   // Keep the session lifecycle suite on its own local process so the full
   // suite exercises production burst limits without sharing the same bucket.
-  webServer: [4173, 4174, 4175, 4176, 4180].map((port) => ({
+  webServer: [43173, 4174, 4175, 4176, 43180].map((port) => ({
     command: `node scripts/preview.mjs ${port}`,
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,

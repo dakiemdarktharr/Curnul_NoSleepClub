@@ -163,3 +163,7 @@ Trong Đánh giá SOP, mở so sánh có tính giờ. Sau khi hoàn tất cả b
 ### Đối soát chi phí VNPT
 
 Sau khi đủ 30 lượt, chủ nhóm có thể nhập một bảng kê tổng cho cả lô. [Hướng dẫn](VNPT.md) quy định mẫu số và xử lý dữ liệu thiếu. Chưa có hóa đơn hoặc số đo thật. Đừng lấy thời gian của phản hồi mô phỏng để ước lượng hiệu năng dịch vụ.
+
+### Khi mất kho nguồn
+
+Xem [kiểm tra ngoại tuyến](BACKEND.md) và [diễn tập mất nguồn](QA.md). Lưu biên bản capture ngoài thư mục sao lưu. Đối chiếu kết quả inspect trước khi chọn bản và dùng verify cho từng tệp riêng. Nếu có cảnh báo, xác định thay đổi bị thiếu trước khi chuyển nhóm. Chưa cài lịch sao lưu hoặc truy cập Blob thật.

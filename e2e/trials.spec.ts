@@ -8,7 +8,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
   page,
 }) => {
   test.setTimeout(120000)
-  const origin = 'http://127.0.0.1:4180'
+  const origin = 'http://127.0.0.1:43180'
   const peers: Page[] = []
   const send = async (p: Page, data: object, status = 200) => {
     const res = await p.request.post(origin + '/api/workspace', {
