@@ -159,3 +159,7 @@ Trong Đánh giá SOP, mở so sánh có tính giờ. Sau khi hoàn tất cả b
 ### Kiểm tra trước khi cấp kết nối VNPT
 
 Đọc [VNPT](VNPT.md). Hai cờ đều tắt mặc định. Không đặt khóa trên máy khách. Khi chưa có tài liệu và hạn mức đã duyệt, chạy bộ kiểm thử mô phỏng trong [QA](QA.md). Việc nhận gợi ý từ bot tách khỏi ba lượt duyệt tính giờ.
+
+### Đối soát chi phí VNPT
+
+Sau khi đủ 30 lượt, chủ nhóm có thể nhập một bảng kê tổng cho cả lô. [Hướng dẫn](VNPT.md) quy định mẫu số và xử lý dữ liệu thiếu. Chưa có hóa đơn hoặc số đo thật. Đừng lấy thời gian của phản hồi mô phỏng để ước lượng hiệu năng dịch vụ.

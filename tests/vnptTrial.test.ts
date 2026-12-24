@@ -310,3 +310,181 @@ it('does not pool different bot configurations or retry a submitted case', async
   await evaluate(1)
   expect(send).toHaveBeenCalledTimes(2)
 })
+
+it(
+  'measures provider latency by split, including failures and excluding unavailable legacy times',
+  { timeout: 20000 },
+  async () => {
+    const { owner, evaluate, path } = await setup()
+    let clock = 0
+    const monotonic = vi
+      .spyOn(performance, 'now')
+      .mockImplementation(() => clock)
+    const counts = { dev: 0, evaluation: 0 }
+    try {
+      for (const [index, sample] of cases.entries()) {
+        vi.setSystemTime(now + index * 60000)
+        const n = ++counts[sample.split]
+        // Dev timings 1..10 ms, evaluation timings 0, 10, ..., 190 ms.
+        // The slowest development response fails but remains a measured sample.
+        send.mockImplementationOnce(async () => {
+          clock += sample.split === 'dev' ? n : (n - 1) * 10
+          if (sample.split === 'dev' && n === 10)
+            throw Error('Synthetic failure')
+          return answer()
+        })
+        const result = await evaluate(index)
+        if (index < 29) expect(result.timing).toBeUndefined()
+      }
+    } finally {
+      monotonic.mockRestore()
+    }
+    const complete = (await owner.state()).evaluation!
+    expect(complete.failed).toBe(1)
+    const dev = {
+      split: 'dev',
+      measured: 10,
+      total: 10,
+      medianMs: 5.5,
+      p90Ms: 9,
+      failedMeasured: 1,
+    }
+    const evaluation = {
+      split: 'evaluation',
+      measured: 20,
+      total: 20,
+      medianMs: 95,
+      p90Ms: 170,
+      failedMeasured: 0,
+    }
+    expect(complete.timing).toHaveLength(2)
+    expect(complete.timing).toEqual(expect.arrayContaining([dev, evaluation]))
+
+    // Reproduce a mixed cohort and a workspace predating timing storage.
+    const db = new DatabaseSync(path)
+    try {
+      const remove = db.prepare('DELETE FROM vnpt_timing WHERE case_id=?')
+      for (const sample of cases.filter((c) => c.split === 'dev').slice(8))
+        remove.run(sample.id)
+      const partial = (await owner.state()).evaluation!
+      expect(partial.failed).toBe(1)
+      expect(partial.timing).toEqual(
+        expect.arrayContaining([
+          { ...dev, measured: 8, medianMs: 4.5, p90Ms: 8, failedMeasured: 0 },
+          evaluation,
+        ]),
+      )
+      db.exec('DROP TABLE vnpt_timing')
+      const legacy = (await owner.state()).evaluation!
+      expect(legacy.scores).toEqual(complete.scores)
+      expect(legacy.timing).toEqual(
+        expect.arrayContaining(
+          [dev, evaluation].map((split) => ({
+            ...split,
+            measured: 0,
+            medianMs: null,
+            p90Ms: null,
+            failedMeasured: 0,
+          })),
+        ),
+      )
+    } finally {
+      db.close()
+    }
+    expect(send).toHaveBeenCalledTimes(30)
+  },
+)
+
+it(
+  'restricts invoicing to the owner of a completed unchanged run and preserves revision and privacy boundaries',
+  { timeout: 20000 },
+  async () => {
+    vi.stubEnv('VNPT_EVALUATION_VERSION', 'invoice-v1')
+    const { owner, evaluate, trialRevision, releasedAt } = await setup()
+    const { invite } = await owner.call('invite', { role: 'reviewer' })
+    const peer = await account('Peer', { action: 'join', invite })
+    const initial = {
+      trialRevision,
+      revision: 0,
+      totalVnd: 1_000_000_000_000,
+      billed: 30,
+    }
+    const save = async (changes: object = {}) => {
+      const result = await owner.call('saveEvaluationInvoice', {
+        ...initial,
+        ...changes,
+      })
+      return result.workspace!.trial!.evaluation!.invoice
+    }
+    await expect(save()).rejects.toThrow('INVALID_STATE')
+    for (let i = 0; i < 30; i++) {
+      vi.setSystemTime(now + i * 60000)
+      if (i === 29) await expect(save()).rejects.toThrow('INVALID_STATE')
+      await evaluate(i)
+    }
+    expect(send).toHaveBeenCalledTimes(30)
+    send.mockClear()
+    await expect(peer.call('saveEvaluationInvoice', initial)).rejects.toThrow(
+      'FORBIDDEN',
+    )
+    await expect(save({ trialRevision: 'other' })).rejects.toThrow('CONFLICT')
+    for (const fields of [
+      { note: 'private-invoice' },
+      { at: now },
+      { uid: peer.actor.id },
+      ...[-1, 0.5, '0', null, undefined].map((revision) => ({ revision })),
+      ...[-1, 0.5, 1_000_000_000_001, '0', null, undefined].map((totalVnd) => ({
+        totalVnd,
+      })),
+      ...[-1, 0, 1.5, 31, '30', null, undefined].map((billed) => ({ billed })),
+    ])
+      await expect(save(fields)).rejects.toThrow('INVALID_INPUT')
+    const before = await owner.state()
+    expect(before.evaluation?.invoice).toBeUndefined()
+    const first = {
+      revision: 1,
+      totalVnd: initial.totalVnd,
+      billed: 30,
+      at: Date.now(),
+    }
+    expect(await save()).toEqual(first)
+    vi.setSystemTime(Date.now() + 1000)
+    expect(await save()).toEqual(first)
+    await expect(save({ billed: 29 })).rejects.toThrow('STALE_VERSION')
+    await expect(save({ totalVnd: 0 })).rejects.toThrow('STALE_VERSION')
+    expect((await owner.state()).evaluation?.invoice).toEqual(first)
+    const peerView = await peer.call('trialState')
+    expect(peerView.workspace!.trial!.evaluation).toBeUndefined()
+    expect(JSON.stringify(peerView)).not.toContain(String(first.totalVnd))
+    vi.stubEnv('VNPT_EVALUATION_VERSION', 'invoice-v2')
+    const changed = (await owner.state()).evaluation!
+    expect(changed.configChanged).toBe(true)
+    expect(changed.timing).toBeUndefined()
+    expect(changed.invoice).toBeUndefined()
+    await expect(save({ revision: 1, totalVnd: 0 })).rejects.toThrow(
+      'NOT_CONFIGURED',
+    )
+    vi.stubEnv('VNPT_EVALUATION_VERSION', 'invoice-v1')
+    const zero = { revision: 1, billed: 0, totalVnd: 0 }
+    const second = { ...zero, revision: 2, at: Date.now() }
+    expect(await save(zero)).toEqual(second)
+    expect(await save(zero)).toEqual(second)
+    await expect(save()).rejects.toThrow('STALE_VERSION')
+    const after = await owner.state()
+    expect(after.evaluation).toEqual({ ...before.evaluation, invoice: second })
+    expect(after.scores).toEqual(before.scores)
+    const audit = (await owner.call('state')).workspace!.audit.filter(
+      (row) => row.action === 'saveEvaluationInvoice',
+    )
+    expect(audit).toHaveLength(2)
+    expect(JSON.stringify(audit)).not.toMatch(/private-invoice|1000000000000/)
+    await owner.call('stopTrials', {
+      trialRevision,
+      releasedAt,
+      reason: 'privacy',
+    })
+    expect((await owner.state()).evaluation).toBeUndefined()
+    await expect(save({ revision: 2 })).rejects.toThrow('INVALID_STATE')
+    expect(send).not.toHaveBeenCalled()
+  },
+)

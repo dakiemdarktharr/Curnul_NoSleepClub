@@ -54,8 +54,18 @@ export type EvaluationScore = {
   correctCitations: number
   unsafe: number
 }
+export type EvaluationTiming = {
+  split: Case['split']
+  measured: number
+  total: number
+  medianMs: number | null
+  p90Ms: number | null
+  failedMeasured: number
+}
 export type TrialReport = {
   evaluation?: {
+    timing?: EvaluationTiming[]
+    invoice?: { revision: number; totalVnd: number; billed: number; at: number }
     configChanged?: boolean
     attempted: number
     total: number

@@ -68,3 +68,12 @@ Chỉ bật khi đội đã xác minh tài liệu, được phép gửi đúng b
 - Khi đủ 30 lượt đã kết thúc, xem riêng 10 ca phát triển và 20 ca đánh giá. Nhánh VNPT dùng câu trả lời dứt khoát. Nhánh kết hợp chỉ dùng khi luật cũng khớp cả quyết định và điều khoản. Hai nhánh dùng chung một phản hồi. Bất định hoặc bất đồng chuyển người xét. Ca chuyển vẫn tính trong mẫu số phát hiện nếu đáp án là thay đổi. Chỉ dự đoán dứt khoát có mẫu số trích dẫn.
 - Nếu bot bỏ qua thay đổi bằng kết luận giữ nguyên, hoặc kết luận dứt khoát trên nhãn bất định, dừng toàn lô và ẩn điểm. Không dùng luồng này để tự động duyệt phiếu. Khi cần dừng thủ công, dùng nút dừng lô và tắt cờ triển khai. Yêu cầu đã gửi có thể vẫn tới nhà cung cấp.
 - Đã thử với fetch giả lập. Chưa đo thời gian thực, chi phí, độ đúng của VNPT, tác động đến con người hay OCR.
+
+## Độ trễ và bảng kê
+
+Chỉ chủ nhóm xem số đo và nhập tổng phí khi đủ 30 lượt đã kết thúc trong cùng cấu hình. Khi lô dừng, điểm và bảng kê bị ẩn. Phần này chưa có dữ liệu từ nhà cung cấp.
+
+- Máy chủ đo từ khi gọi adapter đến khi adapter trả về, gồm gửi yêu cầu và kiểm tra phản hồi. Đơn vị là mili giây, làm tròn từng lượt. Thời gian chờ 60 giây giữa các lượt và thời gian ghi SQLite nằm ngoài khoảng đo này. Giữ riêng số liệu của 10 ca phát triển và 20 ca đánh giá.
+- Tính trung vị và P90 theo thứ hạng làm tròn lên trên các lượt có số đo, bao gồm lỗi đã ghi nhận. Lượt mất kết quả trước khi ghi và dữ liệu cũ thiếu thời gian được đếm riêng. Không có số đo thì hiện gạch ngang.
+- Đối chiếu hóa đơn cho đúng lô, loại trừ câu hỏi mẫu, thuế hoặc dịch vụ khác nếu không thuộc lô. Chỉ nhập số lượt tính phí và tổng số đồng. Nếu hợp đồng tính theo token hoặc gộp nhiều dịch vụ mà không thể tách riêng số lượt và tổng tiền, để trạng thái chưa đối soát. Không tải tệp hóa đơn lên.
+- Cả hai nhánh dùng lại cùng phản hồi. Chi phí mỗi hồ sơ bằng tổng phí chia 30. Chi phí mỗi lượt tính phí dùng mẫu số chủ nhóm khai báo, nếu bằng 0 thì để trống. Đổi bộ đánh giá không đổi tổng phí. Đây là dữ liệu do chủ nhóm nhập, chưa đối chiếu tự động với nhà cung cấp.

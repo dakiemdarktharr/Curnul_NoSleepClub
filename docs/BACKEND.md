@@ -338,3 +338,7 @@ replySlot nhận id, booking, expected và response cùng phiên đã xác thự
 ### Đánh giá VNPT có giới hạn
 
 Xem [quy trình vận hành](VNPT.md). `evaluateCase` chỉ nhận ràng buộc phiên, trialRevision và expected là số lượt đã giữ. Hai giao dịch tách bởi lần gọi bên ngoài. Kiểm tra lại phiên, chủ nhóm, cấu hình và trạng thái lô trước khi ghi nhãn. Bảng vnpt_evaluation chỉ lưu phiên bản, mã ca, thời điểm, trạng thái hoặc quyết định, điều khoản và dấu nhận diện cấu hình. Khi phục hồi sang nhóm mới, xóa các lượt cùng bộ bấm giờ và giữ cờ dừng. Nhóm mới phải có phê duyệt và hạn mức riêng.
+
+### Độ trễ và đối soát VNPT
+
+Máy chủ ghi vnpt_timing cùng giao dịch chốt phản hồi. `saveEvaluationInvoice` chỉ nhận thông tin phiên, trialRevision, revision, billed và totalVnd. Số lượt từ 0 đến 30, tổng phí là số nguyên từ 0 đến 10¹² VND. Lượt bằng 0 yêu cầu tổng phí 0. Khởi đầu revision bằng 0, cập nhật phải khớp bản hiện tại. Gửi lại bản vừa lưu cùng dữ liệu không ghi trùng. Mỗi lô giữ tối đa 12 phiên bản trong vnpt_invoices. Nhật ký ghi số phiên bản. Khi phục hồi sang nhóm khác, xóa cả hai bảng dữ liệu cùng các lượt đánh giá.

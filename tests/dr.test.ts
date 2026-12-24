@@ -791,3 +791,36 @@ it('retains private numeric scenarios across an isolated restore without exposin
   const member = await auth({ action: 'join', name: 'Demo writer', invite })
   await expect(member.call('costs')).rejects.toThrow('FORBIDDEN')
 }, 45000)
+
+it('drops provider timing and reconciled charges with the original evaluation cohort', async () => {
+  const { file, backup, restore } = await setup()
+  const db = new DatabaseSync(file())
+  try {
+    db.exec(`
+      CREATE TABLE vnpt_evaluation(revision TEXT,case_id TEXT,started INTEGER,decision TEXT,clause INTEGER,config TEXT) STRICT;
+      CREATE TABLE vnpt_invoices(trial TEXT,revision INTEGER,total_vnd INTEGER,billed INTEGER,at INTEGER) STRICT;
+      CREATE TABLE vnpt_timing(revision TEXT,case_id TEXT,elapsed_ms INTEGER) STRICT;
+      INSERT INTO vnpt_evaluation VALUES ('test','one',10,'changed',1,'fixture');
+      INSERT INTO vnpt_invoices VALUES ('test',1,12000,24,10);
+      INSERT INTO vnpt_timing VALUES ('test','one',25);
+    `)
+  } finally {
+    db.close()
+  }
+  backup()
+  const fresh = restore()
+  for (const [path, count] of [
+    [file(), 1],
+    [file(fresh), 0],
+  ] as const) {
+    const check = new DatabaseSync(path, { readOnly: true })
+    try {
+      for (const table of ['vnpt_invoices', 'vnpt_timing', 'vnpt_evaluation'])
+        expect(check.prepare('SELECT count(*) n FROM ' + table).get()?.n).toBe(
+          count,
+        )
+    } finally {
+      check.close()
+    }
+  }
+}, 45000)

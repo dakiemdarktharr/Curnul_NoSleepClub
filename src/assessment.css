@@ -372,3 +372,30 @@
   text-align: right;
   font-weight: 600;
 }
+
+.trial-pairs .provider-bill [role="status"] {
+  color: #d7eb9f;
+  font-size: clamp(18px, 2vw, 25px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.03em;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.ws .provider-bill details summary {
+  color: #ded4ff;
+  cursor: pointer;
+  margin-top: 12px;
+}
+.provider-bill form,
+.provider-bill label {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.provider-bill input {
+  width: 100%;
+  min-width: 0;
+}
+.provider-bill [role="alert"] {
+  color: #ffc89c;
+}

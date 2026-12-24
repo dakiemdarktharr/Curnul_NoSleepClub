@@ -276,3 +276,7 @@ Chạy `npx vitest run tests/pairedTrial.test.ts tests/trialMetrics.test.ts test
 ### Mốc 4 · Đánh giá VNPT bằng phản hồi mô phỏng
 
 Chạy `npx vitest run tests/vnpt.test.ts tests/vnptCase.test.ts tests/vnptTrial.test.ts tests/evaluationScores.test.ts`. Kiểm tra 89 và 90 quyết định, chủ nhóm và người duyệt, sai cấu hình, đổi phiên bản bot, hai lần gửi cùng chỉ số, chờ 60 giây, lỗi nhà cung cấp, đăng xuất và dừng trong lúc chờ. Ca nguy hiểm phải dừng lô. Chạy bản dựng mới trước `npm run e2e -- e2e/trials.spec.ts`. Trình duyệt mô phỏng hộp thoại gửi riêng, sau đó làm mất phản hồi của một lệnh dừng đã ghi và kiểm tra tab còn lại ẩn điểm.
+
+### Mốc 4 · Độ trễ và bảng kê VNPT
+
+Chạy `npx vitest run tests/vnptTrial.test.ts tests/dr.test.ts` rồi thử trình duyệt trên bản dựng mới. Kiểm tra số đo bằng 0, lỗi có thời gian, lượt thiếu số đo, trung vị và P90. Thử quyền người duyệt, sửa trên tab cũ, gửi lại cùng dữ liệu, dừng lô và phục hồi sang nhóm khác. Trên màn hình 375 px, thử bảng kê giả 12.000 đồng cho 24 lượt trong 30 hồ sơ. Kỳ vọng 400 đồng mỗi hồ sơ và 500 đồng mỗi lượt tính phí.

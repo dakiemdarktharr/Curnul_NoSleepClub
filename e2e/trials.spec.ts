@@ -262,9 +262,14 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await expect(sendCase).toHaveCount(0)
     const simulated = await owner('trialState')
     let calls = 0
+    let invoices = 0
     await sibling.route('**/api/workspace', async (route) => {
       const payload = route.request().postDataJSON()
-      if (!['trialState', 'evaluateCase'].includes(payload.action))
+      if (
+        !['trialState', 'evaluateCase', 'saveEvaluationInvoice'].includes(
+          payload.action,
+        )
+      )
         return route.continue()
       if (payload.action === 'evaluateCase') {
         expect(Object.keys(payload).sort()).toEqual([
@@ -278,10 +283,49 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
         expect(payload.trialRevision).toBe(simulated.trial!.revision)
         calls++
       }
+      if (payload.action === 'saveEvaluationInvoice') {
+        expect(payload).toMatchObject({
+          trialRevision: simulated.trial!.revision,
+          revision: 0,
+          billed: 24,
+          totalVnd: 12000,
+        })
+        invoices++
+      }
       simulated.trial!.evaluation = {
+        ...(invoices
+          ? {
+              invoice: {
+                revision: 1,
+                totalVnd: 12000,
+                billed: 24,
+                at: Date.now(),
+              },
+            }
+          : {}),
+        timing: calls
+          ? [
+              {
+                split: 'dev',
+                total: 10,
+                measured: 0,
+                failedMeasured: 0,
+                medianMs: null,
+                p90Ms: null,
+              },
+              {
+                split: 'evaluation',
+                total: 20,
+                measured: 18,
+                failedMeasured: 3,
+                medianMs: 121.5,
+                p90Ms: 456,
+              },
+            ]
+          : undefined,
         attempted: calls ? 30 : 0,
         total: 30,
-        failed: 0,
+        failed: calls ? 3 : 0,
         pending: false,
         scores: calls
           ? (['dev', 'evaluation'] as const).flatMap((split) =>
@@ -293,9 +337,9 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
                 detected: 4,
                 missed: 1,
                 falseAlarms: 0,
-                deferred: 1,
-                citations: 9,
-                correctCitations: 8,
+                deferred: split === 'dev' ? 1 : 3,
+                citations: split === 'dev' ? 9 : 17,
+                correctCitations: split === 'dev' ? 8 : 16,
                 unsafe: 0,
               })),
             )
@@ -314,6 +358,45 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     ).toBeVisible()
     expect(calls).toBe(1)
     await expect(sendCase).toHaveCount(0)
+    await sibling.setViewportSize({ width: 375, height: 812 })
+    const bill = sibling.locator('.provider-bill')
+    const times = sibling.locator('.provider-time')
+    await expect(times.locator('..').getByRole('heading')).toContainText(
+      'Failed 3',
+    )
+    await expect(times).toContainText('121.5 ms')
+    await expect(times.locator('.pair-key b')).toHaveText(['15', '2', '3'])
+    await expect(bill).toContainText('Not reconciled')
+    await bill.getByText('Enter batch charges').click()
+    await bill.getByLabel('Billed requests (0–30)').fill('0')
+    await bill.getByLabel('Batch total (VND)').fill('12000')
+    await expect(btn(sibling, 'Save batch charges')).toBeDisabled()
+    const quantity = bill.getByLabel('Billed requests (0–30)')
+    const charges = bill.getByLabel('Batch total (VND)')
+    await quantity.fill('300')
+    await expect(quantity).toHaveValue('300')
+    await expect(btn(sibling, 'Save batch charges')).toBeDisabled()
+    await quantity.fill('24')
+    await charges.fill('10000000000000')
+    await expect(charges).toHaveValue('10000000000000')
+    await expect(btn(sibling, 'Save batch charges')).toBeDisabled()
+    await charges.fill('12000')
+    await btn(sibling, 'Save batch charges').click()
+    await expect(bill.getByRole('status')).toHaveText('12,000 VND')
+    await expect(bill.locator('dd')).toHaveText([
+      '24/30',
+      '400 VND',
+      '500 VND',
+      'v1',
+    ])
+    expect(invoices).toBe(1)
+    expect(calls).toBe(1)
+    expect(await bill.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    )
+    await btn(sibling, 'Development cases').click()
+    await expect(times.locator('dd')).toHaveText(['—', '—'])
+    await expect(bill.getByRole('status')).toHaveText('12,000 VND')
     await sibling.unroute('**/api/workspace')
     const stopButton = btn(page, 'Stop comparison')
     await expect(stopButton).toBeDisabled()

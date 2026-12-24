@@ -1,3 +1,4 @@
+import { EvaluationMetrics } from "./EvaluationMetrics";
 import { useState } from "react";
 import { Timer } from "lucide-react";
 import type { TrialMethod, TrialReport, TrialScore } from "../shared/trials";
@@ -132,6 +133,16 @@ function Summary({ vi, report, busy, send }: Props) {
                 )}
               </button>
             )
+          )}
+          {!!ev.scores.length && !ev.configChanged && (
+            <EvaluationMetrics
+              key={report.revision + "/" + (ev.invoice?.revision ?? 0)}
+              report={report}
+              vi={vi}
+              busy={busy}
+              send={send}
+              split={split}
+            />
           )}
           {ev.scores
             .filter((s) => s.split === split)

@@ -369,6 +369,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const refreshing = action === "state";
       const trialWrite = [
         "evaluateCase",
+        "saveEvaluationInvoice",
         "releaseTrials",
         "stopTrials",
         "startTrial",
@@ -517,7 +518,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             (["STALE_VERSION", "CONFLICT", "INVALID_STATE"].includes(
               result.error,
             ) ||
-              (action === "evaluateCase" && result.error === "NOT_CONFIGURED"))
+              (["evaluateCase", "saveEvaluationInvoice"].includes(action) &&
+                result.error === "NOT_CONFIGURED"))
           ) {
             missingRecord =
               action === "stopTrials" ? "STOP_UNCONFIRMED" : "TRIAL_CHANGED";

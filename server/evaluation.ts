@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
-import type { TrialReport } from '../shared/trials.js'
+import type { EvaluationTiming, TrialReport } from '../shared/trials.js'
 import type { Label } from '../shared/assessment.js'
 import { cases } from './cases.js'
 import { lockedLabels } from './assessment.js'
@@ -19,6 +19,56 @@ export function evaluationConfig() {
       ]),
     )
     .digest('hex')
+}
+
+// Include timed provider failures. An expired reservation or a legacy
+// result has no observed duration and cannot contribute a zero.
+function evaluationTiming(
+  db: DatabaseSync,
+  revision: string,
+): EvaluationTiming[] {
+  const rows = db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='vnpt_timing'",
+    )
+    .get()
+    ? db
+        .prepare(
+          `
+        SELECT case_id, elapsed_ms, decision FROM vnpt_timing
+        JOIN vnpt_evaluation USING(revision, case_id)
+        WHERE revision=? AND decision<>'pending'`,
+        )
+        .all(revision)
+    : []
+  const timed = new Map(rows.map((row) => [String(row.case_id), row]))
+  return (['dev', 'evaluation'] as const).map((split) => {
+    const group = cases.filter((c) => c.split === split)
+    const durations: number[] = []
+    let failedMeasured = 0
+    for (const c of group) {
+      const row = timed.get(c.id)
+      if (!row) continue
+      const elapsed = Number(row.elapsed_ms)
+      if (!Number.isSafeInteger(elapsed) || elapsed < 0)
+        throw Error('INVALID_STATE')
+      durations.push(elapsed)
+      if (row.decision === 'failed') failedMeasured++
+    }
+    durations.sort((a, b) => a - b)
+    const n = durations.length
+    return {
+      split,
+      total: group.length,
+      measured: n,
+      failedMeasured,
+      medianMs: n
+        ? (durations[Math.floor((n - 1) / 2)] + durations[Math.floor(n / 2)]) /
+          2
+        : null,
+      p90Ms: n ? durations[Math.ceil(n * 0.9) - 1] : null,
+    }
+  })
 }
 
 // Commit before dispatch. A lost connection consumes the attempt, never a
@@ -54,16 +104,15 @@ export function evaluation(db: DatabaseSync, trial: TrialReport, now: number) {
         clause: Number(row.clause),
       })
   }
+  const complete = !changed && labels.size === cases.length
   return {
     ...(changed ? { configChanged: true } : {}),
     attempted: rows.length,
     total: cases.length,
     failed,
     pending,
-    scores:
-      !changed && labels.size === cases.length
-        ? evaluationScores(lockedLabels(db)!, labels)
-        : [],
+    scores: complete ? evaluationScores(lockedLabels(db)!, labels) : [],
+    ...(complete && { timing: evaluationTiming(db, trial.revision) }),
   }
 }
 
@@ -122,8 +171,11 @@ export function finishEvaluation(
   ticket: ReturnType<typeof reserveEvaluation>,
   label: Label | null,
   now: number,
+  elapsedMs: number,
 ) {
   if (ticket.config !== evaluationConfig()) throw Error('NOT_CONFIGURED')
+  if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0)
+    throw Error('INVALID_STATE')
   if (now < ticket.started || now >= ticket.started + 60000)
     throw Error('CONFLICT')
   const changed = db
@@ -138,4 +190,12 @@ export function finishEvaluation(
       ticket.started,
     )
   if (!changed.changes) throw Error('CONFLICT')
+  db.exec(`CREATE TABLE IF NOT EXISTS vnpt_timing (
+    revision TEXT NOT NULL, case_id TEXT NOT NULL,
+    elapsed_ms INTEGER NOT NULL CHECK(elapsed_ms>=0),
+    PRIMARY KEY(revision,case_id)
+  ) STRICT`)
+  db.prepare(
+    'INSERT INTO vnpt_timing(revision,case_id,elapsed_ms) VALUES(?,?,?)',
+  ).run(ticket.revision, ticket.id, elapsedMs)
 }

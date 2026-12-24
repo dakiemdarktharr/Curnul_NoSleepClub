@@ -72,6 +72,7 @@ import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import { access, storageUsage } from "./storage.js";
 import { initWork, snapshot, work, unpublishDeparting } from "./work.js";
+import { attachInvoice } from "./evaluationInvoice.js";
 import { stopUnsafeEvaluation } from "./trials.js";
 import {
   evaluation,
@@ -555,6 +556,7 @@ export async function execute(
         [
           "trialState",
           "evaluateCase",
+          "saveEvaluationInvoice",
           "releaseTrials",
           "stopTrials",
           "startTrial",
@@ -564,7 +566,9 @@ export async function execute(
       ) {
         if (user.role !== "owner" && user.role !== "reviewer")
           return fail("FORBIDDEN");
-        if (a === "evaluateCase") {
+        const evaluationWrite =
+          a === "evaluateCase" || a === "saveEvaluationInvoice";
+        if (evaluationWrite) {
           if (user.role !== "owner") return fail("FORBIDDEN");
           if (!mayEvaluate()) return fail("NOT_CONFIGURED");
         }
@@ -575,7 +579,7 @@ export async function execute(
         const trial = trials(
           db,
           user,
-          a === "evaluateCase" ? { action: "trialState" } : input,
+          evaluationWrite ? { action: "trialState" } : input,
         );
         if (a === "evaluateCase") {
           if (trial.stopped || !trial.scores.length)
@@ -589,6 +593,15 @@ export async function execute(
           mayEvaluate()
         ) {
           trial.evaluation = evaluation(db, trial, now);
+          if (attachInvoice(db, trial, input, now))
+            log(
+              db,
+              user.name,
+              "saveEvaluationInvoice",
+              String(trial.evaluation.invoice!.revision),
+            );
+        } else if (a === "saveEvaluationInvoice") {
+          return fail("INVALID_STATE");
         }
         if (writes() !== before) {
           if (trial.stopped)
@@ -1111,7 +1124,9 @@ export async function execute(
     const reserved = ticket;
     if (!reserved || !mayEvaluate() || reserved.config !== evaluationConfig())
       return fail("NOT_CONFIGURED");
+    const started = performance.now();
     const output = await analyzeVnptCase(reserved.id);
+    const elapsedMs = Math.round(performance.now() - started);
     // Only persist a bounded label. Re-check the original principal and batch
     // after network I/O, then obtain a fresh, authorized report.
     await access(
@@ -1131,7 +1146,13 @@ export async function execute(
           current.revision !== reserved.revision
         )
           return fail("INVALID_STATE");
-        finishEvaluation(db, reserved, output.ok ? output.label : null, now);
+        finishEvaluation(
+          db,
+          reserved,
+          output.ok ? output.label : null,
+          now,
+          elapsedMs,
+        );
         if (output.ok) {
           const stop = stopUnsafeEvaluation(db, reserved.id, output.label, now);
           if (stop) log(db, "system", "stopTrials", JSON.stringify(stop));
