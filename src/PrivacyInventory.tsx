@@ -67,8 +67,8 @@ export default function PrivacyInventory({
           </div>
           <small>
             {t(
-              "Current fields and visible history only. Earlier revision text isn’t checked.",
-              "Chỉ rà trường hiện tại và lịch sử hiển thị. Chưa rà nội dung các phiên bản cũ.",
+              "Browser scan · current fields and visible events",
+              "Trình duyệt · trường hiện tại và sự kiện hiển thị",
             )}
           </small>
           {scan && (

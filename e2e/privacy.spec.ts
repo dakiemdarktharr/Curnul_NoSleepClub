@@ -257,6 +257,10 @@ test('Local inventory deduplicates a legacy record and drops stale findings on r
   simulateGap = true
   await scan.click()
   await expect(saved).toContainText('Incomplete scan')
+  await expect(report).toContainText(
+    'Browser scan · current fields and visible events',
+  )
+  await expect(report).not.toContainText('Earlier revision text')
   await expect(saved.locator('dd')).toHaveText(['1 / 1', '1 / 1'])
   await expect(saved.locator('li')).toContainText('private link')
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
