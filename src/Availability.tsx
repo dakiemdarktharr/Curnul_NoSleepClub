@@ -33,9 +33,12 @@ export function confirmManual(vi: boolean, names: string[], start: number) {
 }
 
 // Keep the calendar and owner booking controls current in idle tabs.
-export function useAvailabilityClock(rows?: ReviewAvailability[]) {
+export function useAvailabilityClock(
+  rows?: ReviewAvailability[],
+  clockOffset = 0,
+) {
   const [, tick] = useState(0);
-  const now = Date.now();
+  const now = Date.now() + clockOffset;
   let next = (Math.floor(now / slotMs) + 1) * slotMs;
   for (const row of rows ?? []) {
     if (row.manual) continue;
@@ -45,10 +48,10 @@ export function useAvailabilityClock(rows?: ReviewAvailability[]) {
   useEffect(() => {
     const timer = window.setTimeout(
       () => tick((n) => n + 1),
-      Math.max(0, next - Date.now() + 5),
+      Math.max(0, next - Date.now() - clockOffset + 5),
     );
     return () => window.clearTimeout(timer);
-  }, [next]);
+  }, [next, clockOffset]);
   return now;
 }
 

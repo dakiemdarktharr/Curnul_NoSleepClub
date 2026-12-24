@@ -1,3 +1,4 @@
+import { usePairQueue } from "./PairQueue";
 import { useState } from "react";
 import type { WorkspaceData, SopRule } from "../shared/session";
 import { useSopExpiry } from "./SopImpact";
@@ -51,7 +52,15 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
     p.sopQueue!.map((row) => ({ ...row, project: p.name })),
   );
   const pendingIds = new Set(rows.map((r) => r.id));
-  const held = data.slots.filter((s) => pendingIds.has(s.item));
+  const state = usePairQueue(data, clockOffset);
+  const held = state.held.filter((s) => pendingIds.has(s.item));
+  const rebook = state.rebook.filter((p) => pendingIds.has(p.item));
+  const declined = new Map<string, number[]>();
+  for (const d of state.upcoming) {
+    const starts = declined.get(d.item) ?? [];
+    starts.push(d.start);
+    declined.set(d.item, starts);
+  }
   const pairs = new Map(data.pairs?.map((p) => [p.item, p]));
   const missing = rows.filter((r) => r.amount === null).length;
   const total = rows.length - missing;
@@ -271,6 +280,46 @@ export function TeamSop({ data, vi, busy, now, clockOffset, send }: Props) {
         {t("controlled projects", "dự án có hạn mức")}
       </summary>
       <div className="sop-inner">
+        {!current && rebook.length > 0 && (
+          <section className="team-held team-rebook" aria-live="polite">
+            <div className="sop-head">
+              <strong>
+                {t("To reschedule", "Cần xếp lại")} · {rebook.length}
+              </strong>
+              <span>UTC+7</span>
+            </div>
+            {rebook.map(({ item }) => (
+              <div key={item}>
+                <div>
+                  <b>{titles.get(item)}</b>
+                  <span>
+                    {rows.find((r) => r.id === item)?.project} · #
+                    {item.slice(-6)}
+                  </span>
+                </div>
+                <div>
+                  {declined.has(item) ? (
+                    <>
+                      {t(
+                        "Second reviewer declined",
+                        "Người thứ hai từ chối giờ hẹn",
+                      )}
+                      {declined.get(item)!.map((start) => (
+                        <span key={start}>
+                          <time dateTime={new Date(start).toISOString()}>
+                            {date.format(start)}
+                          </time>
+                        </span>
+                      ))}
+                    </>
+                  ) : (
+                    t("Two reviewers required", "Cần hai người duyệt")
+                  )}
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
         <div className="sop-rules">
           {field(t("Team before", "Ngưỡng trước"), before, setBefore)}
           {field(t("Team after", "Ngưỡng sau"), after, setAfter)}

@@ -177,6 +177,8 @@ async function run(stage) {
         db.prepare('INSERT INTO dr_checkpoint VALUES(?,?)').run(startedAt,nonce)
       }
       db.exec('PRAGMA secure_delete=ON')
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pair_declines'").get())
+        db.exec('DELETE FROM review_pair_declines')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pairs'").get())
         db.exec("UPDATE review_pairs SET booking='',secondary='',cosigned=0,revision=0")
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'").get())

@@ -126,3 +126,12 @@
   color: #aff0c1;
   font-weight: 700;
 }
+
+.team-rebook strong,
+.team-rebook time {
+  color: #ffb18d;
+}
+.team-rebook > div > div {
+  min-width: 0;
+  flex: 1;
+}

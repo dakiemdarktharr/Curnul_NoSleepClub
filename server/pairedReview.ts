@@ -10,7 +10,8 @@ import {
 import { availability } from './availability.js'
 import { requireUnblocked } from './dependencies.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
-import { bookedSlots, type Slot } from './reservations.js'
+import { bookedSlots, clearResponse, type Slot } from './reservations.js'
+import { pairDeclined } from './pairDeclines.js'
 
 type RecordData = Omit<Item, 'history'>
 type Pair = {
@@ -149,6 +150,7 @@ export function reservePair(
   const item: RecordData = JSON.parse(String(row.data))
   checkReviewers(db, item, reviewer, start + slotMs)
   if (
+    pairDeclined(db, id, item.version, reviewer, start) ||
     db
       .prepare('SELECT 1 FROM review_slots WHERE reviewer=? AND start=?')
       .get(reviewer, start) ||
@@ -232,10 +234,11 @@ export function requireCosign(
     throw Error('STALE_VERSION')
 }
 
-export function cosign(
+function secondaryAction(
   db: DatabaseSync,
   actor: Actor,
   input: Record<string, unknown>,
+  action: 'cosign' | 'declinePair',
 ) {
   if (
     (actor.role !== 'reviewer' && actor.role !== 'member') ||
@@ -244,7 +247,7 @@ export function cosign(
     throw Error('FORBIDDEN')
   const { id, booking } = input
   if (
-    input.action !== 'cosign' ||
+    input.action !== action ||
     typeof id !== 'string' ||
     !id ||
     typeof booking !== 'string' ||
@@ -256,11 +259,50 @@ export function cosign(
     throw Error('INVALID_INPUT')
   const p = pair(db, id)
   if (!p || p.secondary !== actor.id) throw Error('FORBIDDEN')
-  if (booking !== p.booking || !current(db, p)) throw Error('STALE_VERSION')
+  const slot = booking === p.booking ? current(db, p) : undefined
+  if (!slot) throw Error('STALE_VERSION')
   if (p.cosigned) throw Error('INVALID_STATE')
+  return { p, slot }
+}
+
+export function cosign(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  const { p } = secondaryAction(db, actor, input, 'cosign')
   db.prepare(
     'UPDATE review_pairs SET cosigned=1 WHERE item=? AND version=? AND booking=?',
-  ).run(id, p.version, booking)
+  ).run(p.item, p.version, p.booking)
+}
+
+// The caller holds the workspace write transaction through notice and audit
+// creation. Preserve review_pairs so this version still requires two people.
+export function declinePair(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  const { p, slot } = secondaryAction(db, actor, input, 'declinePair')
+  const now = Date.now()
+  if (slot.start <= now) throw Error('INVALID_STATE')
+  db.exec(`CREATE TABLE IF NOT EXISTS review_pair_declines(
+    item TEXT NOT NULL, version INTEGER NOT NULL, reviewer TEXT NOT NULL,
+    start INTEGER NOT NULL, PRIMARY KEY(item,version,reviewer,start)
+  ) STRICT`)
+  db.prepare(
+    `DELETE FROM review_pair_declines WHERE start<=? OR NOT EXISTS(
+    SELECT 1 FROM work_items w WHERE w.id=review_pair_declines.item
+    AND json_extract(w.data,'$.version')=review_pair_declines.version)`,
+  ).run(now)
+  db.prepare(
+    'INSERT INTO review_pair_declines(item,version,reviewer,start) VALUES(?,?,?,?)',
+  ).run(p.item, p.version, actor.id, slot.start)
+  const removed = db
+    .prepare('DELETE FROM review_slots WHERE item=? AND booking=?')
+    .run(p.item, p.booking)
+  if (!removed.changes) throw Error('STALE_VERSION')
+  clearResponse(db, p.item)
 }
 
 export function pairView(

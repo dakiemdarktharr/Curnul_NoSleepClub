@@ -62,7 +62,7 @@ test('Book a dual review, enforce the second decision and finish with a single p
         uid,
         role: 'test',
         limit: 70000000,
-        expires: start + 3600000,
+        expires: start + 7200000,
         revision: revision++,
       })
       await call(p, {
@@ -70,7 +70,7 @@ test('Book a dual review, enforce the second decision and finish with a single p
         actorId: uid,
         sessionTag: peer.sessionTag,
         revision: 0,
-        starts: [start],
+        starts: [start, start + 1800000],
       })
     }
     const item = (
@@ -103,9 +103,51 @@ test('Book a dual review, enforce the second decision and finish with a single p
     expect(saved.slots).toHaveLength(1)
     const primary = peers.get(saved.slots[0].reviewer)!
     const second = peers.get(saved.slots[0].secondary)!
+    await primary.clock.install()
     await primary.goto(origin + '/#workspace')
     await expect(button(primary, 'Verify role')).toBeDisabled()
+    await second.clock.install()
     await second.goto(origin + '/#workspace')
+    const decline = button(second, 'Decline time slot')
+    await expect(decline).toBeVisible()
+    await second.context().setOffline(true)
+    await second.clock.fastForward(start - Date.now() + 1500)
+    await expect(decline).toHaveCount(0)
+    await expect(second.locator('.ws-cosign')).toBeVisible()
+    await second.context().setOffline(false)
+    await second.reload()
+    await expect(decline).toBeVisible()
+    second.once('dialog', (dialog) => dialog.dismiss())
+    await decline.click()
+    await expect(decline).toBeVisible()
+    second.once('dialog', (dialog) => dialog.accept())
+    await decline.click()
+    await expect(second.locator('.ws-cosign')).toHaveCount(0)
+    await page.setViewportSize({ width: 320, height: 800 })
+    await page.reload()
+    await expect(page.locator('.pair-queue dd')).toHaveText(['1', '0', '0'])
+    await page.locator('.pair-queue button').click()
+    await expect(page.locator('.team-rebook')).toContainText(
+      'Second reviewer declined',
+    )
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    await button(page, 'Simulate team schedule').click()
+    await expect(page.locator('.team-sop tbody time')).toHaveCount(2)
+    for (const node of await page.locator('.team-sop tbody time').all())
+      await expect(node).toHaveAttribute(
+        'datetime',
+        new Date(start + 1800000).toISOString(),
+      )
+    page.once('dialog', (dialog) => dialog.accept())
+    await button(page, 'Book · After (1)').click()
+    await expect(page.locator('.team-held')).toContainText(
+      'Awaiting second review',
+    )
+    await button(second, 'Refresh').click()
     await second.locator('.ws-cosign summary').click()
     await expect(
       second.getByText('Example evidence', { exact: true }),
@@ -115,7 +157,19 @@ test('Book a dual review, enforce the second decision and finish with a single p
     await expect(second.locator('.ws-cosign')).toContainText(
       'Second review confirmed',
     )
+    await expect(decline).toHaveCount(0)
+    await page.reload()
+    await expect(page.locator('.pair-queue dd')).toHaveText(['0', '0', '1'])
     await button(primary, 'Refresh').click()
+    await expect(button(primary, 'Verify role')).toBeEnabled()
+    await primary.context().setOffline(true)
+    await primary.clock.fastForward(start + 3600000 - Date.now() + 1500)
+    await expect(button(primary, 'Verify role')).toBeDisabled()
+    await expect(
+      primary.getByText('Second review confirmed', { exact: true }),
+    ).toHaveCount(0)
+    await primary.context().setOffline(false)
+    await primary.reload()
     await button(primary, 'Verify role').click()
     await expect(primary.getByRole('article')).toContainText('Verified')
     await button(second, 'Refresh').click()

@@ -23,7 +23,7 @@ export function planPreview(
         // Bind the last booking event too, so that old previews stay retired.
         db
           .prepare(
-            "SELECT max(rowid) AS n FROM auth_log WHERE action IN ('reserve','release','applySop','planReviews','replySlot','cosign')",
+            "SELECT max(rowid) AS n FROM auth_log WHERE action IN ('reserve','release','applySop','planReviews','replySlot','cosign','declinePair')",
           )
           .get()?.n,
         data.code,
@@ -48,6 +48,7 @@ export function planPreview(
         data.slotReplies,
         data.declinedSlots,
         data.pairs,
+        data.pairDeclines,
         data.dependencies,
       ]),
     )

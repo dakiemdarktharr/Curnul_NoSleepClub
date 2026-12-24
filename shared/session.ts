@@ -44,6 +44,7 @@ export interface WorkspaceData extends WorkSnapshot {
     after: SopPlanResult;
     preview?: string;
   };
+  pairDeclines?: { item: string; start: number }[];
   pairs?: {
     item: string;
     cosigned: boolean;

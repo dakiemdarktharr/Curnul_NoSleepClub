@@ -64,6 +64,7 @@ import {
   LimitSummary,
   useLimitExpiry,
 } from "./ReviewLimits";
+import { PairQueue } from "./PairQueue";
 import { CosignTasks } from "./CosignTasks";
 import Projects, {
   canContribute,
@@ -502,6 +503,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             action === "reserve" ||
             action === "planReviews" ||
             action === "applySop" ||
+            action === "declinePair" ||
             action === "cosign" ||
             action === "setDependency" ||
             trialWrite) &&
@@ -649,6 +651,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               action === "replySlot" ||
               action === "planReviews" ||
               action === "applySop" ||
+              action === "declinePair" ||
               action === "cosign" ||
               action === "setDependency" ||
               result.error === "DEPENDENCY_BLOCKED" ||
@@ -781,6 +784,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "planReviews",
             "applySop",
             "cosign",
+            "declinePair",
             "replySlot",
             "dismissSlotNotice",
             "setAvailability",
@@ -922,6 +926,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "planReviews",
             "applySop",
             "cosign",
+            "declinePair",
             "replySlot",
             "dismissSlotNotice",
             "reserve",
@@ -933,7 +938,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           current
         ) {
           clear();
-          if (action === "applySop" || action === "cosign")
+          if (
+            action === "applySop" ||
+            action === "declinePair" ||
+            action === "cosign"
+          )
             channel.current?.postMessage("records");
           missingRecord = "UNAVAILABLE";
           return false;
@@ -1096,7 +1105,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   }, [feedback]);
   const projects = data?.projects ?? [];
   useLimitExpiry(projects);
-  const calendarNow = useAvailabilityClock(data?.availability);
+  const calendarNow = useAvailabilityClock(data?.availability, clockOffset);
   // Drop drafts if their scope disappears instead of falling back to the workspace.
   const scopeKey = JSON.stringify(projects.map((p) => [p.id, p.role]).sort());
   const submit =
@@ -1322,7 +1331,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const pending = item.state === "pending";
     const waiting = dependencies.get(item.id)?.blocked;
     const appeal = pending ? item.appeal : undefined;
-    const slot = data?.slots?.find((row) => row.item === item.id);
+    const slot = data?.slots?.find(
+      (row) => row.item === item.id && row.start + 1800000 > calendarNow,
+    );
     const reply = replies.find((r) => r.item === item.id);
     const appointment = data?.assignedSlots?.find(
       (row) => row.item === item.id,
@@ -1340,6 +1351,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           covers(project, item, m.id),
       ) ?? [];
     const pair = data?.pairs?.find((p) => p.item === item.id);
+    const pairReady = !!(
+      pair?.cosigned &&
+      pair.booking &&
+      appointment &&
+      appointment.start + 1800000 > calendarNow
+    );
     const assigned = reviewers.find((m) => m.id === item.assignedReviewer);
     const suspended = (id: string) => data?.suspendedReviewerIds?.includes(id);
     const paused = assigned && suspended(assigned.id);
@@ -1856,9 +1873,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <button
                     type="button"
                     className="btn primary"
-                    disabled={
-                      waiting || (!!pair && (!pair.cosigned || !pair.booking))
-                    }
+                    disabled={waiting || (!!pair && !pairReady)}
                     onClick={() =>
                       request(
                         "verify",
@@ -1871,7 +1886,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {pending && pair && (
                   <strong>
-                    {pair.cosigned
+                    {pairReady
                       ? t("Second review confirmed", "Đã có xác nhận thứ hai")
                       : t("Second review required", "Cần xác nhận thứ hai")}
                   </strong>
@@ -2066,14 +2081,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     )
                   : feedback === "applySop"
                     ? t("Team slots reserved", "Đã giữ lịch nhóm")
-                    : feedback === "cosign"
+                    : feedback === "declinePair"
                       ? t(
-                          "Second review recorded",
-                          "Đã ghi nhận lượt duyệt thứ hai",
+                          "Slot declined · Both seats released",
+                          "Đã từ chối giờ hẹn và hủy lịch của cả hai người",
                         )
-                      : feedback
-                        ? t("Done", "Đã xong")
-                        : ""}
+                      : feedback === "cosign"
+                        ? t(
+                            "Second review recorded",
+                            "Đã ghi nhận lượt duyệt thứ hai",
+                          )
+                        : feedback
+                          ? t("Done", "Đã xong")
+                          : ""}
         </div>
         {!loading && (
           <fieldset
@@ -2393,6 +2413,27 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                             items={recordMap}
                             vi={vi}
                             reveal={openRecord}
+                          />
+                        )}
+                        {owner && (
+                          <PairQueue
+                            data={data}
+                            vi={vi}
+                            clockOffset={clockOffset}
+                            open={() => {
+                              flushSync(() => setPanel("projects"));
+                              const target =
+                                document.querySelector<HTMLDetailsElement>(
+                                  ".team-sop",
+                                );
+                              if (target) {
+                                target.open = true;
+                                target
+                                  .querySelector("summary")
+                                  ?.focus({ preventScroll: true });
+                                target.scrollIntoView({ block: "start" });
+                              }
+                            }}
                           />
                         )}
                         <ReplySummary

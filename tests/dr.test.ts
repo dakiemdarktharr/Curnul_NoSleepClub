@@ -555,7 +555,10 @@ it('preserves the controlled project requirement without transferring review lim
   })
   const start = (Math.floor(Date.now() / 1800000) + 2) * 1800000
   for (const r of [reviewer, second])
-    await r.call('setAvailability', { revision: 0, starts: [start] })
+    await r.call('setAvailability', {
+      revision: 0,
+      starts: [start, start + 1800000],
+    })
   const rules = {
     before: { op: '≥', value: 1000 },
     after: { op: '>', value: 1000 },
@@ -566,7 +569,19 @@ it('preserves the controlled project requirement without transferring review lim
     scenario: 'before',
     preview: owner.w.sopPlan!.preview,
   })
+  const first = owner.w.slots[0]
+  expect(first.start).toBe(start)
+  await second.call('declinePair', { id: first.item, booking: first.booking })
+  await owner.call('simulateSop', rules)
+  const declined = [{ item: first.item, start }]
+  expect(owner.w.pairDeclines).toEqual(declined)
+  await owner.call('applySop', {
+    ...rules,
+    scenario: 'before',
+    preview: owner.w.sopPlan!.preview,
+  })
   const slot = owner.w.slots[0]
+  expect(slot.start).toBe(start + 1800000)
   expect(slot.secondary).toBe(secondary)
   await second.call('cosign', { id: slot.item, booking: slot.booking })
   backup()
@@ -585,8 +600,12 @@ it('preserves the controlled project requirement without transferring review lim
   })
   expect(live.w.items[0].assignedReviewer).toBeUndefined()
   expect(live.w.slots).toEqual([])
+  expect(live.w).not.toHaveProperty('pairDeclines')
   const restored = new DatabaseSync(file(code))
   try {
+    expect(
+      restored.prepare('SELECT * FROM review_pair_declines').all(),
+    ).toEqual([])
     expect(
       restored
         .prepare('SELECT secondary, booking,cosigned FROM review_pairs')
@@ -600,6 +619,7 @@ it('preserves the controlled project requirement without transferring review lim
   )
   await owner.call('state')
   expect(owner.w.pairs?.[0].cosigned).toBe(true)
+  expect(owner.w.pairDeclines).toEqual(declined)
   expect(owner.w.projects[0].authorities).toHaveLength(2)
 }, 45000)
 

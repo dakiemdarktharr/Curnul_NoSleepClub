@@ -236,4 +236,8 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 
 ## T4 · Giữ lịch nhóm và duyệt hai người
 
-Đã nối lịch nhóm với thao tác đặt ca và hai lượt duyệt trên dữ liệu giả lập. Phạm vi là những phiếu có lịch đã áp dụng, chưa phải chính sách bắt buộc cho mọi phiếu của tổ chức. Kiểm chứng tiếp quy trình người thứ hai từ chối, điều phối lại khi lịch đổi và yêu cầu doanh nghiệp về thời điểm xác nhận. Chưa có pilot thực địa.
+Đã nối lịch nhóm với thao tác đặt ca và hai lượt duyệt trên dữ liệu giả lập. Phạm vi là những phiếu có lịch đã áp dụng, chưa phải chính sách bắt buộc cho mọi phiếu của tổ chức. Cần đối chiếu thời điểm xác nhận với yêu cầu của doanh nghiệp. Chưa có pilot thực địa.
+
+## T4 · Đổi ca khi người thứ hai từ chối
+
+Đã thử từ chối trước giờ, xếp lại và hoàn tất duyệt đôi với các tài khoản giả lập. Cần đo tỷ lệ phiếu phải đặt lại, thời gian tìm người thay và ảnh hưởng của việc chưa trả lời trong pilot có giám sát. Chưa có số liệu từ doanh nghiệp.

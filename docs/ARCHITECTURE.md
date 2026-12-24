@@ -247,3 +247,7 @@ Với N phiếu, N−1 phiếu khác chỉ có thể chiếm N−1 thời điể
 Máy chủ gắn hai phương án với phiên, ngưỡng, phiên bản dự án, phiếu chờ, quyền, lịch khai báo, điều kiện và ca đã giữ. Khi chủ nhóm chọn một phương án, máy chủ tính lại trong giao dịch ghi. Nếu kết quả đã đổi hoặc một thao tác thất bại, toàn bộ thay đổi đặt lịch của lượt này được hoàn tác. Đã giữ một ca chính thì nâng lên hai người vẫn giữ mã ca và phản hồi cũ. Ca cũ thiếu mã riêng không nâng trực tiếp được.
 
 Yêu cầu hai người gắn với mã phiếu và phiên bản. Xác nhận thứ hai gắn thêm với mã lịch và lịch sử. Hủy hoặc hết ca không biến phiếu thành phiếu một người. Khi hai quyền duyệt không còn hợp lệ, phải đặt lại lịch và xác nhận lại. Bản sao phục hồi xóa liên kết đặt chỗ cùng xác nhận, không phục hồi quyền duyệt.
+
+## T4 · Đổi ca khi người thứ hai từ chối
+
+Khi người thứ hai từ chối giờ hẹn, máy chủ giải phóng cả hai chỗ trong một giao dịch và chỉ báo hủy cho người chính. Phiếu vẫn chờ hai lượt duyệt. Khung giờ bị loại theo người, phiếu, phiên bản và giờ bắt đầu, kể cả sau khi đổi phân công. Người khác vẫn có thể nhận ca đó. Một giờ khác vẫn có thể dùng cùng cặp người. Dữ liệu loại trừ được xóa khi sao lưu và khôi phục.

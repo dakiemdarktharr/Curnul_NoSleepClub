@@ -43,7 +43,12 @@ import {
   revokeRecovery,
 } from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
-import { cancelPairAuthority, cosign, pairView } from "./pairedReview.js";
+import {
+  cancelPairAuthority,
+  cosign,
+  declinePair,
+  pairView,
+} from "./pairedReview.js";
 import { applySchedule, planPreview } from "./applySchedule.js";
 import { planReviews } from "./planReviews.js";
 import {
@@ -1050,6 +1055,10 @@ export async function execute(
       } else if (a === "cosign") {
         cosign(db, user, input);
         log(db, user.name, a, String(input.id));
+      } else if (a === "declinePair") {
+        declinePair(db, user, input);
+        selfResolvedItem = { item: String(input.id), reviewer: user.id };
+        log(db, "reviewer", a, String(input.id));
       } else if (
         a === "reserve" ||
         a === "release" ||
@@ -1309,6 +1318,7 @@ export async function execute(
         return (
           repairOnly ||
           demotion ||
+          (a === "declinePair" && outcome.body.ok) ||
           (a === "replySlot" &&
             input.response === "declined" &&
             outcome.body.ok) ||

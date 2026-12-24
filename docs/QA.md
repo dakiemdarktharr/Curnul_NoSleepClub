@@ -370,3 +370,7 @@ Chạy planSop.test.ts, simulateSop.test.ts và authority.spec.ts. So 80 bộ nh
 ## T4 · Giữ lịch nhóm và duyệt hai người
 
 Chạy tests/simulateSop.test.ts, tests/dr.test.ts và e2e/teamSop.spec.ts trên cổng 43176. Thử đổi lịch sau mô phỏng, gửi lại, lỗi giữa lượt, thu hồi vai trò, thay hạn mức, đặt chỗ trùng người thứ hai, hủy sau xác nhận, hết ca, đặt lại và khôi phục bản sao. Quan sát nút xác minh chính trước và sau lượt xác nhận thứ hai. Kiểm tra lịch độc lập vẫn nguyên sau khi hoàn thành ca đôi.
+
+## T4 · Đổi ca khi người thứ hai từ chối
+
+Trong simulateSop.test.ts kiểm tra sai người, sai mã, ca đã bắt đầu, phiếu đã xác nhận, thay vai trò, người thay thế và thông báo hủy. Trong dr.test.ts kiểm tra xóa dữ liệu loại trừ. Trong e2e/teamSop.spec.ts thử hủy hộp xác nhận, từ chối thật, đặt lại sau 30 phút, kiểm tra cả hai lần hết hạn khi mất mạng, rồi duyệt với lịch mới.

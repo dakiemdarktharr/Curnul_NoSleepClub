@@ -1,5 +1,6 @@
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { requireAvailability } from './availability.js'
+import { pairDeclined } from './pairDeclines.js'
 import { blockedItems, requireUnblocked } from './dependencies.js'
 import {
   hasPairs,
@@ -155,7 +156,7 @@ function hasResponses(db: DatabaseSync) {
     .get()
 }
 
-function clearResponse(db: DatabaseSync, id: string) {
+export function clearResponse(db: DatabaseSync, id: string) {
   if (hasResponses(db))
     db.prepare('DELETE FROM review_responses WHERE item=?').run(id)
 }
@@ -542,6 +543,7 @@ export function reserve(
     return
   // Only the transactional paired scheduler may create a new hold for this
   // version. Do not infer this privilege from any field on the request.
+  if (pairDeclined(db, id, version, reviewer, start)) throw Error('CONFLICT')
   if (!pairing && pairRequired(db, id)) throw Error('INVALID_STATE')
   requireAvailability(db, reviewer, start, now, input.manualRevision)
   if (secondaryBusy(db, reviewer, start)) throw Error('CONFLICT')

@@ -459,3 +459,7 @@ simulateSop chỉ dành cho phiên chủ nhóm. Gửi before và after gồm op 
 ## T4 · Giữ lịch nhóm và duyệt hai người
 
 Chỉ phiên chủ nhóm nhận sopPlan.preview từ simulateSop. Gọi applySop với cùng before, after, preview và scenario bằng before hoặc after. Máy chủ từ chối danh sách người hoặc giờ do trình duyệt tự thêm. Nếu mất phản hồi, đọc state trước khi thử lại. Sau khi đặt, slots có thể kèm secondary. Người thứ hai đọc cosignTasks theo quyền hiện tại, gửi cosign với id, booking. Người chính gửi verify kèm booking và phiên bản lịch sử. Không dùng xác nhận này để chứng minh chữ ký số. Các trường hợp chặn được kiểm thử trong tests/simulateSop.test.ts.
+
+## T4 · Đổi ca khi người thứ hai từ chối
+
+declinePair nhận id và booking cùng thông tin phiên. Chỉ người thứ hai của ca đang hiệu lực được thao tác khi chưa xác nhận và trước giờ bắt đầu. Máy chủ kiểm tra lại vai trò, hạn mức, phiên bản và điều kiện phụ thuộc. Lệnh không nhận lý do tự do. Chỉ chủ nhóm nhận pairDeclines gồm mã phiếu và mốc giờ tương lai của phiên bản đang chờ. Danh sách người từ chối dùng riêng để xếp lịch trên máy chủ. Hành động làm mất hiệu lực các phương án đã xem trước.

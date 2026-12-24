@@ -245,3 +245,7 @@ Chọn Dự án → Lịch toàn nhóm → Mô phỏng lịch nhóm. Tạo hai d
 ## T4 · Giữ lịch nhóm và duyệt hai người
 
 Trong Dự án → Lịch toàn nhóm, mô phỏng rồi chọn Giữ lịch ở phương án muốn áp dụng. Tắt lọc Thay đổi để xem đầy đủ trước khi xác nhận. Chỉ các phiếu xếp được mới nhận lịch. Đăng nhập tài khoản thứ hai trong cửa sổ riêng, mở bằng chứng trong Đóng góp và xác nhận. Người duyệt chính tải lại rồi xác nhận vai trò. Có thể duyệt trước giờ hẹn. Sau khi hủy ca, dùng Lịch toàn nhóm để đặt lại cho phiếu bắt buộc hai người.
+
+## T4 · Đổi ca khi người thứ hai từ chối
+
+Dùng tài khoản người duyệt thứ hai mở Đóng góp và chọn Từ chối giờ hẹn. Chủ nhóm tải lại, xem thẻ Cần xếp lại rồi chọn Mở lịch toàn nhóm. Kiểm tra phiếu và giờ đã từ chối, mô phỏng lại và xác nhận phương án mới. Không cần sửa bằng chứng. Nếu không còn ca phù hợp, kiểm tra lịch khai báo và hạn mức của người thay thế.

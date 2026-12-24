@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite'
 import type { SopRule, SopRules, WorkspaceData } from '../shared/session.js'
 import { planSop, retainSopWindows, type SopTicket } from './planSop.js'
 import { sopScheduler, type ScheduleInput } from './sopSchedule.js'
+import { pairDeclineIndex } from './pairDeclines.js'
 import type { Actor, Item, WorkRole } from '../shared/work.js'
 
 export type Authority = {
@@ -253,6 +254,7 @@ export function projectSopQueue(
     | 'suspendedReviewerIds'
     | 'sopPlan'
     | 'pairs'
+    | 'pairDeclines'
   > &
     ScheduleInput,
   rules?: SopRules,
@@ -306,7 +308,20 @@ export function projectSopQueue(
           i.amount,
       ).length
     : 0
-  const schedule = sopScheduler(data, now)
+  const { publicRows, excluded } = pairDeclineIndex(db, now)
+  if (publicRows.length) {
+    const visible = new Set(
+      data.items
+        .filter(
+          (i) =>
+            i.state === 'pending' && i.projectId && controlled.has(i.projectId),
+        )
+        .map((i) => i.id),
+    )
+    const declines = publicRows.filter((d) => visible.has(d.item))
+    if (declines.length) data.pairDeclines = declines
+  }
+  const schedule = sopScheduler(data, now, excluded)
   const active = new Set(data.members.map((m) => m.id))
   const suspended = new Set(data.suspendedReviewerIds)
   const grants = new Map<

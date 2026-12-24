@@ -590,3 +590,208 @@ it('retires an old team preview even when a manual hold is created and released 
   expect((await owner.call('state')).slots).toEqual([])
   expect((await owner.call('applySop', await simulate())).slots).toHaveLength(2)
 }, 20000)
+
+it('allows only the unsigned secondary to decline before the exact start', async () => {
+  const { owner, primary, secondary, applied, sign } = await paired()
+  for (const user of [owner, primary])
+    await expect(user.call('declinePair', sign)).rejects.toThrow('FORBIDDEN')
+  await expect(
+    secondary.call('declinePair', { ...sign, actorId: primary.id }),
+  ).rejects.toThrow('UNAUTHORIZED')
+  for (const fields of [{ id: '' }, { booking: null }, { reason: 'Private' }])
+    await expect(
+      secondary.call('declinePair', { ...sign, ...fields }),
+    ).rejects.toThrow('INVALID_INPUT')
+  await expect(
+    secondary.call('declinePair', { ...sign, booking: '0'.repeat(32) }),
+  ).rejects.toThrow('STALE_VERSION')
+  expect(await owner.call('state')).toEqual(applied)
+  vi.mocked(Date.now).mockReturnValue(late)
+  await expect(secondary.call('declinePair', sign)).rejects.toThrow(
+    'INVALID_STATE',
+  )
+  const current = await owner.call('state')
+  expect(current.pairs).toEqual(applied.pairs)
+  expect(current).not.toHaveProperty('pairDeclines')
+  expect(current.audit).toEqual(applied.audit)
+  expect((await primary.call('state')).slotNotices ?? []).toEqual([])
+}, 20000)
+
+it('keeps a signed review intact when a stale tab tries to decline it', async () => {
+  const { owner, primary, secondary, sign, verify } = await paired()
+  await secondary.call('cosign', sign)
+  const signed = await owner.call('state')
+  await expect(secondary.call('declinePair', sign)).rejects.toThrow(
+    'INVALID_STATE',
+  )
+  expect(await owner.call('state')).toEqual(signed)
+  expect((await primary.call('state')).slotNotices ?? []).toEqual([])
+  await primary.call('verify', verify)
+}, 20000)
+
+it('releases both seats once, notifies only the primary and exposes a minimal decline only to the owner', async () => {
+  const {
+    owner,
+    primary,
+    secondary,
+    sign,
+    ticket,
+    applied,
+    simulate,
+    create,
+    p,
+    q,
+    verify,
+  } = await paired()
+  const old = await simulate()
+  vi.mocked(Date.now).mockReturnValue(late - 1)
+  const declined = await secondary.call('declinePair', sign)
+  expect(declined.cosignTasks ?? []).toEqual([])
+  expect(declined.slotNotices ?? []).toEqual([])
+  expect(declined).not.toHaveProperty('pairDeclines')
+  expect(JSON.stringify(declined)).not.toContain(sign.booking)
+  const state = await owner.call('state')
+  expect(state.items).toEqual(applied.items)
+  expect(state.slots.some((s) => s.item === ticket)).toBe(false)
+  expect(state.pairs).toEqual([{ item: ticket, cosigned: false }])
+  expect(state.pairDeclines).toEqual([{ item: ticket, start: late }])
+  expect(state.audit.filter((e) => e.action === 'declinePair')).toEqual([
+    {
+      at: expect.any(String),
+      actor: 'reviewer',
+      action: 'declinePair',
+      target: ticket,
+    },
+  ])
+  expect(state.declinedSlots ?? []).toEqual([])
+  expect(state.slotNotices ?? []).toEqual([])
+  expect(
+    state.projects
+      .find((p) => p.id === q)!
+      .sopQueue!.find((r) => r.id === ticket)!.schedule?.pair,
+  ).toBeNull()
+  const notice = await primary.call('state')
+  expect(notice.slotNotices).toEqual([
+    { id: expect.stringMatching(/^[0-9a-f]{32}$/), start: late },
+  ])
+  expect(notice).not.toHaveProperty('pairDeclines')
+  expect(notice.pairs).toEqual([{ item: ticket, cosigned: false }])
+  expect(JSON.stringify(notice)).not.toContain(secondary.id)
+  await expect(secondary.call('declinePair', sign)).rejects.toThrow(
+    'STALE_VERSION',
+  )
+  await expect(secondary.call('cosign', sign)).rejects.toThrow('STALE_VERSION')
+  await expect(primary.call('verify', verify)).rejects.toThrow('INVALID_STATE')
+  await expect(owner.call('applySop', old)).rejects.toThrow('STALE_VERSION')
+  expect((await primary.call('state')).slotNotices).toEqual(notice.slotNotices)
+  expect((await secondary.call('state')).slotNotices ?? []).toEqual([])
+  // The refusal does not block either reviewer from an unrelated ticket.
+  for (const user of [primary, secondary]) {
+    const id = await create(
+      p,
+      'Unrelated ' + (user === primary ? 'one' : 'two'),
+      50,
+    )
+    const assigned = await owner.call('assignReviewer', {
+      id,
+      version: 1,
+      revision: 2,
+      reviewer: user.id,
+    })
+    const saved = await owner.call('reserve', {
+      ...ref(assigned, id),
+      reviewer: user.id,
+      start: late,
+    })
+    expect(saved.slots.find((s) => s.item === id)).toMatchObject({
+      reviewer: user.id,
+      start: late,
+    })
+  }
+  vi.mocked(Date.now).mockReturnValue(late)
+  expect(await owner.call('state')).not.toHaveProperty('pairDeclines')
+}, 20000)
+
+it('keeps the refusal across reassignment and permits a different secondary in the same slot', async () => {
+  const { owner, primary, secondary, ticket, q, sign, simulate } =
+    await paired()
+  const stale = await simulate()
+  await secondary.call('declinePair', sign)
+  await expect(owner.call('applySop', stale)).rejects.toThrow('STALE_VERSION')
+  const state = await owner.call('state')
+  const assigned = await owner.call('assignReviewer', {
+    ...ref(state, ticket),
+    reviewer: secondary.id,
+  })
+  expect(assigned.pairDeclines).toEqual(state.pairDeclines)
+  await expect(
+    owner.call('reserve', {
+      ...ref(assigned, ticket),
+      reviewer: secondary.id,
+      start: late,
+    }),
+  ).rejects.toThrow('CONFLICT')
+  const third = await account(
+    'Backup',
+    (await owner.call('invite', { role: 'reviewer' })).invite,
+  )
+  const revision = assigned.projects.find((p) => p.id === q)!.revision
+  await owner.call('setProjectMember', {
+    projectId: q,
+    uid: third.id,
+    revision,
+    enabled: true,
+  })
+  await owner.call('setAuthority', {
+    projectId: q,
+    uid: third.id,
+    role: 'write',
+    revision: revision + 1,
+    limit: 200,
+    expires: late + 1800000,
+  })
+  await third.call('setAvailability', { revision: 0, starts: [late] })
+  const refused = (await owner.call('simulateSop', rules)).sopPlan!
+  for (const plan of [refused.before, refused.after])
+    expect(plan.assignments.some((r) => r.id === ticket)).toBe(false)
+  const restored = await owner.call('assignReviewer', {
+    ...ref(assigned, ticket),
+    reviewer: primary.id,
+  })
+  expect(restored.pairDeclines).toEqual(state.pairDeclines)
+  const replacement = await owner.call('applySop', await simulate('before'))
+  const hold = replacement.slots.find((s) => s.item === ticket)!
+  expect(hold).toMatchObject({
+    reviewer: primary.id,
+    secondary: third.id,
+    start: late,
+  })
+  expect(hold.booking).not.toBe(sign.booking)
+  expect(replacement.pairDeclines).toEqual(state.pairDeclines)
+  const pending = await third.call('state')
+  expect(pending).not.toHaveProperty('pairDeclines')
+  expect(pending.cosignTasks![0].booking).toBe(hold.booking)
+  expect((await secondary.call('state')).cosignTasks ?? []).toEqual([])
+  // Two different refusals of the same start expose only one owner row.
+  await third.call('declinePair', { id: ticket, booking: hold.booking })
+  const refusedAgain = await owner.call('simulateSop', rules)
+  expect(refusedAgain.pairDeclines).toEqual([{ item: ticket, start: late }])
+  expect(
+    refusedAgain.sopPlan!.after.assignments.some((r) => r.id === ticket),
+  ).toBe(false)
+  const later = late + 1800000
+  for (const user of [primary, secondary])
+    await user.call('setAvailability', { revision: 1, starts: [late, later] })
+  const rescheduled = await owner.call('applySop', await simulate())
+  const next = rescheduled.slots.find((s) => s.item === ticket)!
+  expect(next).toMatchObject({ secondary: secondary.id, start: later })
+  await expect(secondary.call('declinePair', sign)).rejects.toThrow(
+    'STALE_VERSION',
+  )
+  await secondary.call('cosign', { id: ticket, booking: next.booking })
+  await primary.call('verify', {
+    ...ref(rescheduled, ticket),
+    booking: next.booking,
+  })
+  expect(await owner.call('state')).not.toHaveProperty('pairDeclines')
+}, 20000)

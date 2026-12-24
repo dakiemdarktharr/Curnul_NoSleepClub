@@ -102,8 +102,7 @@ export function watchSlots(db: DatabaseSync) {
         !['verify', 'changes', 'decline'].includes(String(event.action))
       )
     })
-    // Both people lose the hold together. The primary's own decision is
-    // suppressed above, but the second reviewer still needs the notice.
+    // Both people lose the hold together. Suppress only the person who acted.
     for (const slot of ended) {
       if (!slot.secondary) continue
       // Retain the mandate but invalidate the approval on the lost hold.
@@ -114,7 +113,11 @@ export function watchSlots(db: DatabaseSync) {
           AND json_extract(data,'$.state')='pending'
         )`,
       ).run(slot.item, slot.booking)
-      notify.push({ ...slot, reviewer: slot.secondary })
+      if (
+        slot.item !== selfResolvedItem?.item ||
+        slot.secondary !== selfResolvedItem.reviewer
+      )
+        notify.push({ ...slot, reviewer: slot.secondary })
     }
     if (!notify.length) return true
 

@@ -18,7 +18,11 @@ type Project = WorkspaceData['projects'][number]
 
 // Index once for the whole workspace. Every item is a separate what-if,
 // so a simulated opening never consumes capacity for another projection.
-export function sopScheduler(data: ScheduleInput, now: number) {
+export function sopScheduler(
+  data: ScheduleInput,
+  now: number,
+  pairDeclines: ReadonlySet<string> = new Set(),
+) {
   const blocked = new Set(
     data.dependencies?.filter((d) => d.blocked).map((d) => d.id),
   )
@@ -90,6 +94,7 @@ export function sopScheduler(data: ScheduleInput, now: number) {
           continue
         if (deadline < start + slotMs || declined.has(item.id + '/' + start))
           continue
+        if (pairDeclines.has(item.id + '/' + uid + '/' + start)) continue
         const busy = occupied.get(uid + '/' + start)
         if (busy && busy !== item.id) continue
         // The primary must be free at this exact time too. Mark its presence

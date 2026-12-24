@@ -31,6 +31,7 @@ const known: Record<string, string> = {
   review_availability: 'uid revision checked_at starts manual?',
   review_slots: 'item reviewer start version revision booking?',
   review_pairs: 'item version booking revision secondary cosigned',
+  review_pair_declines: 'item version reviewer start',
   review_notices: 'uid id start',
   feed_receipt: 'log_id release rows',
   intake_events: 'source id title version?',
@@ -458,6 +459,7 @@ export async function resetForRestore(
         'DELETE FROM project_members; UPDATE projects SET revision=revision+1',
       )
     if (tables.has('review_declines')) db.exec('DELETE FROM review_declines')
+    if (tables.has('review_pair_declines')) db.exec('DELETE FROM review_pair_declines')
     if (tables.has('review_responses')) db.exec('DELETE FROM review_responses')
     if (tables.has('review_availability')) db.exec('DELETE FROM review_availability')
     if (tables.has('review_slots')) db.exec('DELETE FROM review_slots')

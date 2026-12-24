@@ -15,6 +15,7 @@ export function CosignTasks({
   busy: boolean;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 }) {
+  const started = useSopExpiry(task.start, clockOffset);
   const expired = useSopExpiry(
     Math.min(task.validUntil ?? Infinity, task.start + 1800000),
     clockOffset,
@@ -63,6 +64,26 @@ export function CosignTasks({
           </button>
         )}
       </details>
+      {!started && !task.cosigned && (
+        <button
+          type="button"
+          className="btn ws-decline-pair"
+          disabled={busy}
+          onClick={() => {
+            if (
+              window.confirm(
+                t(
+                  "Decline this time and release both seats? The ticket stays pending and still needs two reviewers.",
+                  "Từ chối khung giờ này và hủy lịch của cả hai người? Phiếu vẫn chờ duyệt và vẫn cần hai người.",
+                ),
+              )
+            )
+              void send("declinePair", { id: task.id, booking: task.booking });
+          }}
+        >
+          {t("Decline time slot", "Từ chối giờ hẹn")}
+        </button>
+      )}
       {task.cosigned && (
         <strong role="status">
           {t("Second review confirmed", "Đã có xác nhận thứ hai")}
