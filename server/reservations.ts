@@ -1,5 +1,6 @@
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { requireAvailability } from './availability.js'
+import { blockedItems, requireUnblocked } from './dependencies.js'
 import {
   slotMs as halfHour,
   horizonMs as horizon,
@@ -141,6 +142,69 @@ function hasDeclines(db: DatabaseSync) {
       "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'",
     )
     .get()
+}
+
+// Dependency edits advance history once while leaving the assignment intact.
+// A decline releases its own hold, so it must survive even without a booking.
+export function carryDependencyDeclines(
+  db: DatabaseSync,
+  id: string,
+  reviewer: string,
+  version: number,
+  revision: number,
+) {
+  const match = 'item=? AND reviewer=? AND version=? AND revision=? AND start>?'
+  const args = [id, reviewer, version, revision, Date.now()]
+  if (hasDeclines(db))
+    db.prepare(
+      `UPDATE review_declines SET revision=revision+1 WHERE ${match}`,
+    ).run(...args)
+  // Older workspaces store only the latest reply, with no decline table.
+  if (hasResponses(db))
+    db.prepare(
+      `UPDATE review_responses SET revision=revision+1 WHERE status='declined' AND ${match}`,
+    ).run(...args)
+}
+
+export function releaseDependencyHold(db: DatabaseSync, id: string) {
+  const hold = db
+    .prepare(
+      'DELETE FROM review_slots WHERE item=? RETURNING reviewer,version,revision',
+    )
+    .get(id)
+  if (!hold) throw Error('STALE_VERSION')
+  if (hasResponses(db))
+    db.prepare(
+      "DELETE FROM review_responses WHERE item=? AND status='accepted'",
+    ).run(id)
+  carryDependencyDeclines(
+    db,
+    id,
+    String(hold.reviewer),
+    Number(hold.version),
+    Number(hold.revision),
+  )
+}
+
+// Run after reopening verified descendants, including during legacy repair.
+// Even a temporarily suspended reviewer must not regain a blocked booking.
+export function blockedHolds(db: DatabaseSync): string[] {
+  if (!initialized(db)) return []
+  const blocked = blockedItems(db)
+  if (!blocked) return []
+  return db
+    .prepare(
+      `
+    SELECT s.item FROM review_slots s JOIN work_items w ON w.id=s.item
+    WHERE s.start>? AND s.item IN (${blocked})
+      AND json_extract(w.data,'$.state')='pending'
+      AND json_extract(w.data,'$.assignedReviewer')=s.reviewer
+      AND json_extract(w.data,'$.version')=s.version
+      AND s.revision=(SELECT count(*) FROM work_history h WHERE h.item=s.item)
+  `,
+    )
+    .all(Date.now() - halfHour)
+    .map((row) => String(row.item))
 }
 
 // A new hold replaces the latest reply, but must not revive an earlier
@@ -294,6 +358,8 @@ export function replySlot(
       : undefined
   // Check authority before distinguishing a missing booking from a live one.
   requireAuthority(db, actor.id, item, hold ? Number(hold.start) + halfHour : 0)
+  if (item.state === 'pending' && response === 'accepted')
+    requireUnblocked(db, id)
   if (!hold) throw Error('STALE_VERSION')
   if (Number(hold.start) <= Date.now()) throw Error('INVALID_STATE')
   const accepted =
@@ -374,6 +440,14 @@ export function reserve(
     .get(id)
   if (!item) throw Error('NOT_FOUND')
   if (reviewer === item.author) throw Error('SELF_REVIEW')
+  // Owner retries may still carry the revision before automatic release.
+  if (
+    action === 'reserve' &&
+    item.state === 'pending' &&
+    version === item.version &&
+    reviewer === item.assigned
+  )
+    requireUnblocked(db, id)
   if (version !== item.version || revision !== item.revision)
     throw Error('STALE_VERSION')
   if (item.state !== 'pending') throw Error('INVALID_STATE')

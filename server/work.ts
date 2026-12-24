@@ -1,5 +1,6 @@
 import { checkPublication, pilot } from './pilot.js'
 import { checkDependencies, staleApprovals } from './dependencies.js'
+import { blockedHolds, releaseDependencyHold } from './reservations.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { reopenNomination } from './appealSource.js'
@@ -179,7 +180,14 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     )
     .iterate(...scope)
   for (const row of events) {
-    items.get(String(row.item))?.history.push(JSON.parse(String(row.event)))
+    const event: WorkEvent = JSON.parse(String(row.event))
+    // Preserve the revision count without exposing another person's booking.
+    if (actor.role !== 'owner' && event.action === 'dependencyRelease') {
+      event.action = 'setDependency'
+      event.actor = 'System'
+      event.note = ''
+    }
+    items.get(String(row.item))?.history.push(event)
   }
   result.items = [...items.values()]
   return result
@@ -514,7 +522,6 @@ const system = { id: 'system', name: 'System', role: 'system' } as const
 // decisions and reservations, and the event changes the status pass anchor.
 export function reopenDependencies(db: DatabaseSync, changed?: string) {
   const stale = staleApprovals(db, changed)
-  if (!stale.size) return false
   const at = new Date().toISOString()
   for (const id of stale) {
     const item = load(db, id)
@@ -529,7 +536,16 @@ export function reopenDependencies(db: DatabaseSync, changed?: string) {
     resetPermissions(item)
     persistEvent(db, item, system, 'dependencyReopen', '')
   }
-  return true
+  // Releasing the hold alone would allow a delayed reserve retry to rebook
+  // it once the prerequisite becomes verified again. Advance history as well.
+  const holds = blockedHolds(db)
+  for (const id of holds) {
+    const item = load(db, id)
+    releaseDependencyHold(db, id)
+    item.updated = at
+    persistEvent(db, item, system, 'dependencyRelease', '')
+  }
+  return stale.size > 0 || holds.length > 0
 }
 
 function persistTransition(

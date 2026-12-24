@@ -979,6 +979,7 @@ export async function execute(
               "STALE_VERSION",
               "INVALID_STATE",
               "SELF_REVIEW",
+              "DEPENDENCY_BLOCKED",
               "FORBIDDEN",
             ].includes(error.message)
           )

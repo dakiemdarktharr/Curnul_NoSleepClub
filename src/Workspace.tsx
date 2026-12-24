@@ -1096,6 +1096,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Reviewer assignment updated",
       "Cập nhật phân công duyệt",
     ),
+    dependencyRelease: t(
+      "Slot released · prerequisite changed",
+      "Đã trả ca · điều kiện thay đổi",
+    ),
     dependencyReopen: t("Prerequisite changed", "Điều kiện đã thay đổi"),
     expireEvidence: t("Evidence expired", "Bằng chứng hết hiệu lực"),
     create: t("Submit for review", "Gửi xét duyệt"),
@@ -1242,6 +1246,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   }
   function record(item: Item) {
     const pending = item.state === "pending";
+    const waiting = dependencies.get(item.id)?.blocked;
     const appeal = pending ? item.appeal : undefined;
     const slot = data?.slots?.find((row) => row.item === item.id);
     const reply = replies.find((r) => r.item === item.id);
@@ -1269,7 +1274,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const declared = data?.availability?.find((r) => r.uid === assigned?.id);
     const firstStart = (Math.floor(calendarNow / 1800000) + 1) * 1800000;
     const starts =
-      owner && assigned && !slot && item.state === "pending"
+      owner && assigned && !slot && !waiting && pending
         ? (
             (declared?.manual ? undefined : declared?.starts) ??
             Array.from({ length: 96 }, (_, i) => firstStart + i * 1800000)
@@ -1372,6 +1377,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </small>
           </p>
         )}
+        {owner &&
+          pending &&
+          waiting &&
+          !slot &&
+          !reply &&
+          item.history.at(-1)?.action === "dependencyRelease" && (
+            <div className="dep-again">{labels.dependencyRelease}</div>
+          )}
         {needsReviewAgain(item) && (
           <div className="dep-again">
             {t(
@@ -1575,105 +1588,109 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </form>
           </div>
         )}
-        {owner && !authorLeft && pending && assigned && (!paused || slot) && (
-          <details key={assigned.id}>
-            <summary>
-              {t("Book a reviewer", "Giữ lịch người duyệt")}
-              {slot ? " · " + time(new Date(slot.start).toISOString()) : ""}
-            </summary>
-            {slot ? (
-              <div className="ws-row">
-                <strong>{assigned.name}</strong>
-                <button
-                  className="btn"
-                  onClick={() =>
-                    request("release", {
-                      ...base,
-                      booking: slot.booking,
-                      reviewer: slot.reviewer,
-                      start: slot.start,
-                    })
-                  }
-                >
-                  {t("Release slot", "Hủy giữ lịch")}
-                </button>
-              </div>
-            ) : !starts.length ? (
-              <p className="ws-hint">
-                {t(
-                  "No bookable slot. Check availability, bookings and limits.",
-                  "Chưa có ca phù hợp. Kiểm tra giờ rảnh, lịch đã đặt và hạn mức.",
-                )}
-              </p>
-            ) : (
-              <form
-                className="ws-stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const fd = new FormData(e.currentTarget);
-                  const start = Number(fd.get("start"));
-                  if (
-                    start <= Date.now() ||
-                    !permits(declared, start, Date.now()) ||
-                    !covers(project, item, assigned.id, start + 1800000)
-                  ) {
-                    setError("STALE_VERSION");
-                    return;
-                  }
-                  if (
-                    declared?.manual &&
-                    !confirmManual(vi, [assigned.name], start)
-                  )
-                    return;
-                  void request("reserve", {
-                    ...base,
-                    ...(declared?.manual
-                      ? { manualRevision: declared.revision }
-                      : {}),
-                    reviewer: assigned.id,
-                    start,
-                  });
-                }}
-              >
-                <small>
+        {owner &&
+          !authorLeft &&
+          pending &&
+          assigned &&
+          ((!waiting && !paused) || slot) && (
+            <details key={assigned.id}>
+              <summary>
+                {t("Book a reviewer", "Giữ lịch người duyệt")}
+                {slot ? " · " + time(new Date(slot.start).toISOString()) : ""}
+              </summary>
+              {slot ? (
+                <div className="ws-row">
+                  <strong>{assigned.name}</strong>
+                  <button
+                    className="btn"
+                    onClick={() =>
+                      request("release", {
+                        ...base,
+                        booking: slot.booking,
+                        reviewer: slot.reviewer,
+                        start: slot.start,
+                      })
+                    }
+                  >
+                    {t("Release slot", "Hủy giữ lịch")}
+                  </button>
+                </div>
+              ) : !starts.length ? (
+                <p className="ws-hint">
                   {t(
-                    "Internal calendar only. Choose a 30-minute slot in your local time. A new revision cancels the booking.",
-                    "Lịch nội bộ. Chọn 30 phút theo giờ máy. Gửi phiên bản mới sẽ hủy lịch.",
+                    "No bookable slot. Check availability, bookings and limits.",
+                    "Chưa có ca phù hợp. Kiểm tra giờ rảnh, lịch đã đặt và hạn mức.",
                   )}
-                </small>
-                <label>
-                  {t("Reviewer", "Người duyệt")}
-                  <select
-                    name="reviewer"
-                    aria-label={t("Reviewer", "Người duyệt")}
-                    disabled
-                  >
-                    <option value={assigned.id}>{assigned.name}</option>
-                  </select>
-                </label>
-                <label>
-                  {t("Start time", "Bắt đầu")}
-                  <select
-                    key={declared?.revision ?? 0}
-                    name="start"
-                    required
-                    defaultValue=""
-                  >
-                    <option value="">{t("Choose a time", "Chọn giờ")}</option>
-                    {starts.map((start) => (
-                      <option key={start} value={start}>
-                        {time(new Date(start).toISOString())}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <button className="btn primary">
-                  {t("Reserve slot", "Giữ lịch")}
-                </button>
-              </form>
-            )}
-          </details>
-        )}
+                </p>
+              ) : (
+                <form
+                  className="ws-stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const fd = new FormData(e.currentTarget);
+                    const start = Number(fd.get("start"));
+                    if (
+                      start <= Date.now() ||
+                      !permits(declared, start, Date.now()) ||
+                      !covers(project, item, assigned.id, start + 1800000)
+                    ) {
+                      setError("STALE_VERSION");
+                      return;
+                    }
+                    if (
+                      declared?.manual &&
+                      !confirmManual(vi, [assigned.name], start)
+                    )
+                      return;
+                    void request("reserve", {
+                      ...base,
+                      ...(declared?.manual
+                        ? { manualRevision: declared.revision }
+                        : {}),
+                      reviewer: assigned.id,
+                      start,
+                    });
+                  }}
+                >
+                  <small>
+                    {t(
+                      "Internal calendar only. Choose a 30-minute slot in your local time. A new revision cancels the booking.",
+                      "Lịch nội bộ. Chọn 30 phút theo giờ máy. Gửi phiên bản mới sẽ hủy lịch.",
+                    )}
+                  </small>
+                  <label>
+                    {t("Reviewer", "Người duyệt")}
+                    <select
+                      name="reviewer"
+                      aria-label={t("Reviewer", "Người duyệt")}
+                      disabled
+                    >
+                      <option value={assigned.id}>{assigned.name}</option>
+                    </select>
+                  </label>
+                  <label>
+                    {t("Start time", "Bắt đầu")}
+                    <select
+                      key={declared?.revision ?? 0}
+                      name="start"
+                      required
+                      defaultValue=""
+                    >
+                      <option value="">{t("Choose a time", "Chọn giờ")}</option>
+                      {starts.map((start) => (
+                        <option key={start} value={start}>
+                          {time(new Date(start).toISOString())}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button className="btn primary">
+                    {t("Reserve slot", "Giữ lịch")}
+                  </button>
+                </form>
+              )}
+            </details>
+          )}
         <details>
           <summary>
             {t("Evidence and history", "Bằng chứng và lịch sử")}
@@ -1690,7 +1707,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           {item.history.map((event, i) => (
             <p className="ws-event" key={i}>
               {time(event.at)} ·{" "}
-              {event.action === "dependencyReopen"
+              {event.action === "dependencyReopen" ||
+              event.action === "dependencyRelease"
                 ? t("System", "Hệ thống")
                 : event.actor}{" "}
               · {labels[event.action]} · v{event.version}{" "}
@@ -1742,7 +1760,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <button
                     type="button"
                     className="btn primary"
-                    disabled={dependencies.get(item.id)?.blocked}
+                    disabled={waiting}
                     onClick={() => request("verify", base)}
                   >
                     {labels.verify}
@@ -2393,6 +2411,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "planner" && (
                   <ReviewPlanner
+                    reveal={openRecord}
                     key={JSON.stringify(
                       data.availability
                         ?.filter(

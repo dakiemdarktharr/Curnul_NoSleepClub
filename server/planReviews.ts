@@ -1,6 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor } from '../shared/work.js'
 import { assignReviewer } from './scope.js'
+import { requireUnblocked } from './dependencies.js'
 import { reservations, reserve } from './reservations.js'
 
 type Entry = {
@@ -76,6 +77,10 @@ export function planReviews(
     for (const entry of entries) {
       const current = lookup.get(entry.id)
       if (!current) throw Error('NOT_FOUND')
+      // A repeated plan can still refer to the revision before assignment
+      // and automatic release. Report the blocker before attempting any edit.
+      if (current.state === 'pending' && entry.version === current.version)
+        requireUnblocked(db, entry.id)
       if (
         entry.version !== current.version ||
         entry.revision !== current.revision

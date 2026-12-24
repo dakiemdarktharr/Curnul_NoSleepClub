@@ -195,3 +195,7 @@ Cấu hình đăng nhập tổ chức xác định danh sách do quản trị vi
 SQLite lưu cặp item và requires trong work_dependencies. Giao dịch sửa ghi lịch sử phiếu nguồn, vô hiệu hóa lịch gắn phiên bản trước và ghi nhật ký chủ nhóm. Sự kiện không cộng vào lịch đóng góp cá nhân. Khi đọc, máy chủ dùng ngăn xếp duyệt các cạnh chưa được giải quyết và dừng ở phiếu đã xác minh. Chủ nhóm nhận đường đi khép kín khi đủ quyền. Giới hạn tổng 4.096 mã trên các đường đi trả về. Một số đường đi dài hoặc lặp có thể bị lược bỏ. Không dùng giới hạn hiển thị để cho phép xác minh. Người khác chỉ nhận id phiếu họ được xem và cờ bị chặn.
 
 Trong cùng giao dịch, máy chủ duyệt ngược các cạnh bằng tập hợp để mỗi phiếu chỉ mở lại một lần. Sự kiện dependencyReopen do hệ thống ghi không chứa tên người sửa hay mã phiếu điều kiện. Sự kiện này bắt đầu lượt duyệt mới và không tính vào hoạt động cá nhân. Với dữ liệu cũ, máy chủ đối chiếu trạng thái và thứ tự xác minh trong work_history. Lần đọc đã xác thực có thể ghi thay đổi nếu phát hiện xác minh lỗi thời.
+
+## K04–K05 · Điều kiện đặt ca
+
+Sau khi mở lại các phiếu đã xác minh, máy chủ kiểm tra cả ca của phiếu đang chờ. Khi tự trả ca, máy chủ ghi dependencyRelease vào lịch sử, tăng revision và giữ version. Yêu cầu cũ không thể đặt lại ca sau khi phiếu đủ điều kiện. Chỉ chủ nhóm thấy chi tiết trả ca trong lịch sử. Với tài khoản khác, sự kiện hiển thị dưới dạng thay đổi điều kiện, không đổi độ dài lịch sử.

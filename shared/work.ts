@@ -27,6 +27,7 @@ export type WorkAction =
   | 'assignReviewer'
   | 'expireEvidence'
   | 'dependencyReopen'
+  | 'dependencyRelease'
 
 export interface WorkEvent {
   action: WorkAction

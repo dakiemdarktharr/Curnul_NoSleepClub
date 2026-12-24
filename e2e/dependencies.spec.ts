@@ -108,7 +108,6 @@ test('Reopened approvals require independent review and new sharing permissions'
         id,
         version,
         revision,
-
         ...(author ? authorFields : ownerFields),
         ...extra,
       })
@@ -116,13 +115,27 @@ test('Reopened approvals require independent review and new sharing permissions'
       requires: upstream,
       enabled: true,
     })
+    await page.goto(origin + '/#workspace')
+    const planner = page.getByRole('button', {
+      name: 'Plan reviews',
+      exact: true,
+    })
+    await planner.click()
+    const totals = page.locator('.planner-counts strong')
+    await expect(totals).toHaveText(['1', '1', '0'])
+    await expect(
+      page.locator('.ws-planner-list').getByText('Final ledger'),
+    ).toHaveCount(0)
+    await page.locator('.planner-wait summary').click()
+    await page.locator('.planner-wait button').click()
+    await expect(page.locator('#record-' + report)).toBeFocused()
     await command('verify', upstream, 1, 1)
     await command('verify', report, 1, 2)
     await command('grant', report, 1, 3)
     await command('confirm', report, 1, 4, true)
     await command('share', report, 1, 5, true)
     await command('changes', upstream, 1, 2, false, { note: 'Check totals' })
-    await page.goto(origin + '/#workspace')
+    await page.reload()
     const card = page.locator('#record-' + report)
     await page.getByRole('button', { name: 'Review again · 1' }).click()
     await expect(card).toBeFocused()
@@ -138,6 +151,12 @@ test('Reopened approvals require independent review and new sharing permissions'
       evidence: 'Updated totals',
     })
     await command('verify', upstream, 2, 4)
+    await page.reload()
+    await planner.click()
+    await expect(totals).toHaveText(['1', '0', '0'])
+    await expect(page.locator('.ws-planner-list').first()).toContainText(
+      'Final ledger',
+    )
     await page.reload()
     await expect(review).toBeEnabled()
     await review.click()

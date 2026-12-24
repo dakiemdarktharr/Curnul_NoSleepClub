@@ -318,3 +318,7 @@ npm run check giới hạn ba tiến trình Vitest để tránh tranh chấp CPU
 Chạy tests/dependencies.test.ts, tests/dr.test.ts và e2e/dependencies.spec.ts. Kiểm tra A chờ B và B chờ A, tài khoản chỉ xem A, điều kiện được mở lại trước thao tác xác minh, sửa từ tab cũ và giữ lịch lại cùng khung giờ. Kiểm tra không lộ mã hoặc tên B, không tăng hoạt động, gỡ liên kết hỏng không xóa cạnh đúng, bản sao có đích bị mất bị từ chối. Kịch bản trình duyệt chạy trên 43174.
 
 Kiểm tra chuỗi hình thoi, hoàn tác khi ghi thất bại, bằng chứng nguồn hết hiệu lực và quyền chia sẻ sau lần duyệt mới trong tests/dependencies.test.ts, tests/feedSync.test.ts và e2e/dependencies.spec.ts.
+
+## K04–K05 · Điều kiện đặt ca
+
+Chạy tests/slotReplies.test.ts và e2e/dependencies.spec.ts. Kiểm tra chặn cả lượt có một phiếu thiếu điều kiện, giải phóng sức chứa khi điều kiện mất hiệu lực, không phục hồi ca đã trả, giữ giờ đã từ chối trên cùng phân công và ẩn chi tiết lịch khỏi tác giả.

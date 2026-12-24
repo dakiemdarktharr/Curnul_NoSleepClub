@@ -2,7 +2,11 @@ import { isControlled, requireAuthority } from './authority.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
-import { reservations } from './reservations.js'
+import {
+  carryDependencyDeclines,
+  releaseDependencyHold,
+  reservations,
+} from './reservations.js'
 import { persistEvent } from './work.js'
 
 type RecordData = Omit<Item, 'history'>
@@ -125,6 +129,15 @@ export function setDependency(
           : 'DELETE FROM work_dependencies WHERE item=? AND requires=?',
       ).run(id, requires)
     }
+    if (hold) releaseDependencyHold(db, id)
+    else if (item.assignedReviewer)
+      carryDependencyDeclines(
+        db,
+        id,
+        item.assignedReviewer,
+        item.version,
+        Number(revision),
+      )
     item.updated = new Date().toISOString()
     persistEvent(db, item, actor, 'setDependency', '')
   })

@@ -193,3 +193,7 @@ Dùng nhóm giả và nhà cung cấp giả lập để thử. Xem cấu hình t
 Trong Đóng góp, chủ nhóm chọn Điều kiện duyệt của A, thêm B. Thêm A vào điều kiện của B. Mở Xem vòng phụ thuộc và chọn tên phiếu để chuyển đến nơi cần sửa. Gỡ điều kiện sai trên B, xác minh B rồi xác minh A bằng tài khoản đủ quyền. Việc thay điều kiện làm hủy lịch cũ nên cần xếp lại. Nếu phát hiện mất phiếu đích, đối chiếu kho nguồn trước khi chọn Gỡ liên kết hỏng. Kiểm tra nhật ký và tạo lại bản sao.
 
 Thử yêu cầu sửa B sau khi A và B đã được xác minh. Chọn Cần duyệt lại để đến A. Sau khi tác giả sửa và người duyệt xác minh B, A vẫn cần quyết định mới. Muốn chia sẻ A, cần cấp lại quyền và lấy xác nhận mới.
+
+## K04–K05 · Điều kiện đặt ca
+
+Trong Lên lịch duyệt, mở Kiểm tra điều kiện và chọn phiếu để xem nguyên nhân. Danh sách chọn loại các phiếu đang chờ điều kiện. Nếu một ca tự trả, xem người đã phân công ở mục Đóng góp và đặt ca mới sau khi đủ điều kiện. Xác nhận lại với người duyệt khi họ chưa chia sẻ giờ rảnh.

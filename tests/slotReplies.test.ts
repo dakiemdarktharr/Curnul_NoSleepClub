@@ -316,3 +316,346 @@ it.each(['pending', 'accepted'])(
     expect((await owner.state()).slots).toHaveLength(0)
   },
 )
+
+async function schedulingTeam() {
+  const group = await team()
+  const { owner, add, reviewer } = group
+  const author = await add('Author', 'member')
+  const create = async (source: string) => {
+    const { items } = await author.call('create', { ...sample, source })
+    return {
+      id: items.find((item) => item.source === source)!.id,
+      version: 1,
+      revision: 1,
+    }
+  }
+  const source = await create('Private prerequisite')
+  const target = await create('Review target')
+  await owner.call('setDependency', {
+    ...target,
+    requires: source.id,
+    enabled: true,
+  })
+  const entry = { ...target, revision: 2, start, reviewer: reviewer.id }
+  return { ...group, author, create, source, entry }
+}
+
+it('rolls back all assignments and reservations when a later plan entry is blocked', async () => {
+  const { owner, reviewer, add, create, source, entry } = await schedulingTeam()
+  const peer = await add('Peer', 'reviewer')
+  const ready = { ...(await create('Ready')), start, reviewer: peer.id }
+  const before = await owner.state()
+  const plan = { entries: [ready, entry] }
+  await expect(owner.call('planReviews', plan)).rejects.toThrow(
+    'DEPENDENCY_BLOCKED',
+  )
+  const rejected = await owner.state()
+  expect(rejected.items).toEqual(before.items)
+  expect(rejected.slots).toEqual([])
+  for (const actor of [reviewer, peer]) {
+    const scoped = await actor.state()
+    expect(scoped.assignedSlots).toEqual([])
+    expect(scoped.items).toEqual([])
+  }
+  await owner.call('verify', source)
+  const accepted = await owner.call('planReviews', plan)
+  expect(accepted.slots.map((slot) => slot.item).sort()).toEqual(
+    [ready.id, entry.id].sort(),
+  )
+}, 15000)
+
+it('rejects a direct reservation until the assigned item has verified prerequisites', async () => {
+  const { owner, reviewer, source, entry } = await schedulingTeam()
+  const assigned = await owner.call('assignReviewer', entry)
+  const request = { ...entry, revision: 3 }
+  await expect(owner.call('reserve', request)).rejects.toThrow(
+    'DEPENDENCY_BLOCKED',
+  )
+  const blocked = await owner.state()
+  expect(blocked.items).toEqual(assigned.items)
+  expect(blocked.slots).toEqual([])
+  expect((await reviewer.state()).assignedSlots).toEqual([])
+  await owner.call('verify', source)
+  const booked = await owner.call('reserve', request)
+  expect(booked.slots).toHaveLength(1)
+  expect((await owner.call('reserve', request)).slots).toEqual(booked.slots)
+}, 15000)
+
+it.each(['pending', 'accepted'])(
+  'frees the %s hold on prerequisite loss without reviving old reservations or replies',
+  async (status) => {
+    const { owner, author, reviewer, book, source, entry } =
+      await schedulingTeam()
+    const other = await book('Independent', owner, '', start + step)
+    await owner.call('verify', source)
+    const booked = await owner.call('planReviews', { entries: [entry] })
+    const request = { ...entry, revision: 3 }
+    const { id } = entry
+    const { booking } = booked.slots.find((slot) => slot.item === id)!
+    const accept = { id, booking, expected: 'pending', response: 'accepted' }
+    const decline = { ...accept, expected: status, response: 'declined' }
+    if (status === 'accepted') await reviewer.call('replySlot', accept)
+    const before = booked.items.find((item) => item.id === id)!
+    const lost = await owner.call('changes', {
+      ...source,
+      revision: 2,
+      note: 'Private correction',
+    })
+    const released = lost.items.find((item) => item.id === id)!
+    expect(released).toMatchObject({
+      ...before,
+      updated: expect.any(String),
+      history: [
+        ...before.history,
+        {
+          action: 'dependencyRelease',
+          actor: 'System',
+          note: '',
+          version: 1,
+          at: expect.any(String),
+        },
+      ],
+    })
+    expect(lost.slots).toEqual(other.booked.slots)
+    expect(lost.slotReplies).toEqual([other.pending])
+    expect(lost.declinedSlots ?? []).toEqual([])
+    const assigned = await reviewer.state()
+    expect(assigned.assignedSlots).toEqual([
+      { item: other.request.id, start: start + step },
+    ])
+    expect(assigned.slotReplies).toEqual([other.pending])
+    expect(assigned.dependencies).toEqual([{ id, blocked: true }])
+    for (const view of [assigned, await author.state()]) {
+      expect(
+        view.items.find((item) => item.id === id)?.history.at(-1),
+      ).toMatchObject({
+        action: 'setDependency',
+        actor: 'System',
+        note: '',
+        version: 1,
+      })
+      expect(JSON.stringify(view)).not.toContain('dependencyRelease')
+    }
+    expect(JSON.stringify(assigned)).not.toContain(source.id)
+    expect(JSON.stringify(assigned)).not.toContain('Private correction')
+    await expect(reviewer.call('replySlot', accept)).rejects.toThrow(
+      'DEPENDENCY_BLOCKED',
+    )
+    await expect(reviewer.call('replySlot', decline)).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    const fresh = { ...request, revision: 4 }
+    for (const retry of [request, fresh])
+      await expect(owner.call('reserve', retry)).rejects.toThrow(
+        'DEPENDENCY_BLOCKED',
+      )
+    const replacement = await book('Can use freed time')
+    await owner.call('release', {
+      ...replacement.request,
+      booking: replacement.accept.booking,
+    })
+    await author.call('revise', {
+      ...source,
+      revision: 3,
+      ...sample,
+      source: 'Private prerequisite',
+      evidence: 'Revised synthetic',
+    })
+    const restored = await owner.call('verify', {
+      id: source.id,
+      version: 2,
+      revision: 4,
+    })
+    expect(restored.slots).toEqual(other.booked.slots)
+    expect(restored.slotReplies).toEqual([other.pending])
+    expect(restored.items.find((item) => item.id === id)).toEqual(released)
+    await expect(owner.call('reserve', request)).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    await expect(reviewer.call('replySlot', accept)).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    const renewed = await owner.call('reserve', fresh)
+    const active = renewed.slots.find((slot) => slot.item === id)!
+    expect(active.booking).not.toBe(booking)
+    expect(renewed.slotReplies).toContainEqual({
+      item: id,
+      booking: active.booking,
+      start,
+      status: 'pending',
+    })
+    await expect(owner.call('release', { ...fresh, booking })).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    await expect(reviewer.call('replySlot', decline)).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    expect((await owner.state()).slots).toEqual(renewed.slots)
+  },
+  20000,
+)
+
+it('repairs a blocked legacy hold without a booking column once, even when the reviewer reads first', async () => {
+  const { owner, reviewer, add, source, entry } = await schedulingTeam()
+  await owner.call('verify', source)
+  const view = await owner.call('planReviews', { entries: [entry] })
+  const db = new DatabaseSync(join(dir, view.code + '.sqlite'))
+  try {
+    db.exec('ALTER TABLE review_slots DROP COLUMN booking')
+    db.prepare(
+      "UPDATE work_items SET data=json_set(data,'$.state','changes') WHERE id=?",
+    ).run(source.id)
+  } finally {
+    db.close()
+  }
+  const assigned = await reviewer.state()
+  expect(assigned.assignedSlots).toEqual([])
+  expect(assigned.slotReplies ?? []).toEqual([])
+  const repaired = await owner.state()
+  expect(repaired.slots).toEqual([])
+  const item = repaired.items.find((row) => row.id === entry.id)!
+  expect(item.history).toHaveLength(4)
+  expect(item.history.at(-1)).toMatchObject({
+    action: 'dependencyRelease',
+    actor: 'System',
+    note: '',
+    version: 1,
+  })
+  expect((await owner.state()).items).toEqual(repaired.items)
+  const clear = await owner.call('release', {
+    ...entry,
+    revision: 4,
+    booking: 'legacy',
+  })
+  expect(clear.slots).toEqual([])
+  expect(clear.items).toEqual(repaired.items)
+  const next = await add('Replacement', 'reviewer')
+  await owner.call('assignReviewer', {
+    ...entry,
+    revision: 4,
+    reviewer: next.id,
+  })
+  const reassigned = await next.state()
+  expect(reassigned.items[0].history[3]).toEqual({
+    ...item.history[3],
+    action: 'setDependency',
+  })
+  expect(JSON.stringify(reassigned)).not.toContain('dependencyRelease')
+  expect(JSON.stringify(reassigned)).not.toContain(source.id)
+}, 15000)
+
+it('keeps an earlier decline when a transitive prerequisite cancels a later booking', async () => {
+  const { owner, author, reviewer, source, entry, create } =
+    await schedulingTeam()
+  const root = await create('Original')
+  await owner.call('setDependency', {
+    ...source,
+    requires: root.id,
+    enabled: true,
+  })
+  await owner.call('verify', root)
+  await owner.call('verify', { ...source, revision: 2 })
+  const planned = await owner.call('planReviews', { entries: [entry] })
+  await reviewer.call('replySlot', {
+    id: entry.id,
+    booking: planned.slots[0].booking,
+    response: 'declined',
+    expected: 'pending',
+  })
+  const later = { ...entry, revision: 3, start: start + step }
+  await owner.call('reserve', later)
+  const changed = await author.call('revise', {
+    ...root,
+    revision: 2,
+    ...sample,
+    source: 'Original',
+    evidence: 'Updated',
+  })
+  expect(changed.items.find((item) => item.id === source.id)).toMatchObject({
+    state: 'pending',
+    version: 2,
+  })
+  const affected = changed.items.find((item) => item.id === entry.id)!
+  expect(affected.history.at(-1)?.action).toBe('setDependency')
+  expect(affected.history).toHaveLength(4)
+  const lost = await owner.state()
+  expect(
+    lost.items.find((item) => item.id === entry.id)?.history.at(-1),
+  ).toEqual({
+    ...affected.history.at(-1),
+    action: 'dependencyRelease',
+  })
+  expect(lost.slots).toEqual([])
+  expect(lost.slotReplies ?? []).toEqual([])
+  expect(lost.declinedSlots).toEqual([{ item: entry.id, start }])
+  await owner.call('verify', { id: root.id, version: 2, revision: 3 })
+  const restored = await owner.call('verify', {
+    id: source.id,
+    version: 2,
+    revision: 4,
+  })
+  expect(restored.slots).toEqual([])
+  await expect(
+    owner.call('reserve', { ...entry, revision: 4 }),
+  ).rejects.toThrow('CONFLICT')
+  const booked = await owner.call('reserve', { ...later, revision: 4 })
+  expect(booked.slots).toHaveLength(1)
+  expect(booked.slots[0].start).toBe(later.start)
+}, 15000)
+
+it('keeps a standalone decline across dependency edits including a legacy response-only workspace', async () => {
+  const { owner, reviewer, book, add } = await team()
+  const author = await add('Author', 'member')
+  const source = 'Verified prerequisite'
+  const created = await author.call('create', { ...sample, source })
+  const requires = created.items[0].id
+  await owner.call('verify', { id: requires, version: 1, revision: 1 })
+  const { request, decline, pending } = await book('Declined review')
+  await reviewer.call('replySlot', decline)
+  const { id, version, revision } = request
+  const linked = await owner.call('setDependency', {
+    id,
+    version,
+    revision,
+    requires,
+    enabled: true,
+  })
+  const expected = [{ ...pending, status: 'declined' }]
+  const checkDecline = async (next: number) => {
+    const state = await owner.state()
+    expect(state.slots).toEqual([])
+    expect(state.declinedSlots).toEqual([{ item: id, start }])
+    expect(state.slotReplies).toEqual(expected)
+    expect((await reviewer.state()).slotReplies).toEqual(expected)
+    await expect(
+      owner.call('reserve', { ...request, revision: next }),
+    ).rejects.toThrow('CONFLICT')
+  }
+  expect(linked.dependencies).toContainEqual({
+    id,
+    requires: [requires],
+    blocked: false,
+  })
+  await checkDecline(revision + 1)
+  const db = new DatabaseSync(join(dir, linked.code + '.sqlite'))
+  try {
+    db.exec('DROP TABLE review_declines')
+  } finally {
+    db.close()
+  }
+  await owner.call('setDependency', {
+    id,
+    version,
+    revision: revision + 1,
+    requires,
+    enabled: false,
+  })
+  await checkDecline(revision + 2)
+  const other = await owner.call('reserve', {
+    ...request,
+    revision: revision + 2,
+    start: start + step,
+  })
+  expect(other.slots[0].start).toBe(start + step)
+  expect(other.declinedSlots).toEqual([{ item: id, start }])
+}, 15000)

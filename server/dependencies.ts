@@ -55,6 +55,16 @@ export function staleApprovals(db: DatabaseSync, changed?: string) {
 const edges = `SELECT d.item,d.requires,w.id IS NULL AS missing,json_extract(w.data,'$.state') IS NOT 'verified' AS blocked
   FROM work_dependencies d LEFT JOIN work_items w ON w.id=d.requires`
 
+export function blockedItems(db: DatabaseSync) {
+  return hasEdges(db) ? `SELECT item FROM (${edges}) WHERE blocked` : undefined
+}
+
+export function requireUnblocked(db: DatabaseSync, id: string) {
+  const blocked = blockedItems(db)
+  if (blocked && db.prepare(`${blocked} AND item=? LIMIT 1`).get(id))
+    throw Error('DEPENDENCY_BLOCKED')
+}
+
 export function checkDependencies(
   db: DatabaseSync,
   id: string,
@@ -67,13 +77,7 @@ export function checkDependencies(
     )
     .get(id)
   if (history && revision !== history.revision) throw Error('STALE_VERSION')
-  if (
-    hasEdges(db) &&
-    db
-      .prepare(`SELECT 1 FROM (${edges}) WHERE item=? AND blocked LIMIT 1`)
-      .get(id)
-  )
-    throw Error('DEPENDENCY_BLOCKED')
+  requireUnblocked(db, id)
 }
 
 // On finding a loop, every node still on the stack reaches that loop.

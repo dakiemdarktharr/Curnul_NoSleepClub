@@ -18,6 +18,7 @@ type Props = {
   vi: boolean;
   data: WorkspaceData;
   busy: boolean;
+  reveal: (id: string) => void;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 };
 
@@ -31,7 +32,7 @@ function blank(data: WorkspaceData) {
   };
 }
 
-export default function ReviewPlanner({ vi, data, busy, send }: Props) {
+export default function ReviewPlanner({ vi, data, busy, send, reveal }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [draft, setDraft] = useState(() => blank(data));
   type Result = ReturnType<typeof searchReviews>;
@@ -136,9 +137,16 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   };
   const project = (item: Item) =>
     data.projects.find((p) => p.id === item.projectId);
+  const blockedIds = new Set(
+    data.dependencies?.filter((d) => d.blocked).map((d) => d.id),
+  );
+  const waiting = data.items.filter(
+    (item) => item.state === "pending" && blockedIds.has(item.id),
+  );
   const pending = data.items.filter(
     (item) =>
       item.state === "pending" &&
+      !blockedIds.has(item.id) &&
       !item.assignedReviewer &&
       canContribute(data.members.find((m) => m.id === item.authorId)?.role) &&
       (!item.projectId ||
@@ -295,24 +303,53 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   return (
     <section className="panel ws-box ws-stack ws-planner">
       <h2>{t("Schedule a review round", "Xếp lịch cho một lượt duyệt")}</h2>
-      <p>
-        {t(
-          "One review per person per 30-minute window. Check manually with anyone who has not shared their hours.",
-          "Mỗi người duyệt một phiếu trong 30 phút. Hỏi trực tiếp nếu người duyệt chưa chia sẻ giờ rảnh.",
-        )}
-      </p>
+      <div className="planner-counts">
+        <div>
+          {t("Unassigned pool", "Chờ phân công")}
+          <strong>{pending.length}</strong>
+        </div>
+        <div>
+          {t("Prerequisites pending", "Chờ điều kiện")}
+          <strong>{waiting.length}</strong>
+        </div>
+        <div>
+          {t("Slots held", "Ca đã giữ")}
+          <strong>{data.slots.length}</strong>
+        </div>
+      </div>
+      {waiting.length > 0 && (
+        <details className="planner-wait">
+          <summary>
+            {t("Check prerequisites", "Kiểm tra điều kiện")} · {waiting.length}
+          </summary>
+          <div>
+            {waiting.map((item) => (
+              <button
+                type="button"
+                key={item.id}
+                onClick={() => reveal(item.id)}
+              >
+                <span>{item.title}</span>
+                <span>{item.id.slice(-6)} ↗</span>
+              </button>
+            ))}
+          </div>
+        </details>
+      )}
       {notice && (
         <p role="status" className="ws-hint">
           {notices[notice]}
         </p>
       )}
       {!pending.length ? (
-        <p>
-          {t(
-            "No pending contributions available for assignment.",
-            "Không có phiếu chờ duyệt đủ điều kiện phân công.",
-          )}
-        </p>
+        waiting.length ? null : (
+          <p>
+            {t(
+              "No pending contributions available for assignment.",
+              "Không có phiếu chờ duyệt đủ điều kiện phân công.",
+            )}
+          </p>
+        )
       ) : (
         <>
           {nextOffers.length > 0 && (
@@ -348,11 +385,12 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
             </select>
           </label>
           <small>
+            {t("1 review per person · 30 min", "1 phiếu mỗi người · 30 phút")} ·{" "}
             {t("Device time", "Giờ trên thiết bị")} ·{" "}
             {Intl.DateTimeFormat().resolvedOptions().timeZone}.{" "}
             {t(
-              "Changing the time clears your selection of reviewers.",
-              "Đổi giờ sẽ bỏ chọn người duyệt.",
+              "Confirm unshared hours directly. Changing the time clears selected reviewers.",
+              "Hỏi trực tiếp nếu chưa có giờ rảnh. Đổi giờ sẽ bỏ chọn người duyệt.",
             )}
           </small>
           <div className="ws-planner-columns">
