@@ -109,3 +109,7 @@ Tạo phiếu, dùng tài khoản khác từ chối. Tác giả mở Đóng góp
 ### Xem phiếu cần người thay thế
 
 Dùng tài khoản chủ nhóm mở Kết quả xét duyệt. Mở một phiếu từ hàng đợi để kiểm tra quyền, sau đó đối chiếu lịch và phân công. Nếu chủ nhóm là người đã bác, phải tìm người khác đủ quyền. Tải lại để nhận trạng thái từ thiết bị khác. Chọn lượt sửa phiếu để xem phân bố thời gian từ yêu cầu sửa đến phiên bản kế tiếp.
+
+### Chi phí 90 ngày
+
+Chủ nhóm mở Chi phí 90 ngày, chọn Nạp ví dụ giả lập rồi kiểm tra hai chênh lệch. Dấu dương nghĩa là phương án ghép có chi phí cao hơn Curnul trong giả định đang xem. Đổi chi phí cam kết để thử đảo chiều kết luận. Lưu trước khi rời mục. Khi tab khác thay đổi dữ liệu, đối chiếu từng dòng khác biệt. Nạp bản cũ tạo bản nháp. Chỉ lưu mới ghi phiên bản tiếp theo.

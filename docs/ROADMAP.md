@@ -113,3 +113,7 @@ Trong mục Đóng góp, xem các phiếu theo lần cập nhật cuối và tr�
 ### J08 · Số liệu theo vai trò
 
 Chủ nhóm đã xem được hàng đợi kháng nghị, khả năng phân công theo quyền và thời gian kháng nghị hoặc sửa phiếu thủ công theo vai trò của phiên bản gốc. Chưa có khảo sát tự nguyện, đối chứng độc lập hay số liệu thật. Không suy ra sự tự nguyện từ việc nhân viên nhận đề cử.
+
+### J06 · Chi phí trong kỳ và nghĩa vụ sau kỳ
+
+Đã có bảng tính cho hai phương án cùng khối lượng và 90 ngày. Cần chốt cấu hình có đầu ra tương đương, gói và điều khoản thực, nhật ký giờ làm, số lần sửa, phí API và chi phí vận hành. Kiểm tra riêng sai sót và điều kiện dừng trước khi dùng số liệu để quyết định. Kịch bản giả lập không chứng minh lợi thế chi phí.

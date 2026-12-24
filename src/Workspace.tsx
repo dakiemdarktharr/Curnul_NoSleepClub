@@ -36,6 +36,7 @@ import WorkspaceStats from "./WorkspaceStats";
 import PilotControls from "./PilotControls";
 import Nominations from "./Nominations";
 import Intake from "./Intake";
+import CostComparison from "./CostComparison";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
 import ReviewPlanner from "./ReviewPlanner";
@@ -61,6 +62,7 @@ type Panel =
   | "items"
   | "members"
   | "projects"
+  | "costs"
   | "reviewReport"
   | "planner"
   | "audit"
@@ -211,6 +213,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     FEED_CAPACITY: t(
       "Import failed. Check affected shares and manually unlink withdrawn records before retrying.",
       "Không đủ dung lượng để nhập. Kiểm tra chứng nhận đang chia sẻ và gỡ thủ công cặp có nguồn đã rút trước khi thử lại.",
+    ),
+    COST_STALE: t(
+      "Scenario changed. Compare the latest revision before saving.",
+      "Kịch bản đã đổi. Đối chiếu bản mới nhất trước khi lưu.",
+    ),
+    COST_UNCONFIRMED: t(
+      "Save unconfirmed. Check the latest revision.",
+      "Chưa xác nhận lưu. Kiểm tra phiên bản mới nhất.",
     ),
     FEED_STALE: t(
       "The inbox changed and has been refreshed. Review the source changes before importing again.",
@@ -370,7 +380,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       if (
         refreshing &&
         identity.current &&
-        (activePanel.current === "reviewReport" ||
+        (activePanel.current === "costs" ||
+          activePanel.current === "reviewReport" ||
           activePanel.current === "profile" ||
           activePanel.current === "assessment")
       )
@@ -465,6 +476,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         if (!result.ok) {
+          if (
+            action === "saveCosts" &&
+            current &&
+            (result.error === "STALE_VERSION" || res.status >= 500)
+          ) {
+            missingRecord =
+              result.error === "STALE_VERSION"
+                ? "COST_STALE"
+                : "COST_UNCONFIRMED";
+            return false;
+          }
           if (refreshing) {
             clear();
             setError(result.error || "UNAVAILABLE");
@@ -700,6 +722,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               setTotpSecret(result.totpSecret);
           }
         }
+        if (
+          (action === "costs" || action === "saveCosts") &&
+          next?.costHistory
+        ) {
+          setPanel("costs");
+          if (action === "saveCosts") channel.current?.postMessage("costs");
+        }
         if (action === "reviewReport" && next?.reviewReport)
           setPanel("reviewReport");
         if (action === "profile" && next) setPanel("profile");
@@ -733,6 +762,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "saveCosts" && current) {
+          missingRecord = "COST_UNCONFIRMED";
+          return false;
+        }
         if (trialWrite && current) {
           if (action === "stopTrials") uncertain = "STOP_UNCONFIRMED";
           else missingRecord = "TRIAL_UNCONFIRMED";
@@ -774,6 +807,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (
           refreshing ||
           action === "profile" ||
+          action === "costs" ||
           action === "reviewReport" ||
           action === "assessment" ||
           action === "trialState"
@@ -836,6 +870,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return;
         if (event.data === "invites") {
           setInvite("");
+          return;
+        }
+        if (event.data === "costs") {
+          if (identity.current && activePanel.current === "costs") refresh();
           return;
         }
         if (event.data === "records" || event.data === "trial-stop") {
@@ -994,6 +1032,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const sections = {
     items: t("Contributions", "Đóng góp"),
+    costs: t("90-day costs", "Chi phí 90 ngày"),
     reviewReport: t("Review outcomes", "Kết quả xét duyệt"),
     planner: t("Plan reviews", "Lên lịch duyệt"),
     assessment: t("SOP review", "Đánh giá SOP"),
@@ -1877,6 +1916,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           if (
                             key === "profile" ||
                             key === "assessment" ||
+                            key === "costs" ||
                             key === "reviewReport"
                           ) {
                             void request(key);
@@ -2044,6 +2084,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "projects" && (
                   <Projects vi={vi} data={data} busy={busy} send={request} />
+                )}
+                {owner && panel === "costs" && data.costHistory && (
+                  <CostComparison
+                    key={data.sessionTag}
+                    vi={vi}
+                    history={data.costHistory}
+                    busy={busy}
+                    save={(scenario, revision) =>
+                      request("saveCosts", { scenario, revision })
+                    }
+                  />
                 )}
                 {owner && panel === "reviewReport" && data.reviewReport && (
                   <ReviewOutcomes

@@ -710,3 +710,34 @@ it.each([false, true])(
   },
   45000,
 )
+
+it('retains private numeric scenarios across an isolated restore without exposing them to a new member', async () => {
+  const { owner, auth, backup, restore, replacement } = await setup()
+  const side = {
+    license: 0,
+    setup: 10,
+    operations: 0,
+    api: null,
+    reviewHours: 20,
+    correctionHours: 3,
+    maintenanceHours: 1,
+    remaining: 0,
+  }
+  const scenario = { cases: 600, hourly: 150000, curnul: side, combined: side }
+  await owner.call('saveCosts', { revision: 0, scenario })
+  const history = owner.w.costHistory
+  expect(history).toHaveLength(1)
+  backup()
+  const live = await auth({
+    action: 'login',
+    name: 'Demo owner',
+    password: replacement,
+    code: restore(),
+  })
+  expect(live.w.costHistory).toBeUndefined()
+  await live.call('costs')
+  expect(live.w.costHistory).toEqual(history)
+  const invite = (await live.call('invite', { role: 'member' })).invite
+  const member = await auth({ action: 'join', name: 'Demo writer', invite })
+  await expect(member.call('costs')).rejects.toThrow('FORBIDDEN')
+}, 45000)

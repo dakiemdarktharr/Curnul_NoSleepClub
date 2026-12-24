@@ -9,6 +9,7 @@ import {
 import { checkPublication, pilot, setPilot } from "./pilot.js";
 import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
+import { readCosts, readCostHistory, saveCosts } from "./costs.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
 import {
@@ -452,6 +453,18 @@ export async function execute(
       if (a === "state")
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       checkBinding(user, cookie, input);
+      if (a === "costs" || a === "saveCosts") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        if (a === "saveCosts") {
+          const previous = readCosts(db, user);
+          const saved = saveCosts(db, user, input);
+          if (saved.revision !== previous?.revision)
+            log(db, user.name, a, String(saved.revision));
+        }
+        const workspace = view(db, user, code, cookie);
+        workspace.costHistory = readCostHistory(db, user);
+        return { body: { ok: true, workspace } };
+      }
       if (a === "reviewReport") {
         if (user.role !== "owner") return fail("FORBIDDEN");
         const workspace = view(db, user, code, cookie);
@@ -940,6 +953,7 @@ export async function execute(
       input.requestId.length > 0) ||
       a === "sync" ||
       a === "import" ||
+      a === "saveCosts" ||
       a === "stopTrials" ||
       a === "submitTrial" ||
       a === "logout",

@@ -203,3 +203,7 @@ Chạy e2e/appeals.spec.ts với tác giả trên màn hình 375 px, chủ nhóm
 ### J08 · Hàng đợi và thời gian
 
 Chạy tests/reviewReport.test.ts, tests/appealCoverage.test.ts, tests/feedSync.test.ts và e2e/appeals.spec.ts. Kiểm tra đổi vai trò sau khi sửa, quyết định kháng nghị mở lượt sửa, nguồn bị rút, giờ thiếu, giới hạn hết hạn đúng thời điểm, tác giả rời nhóm và trạng thái không có người thay. Tài khoản thành viên và người duyệt nhận 403 khi yêu cầu báo cáo.
+
+### J06 · Chi phí
+
+Với 18 triệu đồng phí tăng thêm trong kỳ và 150.000 đồng mỗi giờ, cần tiết kiệm 120 giờ để hòa vốn khi chi phí khác bằng nhau. Thử thêm cam kết sau kỳ và xác minh tổng trong kỳ không đổi. Xóa phí API để kiểm tra tổng chưa xác định, nhập 0 để xác nhận miễn phí. tests/costMath.test.ts, tests/costs.test.ts, tests/dr.test.ts và e2e/costs.spec.ts kiểm tra cách tính, quyền, giữ 12 phiên bản, khôi phục nhóm, xung đột hai tab, phản hồi 409 và mất phản hồi sau khi máy chủ đã lưu.

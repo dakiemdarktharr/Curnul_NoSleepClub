@@ -286,3 +286,9 @@ Phiếu liên kết cần đề cử gốc đã đóng do quyết định, cặp
 ### Báo cáo xét duyệt
 
 Chỉ chủ nhóm được gọi `reviewReport` với mã tác nhân và phiên hợp lệ. Phản hồi thông thường không chứa báo cáo. Hàng chờ gồm mã phiếu đang kháng nghị và giờ bắt đầu nếu biết. Giao diện đối chiếu với danh sách nhóm, quyền dự án và hạn mức tại thời điểm tải. Phân biệt thiếu quyền của tác giả, thiếu người duyệt, chỉ chủ nhóm có thể duyệt, có người để phân công và đã phân công. Cần kiểm tra lịch riêng trước khi đặt ca. Khi tác giả bị gỡ hoặc hạ xuống người xem, gỡ phân công trên phiếu của họ kể cả ngoài dự án. Hệ thống vẫn cho chủ nhóm thu hồi quyền xuất đã cấp.
+
+### So sánh chi phí 90 ngày
+
+Chỉ chủ nhóm được gọi costs và saveCosts. Cả hai yêu cầu actorId và sessionTag khớp với phiên. Phản hồi thường không có costHistory. Lệnh lưu nhận revision hiện tại, bắt đầu từ 0, và scenario theo shared/costScenario.ts. Số hồ sơ từ 1 đến 10 triệu. Đơn giá VND mỗi giờ từ 1 đến 10 triệu hoặc null. Mỗi phương án có đủ tám trường, ít nhất một giá trị đã biết. Giờ thực làm tối đa một triệu mỗi loại, tiền tối đa một nghìn tỷ đồng mỗi khoản. Dùng số nguyên không âm, null cho khoản chưa biết. Từ chối khóa thừa và dữ liệu tự do.
+
+Cơ sở dữ liệu giữ 12 phiên bản gần nhất. Nhật ký lưu mã phiên bản, không ghi các khoản tiền. Khi gặp xung đột, đọc lại trước khi quyết định giữ bản nháp hoặc nạp phiên bản khác. Không tự động gửi lại khi mất phản hồi. Bản nháp chưa lưu mất khi rời mục hoặc tải lại trang. Dữ liệu giả đã lưu nằm trong bản sao lưu và được giữ khi khôi phục sang nhóm thay thế.

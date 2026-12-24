@@ -129,3 +129,9 @@ Dùng work_history để lấy tài khoản đã từ chối hoặc yêu cầu s
 Đọc toàn bộ work_history theo seq trong giao dịch đọc của chủ nhóm. Vai trò lấy từ phiên bản tạo hoặc sửa phiếu khi lượt bắt đầu. Thiếu vai trò thì tăng unknownRole, không thế bằng vai trò mới. Kháng nghị hoàn tất khi có quyết định duyệt, yêu cầu sửa hoặc từ chối trên đúng phiên bản. Yêu cầu sửa phiếu thủ công hoàn tất khi có phiên bản kế tiếp. Kháng nghị sau yêu cầu sửa ngắt lượt sửa. Sửa khi đang kháng nghị, rút nguồn hoặc phục hồi có thể ngắt lượt kháng nghị. Phiếu liên kết cần đề cử mới để sửa nên không tính thời gian sửa theo mã phiếu.
 
 Tổng mở bằng đang chờ cộng gián đoạn cộng hoàn tất cho từng loại và vai trò. Mẫu đo chỉ gồm lượt hoàn tất có hai mốc thời gian hợp lệ và không đảo thứ tự. Trung vị lấy trung bình hai giá trị giữa khi số mẫu chẵn. P90 lấy giá trị thứ ceil(0,9 × n) trong danh sách tăng dần, đếm từ 1. Thời gian này bao gồm chờ. Không dùng cho đánh giá nhân viên.
+
+### Mô hình J06
+
+Hai cột dùng chung số hồ sơ trong 90 ngày và đơn giá giờ giả định. Chi phí ngoài nhân công gồm giấy phép, thiết lập, vận hành và API trong kỳ. Tránh đếm hai lần khoản đã nằm trong giấy phép. Nhân công bằng số giờ duyệt, sửa sai và bảo trì thực làm nhân với đơn giá. Không lấy thời gian chờ trong báo cáo J08 làm giờ công. Tổng chia cho số hồ sơ cho chi phí mỗi hồ sơ. Cam kết còn lại cộng riêng vào tổng có nghĩa vụ. Chênh lệch bằng phương án ghép trừ Curnul. Giờ hòa vốn bằng phần chi phí ngoài nhân công tăng thêm của Curnul chia đơn giá, tối thiểu bằng 0.
+
+Chỉ tính tổng khi đủ đầu vào. Khoản chưa biết làm kết quả liên quan chưa xác định. Tạm tính chỉ cộng các phần đã biết. Số tiền là VND. Không tự đổi tỷ giá hay tạo báo giá đối thủ. Máy chủ lưu các giả định, trình duyệt tính lại. Kịch bản không cấp quyền mua dịch vụ hay gọi AI.
