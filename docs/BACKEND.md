@@ -479,3 +479,9 @@ Kho Blob của bản demo nằm ở sin1. [Cấu hình dự án](../vercel.json)
 Khi chủ nhóm gỡ thành viên, máy chủ khóa tài khoản, hủy các phiên và xóa salt, mã băm mật khẩu, bộ đếm lỗi cùng thời hạn khóa trong giao dịch thu hồi. Dữ liệu TOTP và mã khôi phục cũng bị thu hồi. SQLite bật secure_delete. Tên đã chuẩn hóa, mã tác giả, lịch sử và liên kết định danh đã khóa được giữ để tránh tái cấp nhầm. Việc này không thay đổi tài khoản ở nhà cung cấp OIDC.
 
 Bảng retired_accounts chỉ lưu mã tài khoản để giữ hạn mức 50. Sau phục hồi sang nhóm mới, các danh tính lịch sử không chiếm chỗ, tên cũ vẫn được giữ. Với nhóm cũ, lần mời, đổi vai trò hoặc gỡ người thành công kế tiếp sẽ dọn dữ liệu kiểm tra mật khẩu còn lại của các tài khoản đã khóa do bị gỡ. Đọc trạng thái không tự chạy bước dọn. Tệp trước thay đổi và các bản sao lưu cũ cần quy trình lưu giữ riêng. Việc kiểm tra tệp hiện hành không chứng minh dữ liệu đã biến mất khỏi mọi bản sao.
+
+## Đối chiếu hộp thư sau khi nhập
+
+Chỉ chủ nhóm nhận `feedComparison` khi chi tiết của lần lấy thành công gần nhất còn hợp lệ. Mỗi mã trong biên nhận có một cặp version và withdrawn từ hộp thư tại thời điểm trả lời. Tra theo nguồn và mã, kể cả bản đã ghép. Giá trị null nếu thiếu mã, phiên bản sai hoặc thấp hơn, hoặc trạng thái rút khác ở cùng phiên bản. Khi truy vấn không thực hiện được, bỏ phần so sánh. Không gửi tiêu đề qua trường này. Không thay đổi biên nhận khi nhập tay.
+
+Với HTTP 502, 503 hoặc 504 không chuyển hướng và không có Retry-After, máy chủ chỉ gọi lại trang GET bị lỗi một lần sau khoảng 150–250 ms. Dùng chung hạn 7 giây cho toàn bộ các trang và lần thử lại. Không tự thử lại với phản hồi giới hạn tốc độ, lỗi xác thực nội dung, lỗi mạng không rõ hoặc dữ liệu không hợp lệ. Mỗi lần lấy vẫn cần kiểm tra phiên và quyền lần nữa trước khi ghi cả lô.

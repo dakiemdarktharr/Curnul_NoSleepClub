@@ -88,6 +88,7 @@ export interface WorkspaceData extends WorkSnapshot {
     sop: ImportStats;
     rows?: FeedRow[];
   };
+  feedComparison?: Record<string, { version: number; withdrawn: boolean } | null>;
   projects: {
     id: string;
     name: string;

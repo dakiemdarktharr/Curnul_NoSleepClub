@@ -261,3 +261,7 @@ Dùng Node 24.22.3 và chạy `npm run load:processes` sau khi sửa cơ chế �
 ## Khi gỡ thành viên
 
 Đối chiếu [các ca thu hồi](../tests/retirement.test.ts) khi sửa phiên, phân quyền, hạn mức hoặc phục hồi. Giữ tên và mã tác giả, cấm đăng ký lại tên cũ, không tái gán liên kết OIDC. Dữ liệu đăng nhập cũ được dọn khi chủ nhóm mời, đổi vai trò hoặc gỡ người thành công. Bản sao lưu đã xuất trước thay đổi cần quản lý riêng.
+
+## Đối chiếu hộp thư sau khi nhập
+
+Trong Nhập dữ liệu mẫu, lấy bản 4 và mở Phiên bản lúc nhập. Chọn So với hộp thư để kiểm tra 48 mã. Rút DEMO-T-803 ở v4 bằng JSON mẫu. Hộp thư phải hiện đúng một mã mới rút. Biên nhận vẫn giữ v1. Tab thứ hai cùng phiên nhận tín hiệu để tải lại. Không có đồng bộ thời gian thực giữa các máy.

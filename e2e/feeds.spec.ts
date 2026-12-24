@@ -160,7 +160,7 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   }
   await page.unrouteAll({ behavior: 'wait' })
   const beforePages = await call({ action: 'state' })
-  // The preview server fails SOP page 2 once. No earlier page may commit.
+  // The preview server fails SOP page 2 on both attempts. No earlier page may commit.
   expect((await pull(4, 503)).error).toBe('FEED_UNAVAILABLE')
   await expect(page.getByRole('alert')).toContainText(
     'GitHub samples unavailable',
@@ -224,6 +224,19 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
       unchanged: 24,
       older: 0,
     })
+  const observer = await page.context().newPage()
+  await observer.goto(origin + '/#workspace')
+  await observer
+    .getByRole('button', { name: 'Import samples', exact: true })
+    .click()
+  const observerReceipt = observer.locator('.fr-versions')
+  await observerReceipt.locator('summary').click()
+  await observerReceipt
+    .getByRole('button', { name: 'Compare with inbox' })
+    .click()
+  await expect(
+    observerReceipt.locator('.fr-grid [data-delta=same]'),
+  ).toHaveCount(48)
   await page.getByLabel('Sample JSON file').setInputFiles({
     name: 'withdraw.json',
     mimeType: 'application/json',
@@ -242,10 +255,39 @@ test('Pulls both public samples, recovers after outage, invalidates changed link
   page.once('dialog', (d) => d.accept())
   const local = await submit('Import JSON', 'import')
   expect(local.workspace.inbox.withdrawn).toHaveLength(3)
+  await expect(
+    observerReceipt.locator('.fr-grid [data-delta=retired]'),
+  ).toHaveCount(1)
+  await expect(
+    observerReceipt.getByRole('row').filter({ hasText: 'DEMO-T-803' }),
+  ).toContainText('v4Withdrawn')
+  await observer.close()
   await showVersions()
   await filter.selectOption('withdrawn')
   await expect(versions.locator('tbody tr')).toHaveCount(2)
   await expect(rowFor('DEMO-T-803')).toHaveCount(0)
+  await button('Compare with inbox').click()
+  await expect(receipt.locator('.fr-grid i')).toHaveCount(48)
+  await expect(receipt.locator('.fr-grid [data-delta="retired"]')).toHaveCount(
+    1,
+  )
+  await receipt.getByRole('button', { name: /1 Newly withdrawn/ }).click()
+  await expect(versions.locator('tbody tr')).toHaveCount(1)
+  await expect(rowFor('DEMO-T-803').getByRole('cell')).toHaveText([
+    'v1',
+    'v4Withdrawn',
+  ])
+  for (const width of [320, 375, 1220]) {
+    await page.setViewportSize({ width, height: 780 })
+    await fit()
+    expect(
+      await receipt
+        .locator('.fr-viewport')
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true)
+  }
+  await button('Import receipt').click()
+  await expect(rowFor('DEMO-T-803').getByRole('cell')).toHaveText(['v1', 'v1'])
   await fit()
   await call({
     action: 'logout',

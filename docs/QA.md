@@ -409,3 +409,7 @@ Lượng tải xuống giảm 61,90% trong cặp đo này. Số lượt thử l�
 ## Khi gỡ thành viên
 
 Chạy `npx vitest run tests/retirement.test.ts tests/federation.test.ts tests/dr.test.ts`. So sánh tệp SQLite hiện tại trước và sau, kiểm tra cả hai phiên, đăng nhập lại, giữ tác giả, giữ tên, quét dữ liệu cũ, hạn mức 50 và phục hồi qua công cụ dòng lệnh. Thử gỡ định danh liên kết khi vượt ngưỡng ghi thông thường. Kiểm tra cùng định danh không được tự tạo lại khi tên ở nhà cung cấp đổi.
+
+## Đối chiếu hộp thư sau khi nhập
+
+Chạy `npx vitest run tests/feeds.test.ts tests/feedSync.test.ts` và `npx playwright test e2e/feeds.spec.ts` sau khi dựng web. Máy chủ xem thử trả 503 hai lần cho SOP bản 1 và trang cuối bản 4, một lần cho ticket bản 2. Kiểm tra trường hợp hết hạn khi đợi thử lại, phản hồi có Retry-After, trang thay đổi byte và mã không có bản hiện tại. Kiểm tra hai tab, bộ lọc và độ rộng 320, 375, 1220 px.

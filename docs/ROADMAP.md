@@ -253,3 +253,7 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 ## Khi gỡ thành viên
 
 Mốc 2 đã có kiểm thử thu hồi phiên, xóa dữ liệu kiểm tra mật khẩu khi gỡ nhân viên, đối chiếu hạn mức sau phục hồi và chặn đăng nhập lại bằng định danh OIDC mô phỏng. Chủ dữ liệu vẫn cần nghiệm thu chính sách lưu lịch sử, bản sao lưu cũ và thời hạn xóa.
+
+## Đối chiếu hộp thư sau khi nhập
+
+Mốc 3 đã có đối chiếu phiên bản hộp thư hiện tại với 48 dòng trên biên nhận và thử lại từng trang gặp lỗi HTTP tạm thời. Chỉ có hai nguồn GitHub giả lập cố định. Để nghiệm thu doanh nghiệp còn cần kiểm tra con trỏ phân trang, quyền truy cập và tính nhất quán khi nguồn thật thay đổi trong thời gian đọc.

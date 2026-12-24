@@ -24,6 +24,7 @@ import { projectSopQueue } from "./authority.js";
 import {
   checkInbox,
   checkPull,
+  compareFeedRows,
   importFeeds,
   latestFeedSync,
 } from "./feedSync.js";
@@ -320,6 +321,9 @@ function view(
   const visible = snapshot(db, actor);
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
+  const feedComparison = feedSync?.rows
+    ? compareFeedRows(db, actor, feedSync.rows)
+    : undefined;
   const federated = !admin && isFederated(db, actor.id);
   const data: WorkspaceData = {
     sessionTag: hash("tag:" + sid).slice(0, 24),
@@ -331,6 +335,7 @@ function view(
         ? { federated: true }
         : {}),
     ...(feedSync ? { feedSync } : {}),
+    ...(feedComparison && { feedComparison }),
     ...totpState(db, actor.id, hash("totp-session:" + sid)),
     ...(!federated && recoveryState(db, actor.id)),
     ...(admin

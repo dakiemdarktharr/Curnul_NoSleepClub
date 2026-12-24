@@ -1,3 +1,4 @@
+import { setTimeout as pause } from 'node:timers/promises'
 import { createHash } from 'node:crypto'
 import { parseSample, type Sample } from '../shared/import.js'
 
@@ -51,13 +52,27 @@ async function read(
   hash: string,
   expectedBytes?: number,
 ) {
-  const response = await fetch(url, {
-    signal,
-    redirect: 'error',
-    credentials: 'omit',
-    cache: 'no-store',
-    referrerPolicy: 'no-referrer',
-  })
+  const request = () =>
+    fetch(url, {
+      signal,
+      redirect: 'error',
+      credentials: 'omit',
+      cache: 'no-store',
+      referrerPolicy: 'no-referrer',
+    })
+  let response = await request()
+  // Only retry an explicit temporary gateway outage on this pinned GET.
+  // Never extend the batch deadline or wait for a failing body to drain.
+  if (
+    !response.redirected &&
+    [502, 503, 504].includes(response.status) &&
+    !response.headers.has('retry-after')
+  ) {
+    void response.body?.cancel().catch(() => {})
+    await pause(150 + Math.random() * 100, undefined, { signal })
+    signal.throwIfAborted()
+    response = await request()
+  }
   if (
     response.status !== 200 ||
     response.redirected ||

@@ -1033,6 +1033,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             event.data === "records"
               ? [
                   "items",
+                  "intake",
                   "profile",
                   "planner",
                   "members",
@@ -2556,6 +2557,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                     key={data.sessionTag}
                     stats={stats}
                     feedSync={data.feedSync}
+                    feedComparison={data.feedComparison}
                     vi={vi}
                     busy={busy}
                     inbox={data.inbox}

@@ -69,7 +69,7 @@ it.each([
     return new Response(fixture(url).replace('procedure', 'different'))
   })
   await expect(fetchFeeds(1)).rejects.toThrow(/^FEED_UNAVAILABLE$/)
-  expect(signals).toHaveLength(2)
+  expect(signals).toHaveLength(fault === 'outage' ? 3 : 2)
   expect(signals.every((s) => s.aborted)).toBe(true)
 })
 const v4root =
@@ -173,4 +173,77 @@ it('propagates one deadline to all outstanding pages', async () => {
   await expect(result).rejects.toThrow('FEED_UNAVAILABLE')
   expect(timeout).toHaveBeenCalledExactlyOnceWith(7000)
   expect(cancelled).toEqual(urls)
+})
+
+it.each([502, 503, 504])(
+  'retries only the failed page after %i, with the original deadline',
+  async (status) => {
+    const clock = vi.spyOn(AbortSignal, 'timeout')
+    const cancel = vi.fn()
+    let first = true
+    const fetch = vi.fn(async (url: string, options: RequestInit) => {
+      if (url === urls[3] && first) {
+        first = false
+        return new Response(new ReadableStream({ cancel }), { status })
+      }
+      return new Response(fixture(url))
+    })
+    vi.stubGlobal('fetch', fetch)
+    const pair = await fetchFeeds(4)
+    expect(pair.sop.flatMap((p) => p.rows)).toHaveLength(24)
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(clock).toHaveBeenCalledTimes(1)
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([...urls, urls[3]])
+    expect(fetch.mock.calls[4][1]).toEqual(fetch.mock.calls[3][1])
+  },
+)
+it.each([429, 503, 504])(
+  'does not override Retry-After or retry rate limits (%i)',
+  async (status) => {
+    const fetch = vi.fn(async (url: string) =>
+      url === urls[3]
+        ? new Response(null, {
+            status,
+            headers:
+              status === 429
+                ? {}
+                : { 'Retry-After': status === 503 ? '120' : '' },
+          })
+        : new Response(fixture(url)),
+    )
+    vi.stubGlobal('fetch', fetch)
+    await expect(fetchFeeds(4)).rejects.toThrow('FEED_UNAVAILABLE')
+    expect(fetch).toHaveBeenCalledTimes(4)
+  },
+)
+it('cancels a pending retry when the shared deadline expires', async () => {
+  const clock = new AbortController()
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValue(clock.signal)
+  const fetch = vi.fn(async (url: string) =>
+    url === urls[3]
+      ? new Response(
+          new ReadableStream({
+            cancel() {
+              queueMicrotask(() => clock.abort())
+            },
+          }),
+          { status: 502 },
+        )
+      : new Response(fixture(url)),
+  )
+  vi.stubGlobal('fetch', fetch)
+  await expect(fetchFeeds(4)).rejects.toThrow('FEED_UNAVAILABLE')
+  expect(fetch).toHaveBeenCalledTimes(4)
+})
+it('checks the pinned bytes again on the last attempt', async () => {
+  let calls = 0
+  vi.stubGlobal('fetch', async (url: string) =>
+    url !== urls[3]
+      ? new Response(fixture(url))
+      : ++calls === 1
+        ? new Response(null, { status: 503 })
+        : new Response(fixture(url).replace('DEMO-S-813', 'DEMO-S-999')),
+  )
+  await expect(fetchFeeds(4)).rejects.toThrow('FEED_UNAVAILABLE')
+  expect(calls).toBe(2)
 })

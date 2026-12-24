@@ -14,6 +14,7 @@ type Props = {
   vi: boolean;
   stats?: ImportStats;
   feedSync?: WorkspaceData["feedSync"];
+  feedComparison?: WorkspaceData["feedComparison"];
   inbox: Inbox | null | undefined;
   send: (action: string, fields: Record<string, unknown>) => void;
   busy: boolean;
@@ -27,9 +28,10 @@ const withdrawalWarning = (vi: boolean) =>
 function GitHubSamples({
   vi,
   feedSync,
+  feedComparison,
   disabled,
   pull,
-}: Pick<Props, "vi" | "feedSync"> & {
+}: Pick<Props, "vi" | "feedSync" | "feedComparison"> & {
   disabled: boolean;
   pull: (release: Release) => void;
 }) {
@@ -178,7 +180,12 @@ function GitHubSamples({
         </div>
       )}
       {feedSync?.rows && (
-        <FeedVersions key={feedSync.at} vi={vi} rows={feedSync.rows} />
+        <FeedVersions
+          key={feedSync.at + String(!!feedComparison)}
+          vi={vi}
+          rows={feedSync.rows}
+          comparison={feedComparison}
+        />
       )}
       <details>
         <summary>{t("Sources and replay", "Nguồn và cách nhập lại")}</summary>
@@ -405,6 +412,7 @@ export default function Intake({
   busy,
   stats,
   feedSync,
+  feedComparison,
 }: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [reverse, setReverse] = useState(false);
@@ -495,6 +503,7 @@ export default function Intake({
       <GitHubSamples
         vi={vi}
         feedSync={feedSync}
+        feedComparison={feedComparison}
         disabled={busy || revision === undefined}
         pull={(release) => {
           if (busy || !inbox || revision === undefined) return;

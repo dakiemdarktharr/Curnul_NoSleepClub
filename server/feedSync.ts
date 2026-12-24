@@ -6,6 +6,7 @@ import {
   type Sample,
 } from "../shared/import.js";
 import type { Actor } from "../shared/work.js";
+import type { WorkspaceData } from "../shared/session.js";
 import { inbox, intake } from "./intake.js";
 import { reconcile } from "./nominations.js";
 import { readFeedReceipt } from "./feedReceipt.js";
@@ -130,6 +131,41 @@ function stats(value: ImportStats) {
   )
     throw Error("INVALID_STATE");
   return { added, updated, unchanged, older };
+}
+
+// Look up only validated receipt IDs. Linked records still exist in intake_events
+// even though they are no longer listed in the pending inbox.
+export function compareFeedRows(
+  db: DatabaseSync,
+  actor: Actor,
+  rows: FeedRow[],
+): WorkspaceData["feedComparison"] {
+  if (actor.role !== "owner") return;
+  try {
+    const lookup = db.prepare(`
+      SELECT CASE WHEN typeof(version)='integer' AND version BETWEEN 1 AND 9999
+                  THEN version END AS version,
+             CASE WHEN typeof(title)='text' THEN title='' END AS withdrawn
+      FROM intake_events WHERE source=? AND id=? LIMIT 2`);
+    const comparison: NonNullable<WorkspaceData["feedComparison"]> = {};
+    for (const { source, id, storedVersion, storedWithdrawn } of rows) {
+      const [current, duplicate] = lookup.all(source, id);
+      const version = current?.version;
+      const withdrawn = current?.withdrawn === 1;
+      comparison[id] =
+        !duplicate &&
+        typeof version === "number" &&
+        (current.withdrawn === 0 || current.withdrawn === 1) &&
+        (version > storedVersion ||
+          (version === storedVersion && withdrawn === storedWithdrawn))
+          ? { version, withdrawn }
+          : null;
+    }
+    return comparison;
+  } catch {
+    // Preserve the original receipt when current intake data is unavailable.
+    return;
+  }
 }
 
 // A restored copy has its own sync history. Read beyond the visible audit page

@@ -14,7 +14,7 @@ if (port === 4176)
 // always fetches both remote sources and checks each page's pinned digest.
 if (port === 4176) {
   const realFetch = globalThis.fetch
-  const outages = new Set(['v1/sop.json', 'v4/sop-2.json'])
+  const outages = new Map([['v1/sop.json', 2], ['v4/sop-2.json', 2], ['v2/ticket.json', 1]])
   globalThis.fetch = async (url, init) => {
     if (!String(url).startsWith('https://raw.githubusercontent.com/'))
       return realFetch(url, init)
@@ -23,7 +23,9 @@ if (port === 4176) {
         String(url),
       )
     if (!match) throw Error('Unexpected feed path')
-    if (outages.delete(match[1])) {
+    const failures = outages.get(match[1])
+    if (failures) {
+      outages.set(match[1], failures - 1)
       return new Response(null, { status: 503 })
     }
     const text = await readFile('samples/feeds/' + match[1], 'utf8')

@@ -263,3 +263,7 @@ Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte.
 ## Khi gỡ thành viên
 
 [Thu hồi](../server/retirement.ts) tách việc giữ chỗ khỏi việc giữ mật khẩu. Tài khoản đang bật, tài khoản cũ còn thông tin xác thực hoặc mã đã ghi nhận trong retired_accounts đều tính đúng một lần. Danh tính từ bản phục hồi bị vô hiệu hóa, không còn thông tin xác thực và không mang theo dấu giữ chỗ. Cả khâu đóng gói và khâu phục hồi đều xóa dấu này trên bản sao.
+
+## Đối chiếu hộp thư sau khi nhập
+
+[Trình lấy trang](../server/feeds.ts) chỉ thử lại một trang lỗi tạm thời trong hạn chung. [Đối chiếu hộp thư](../server/feedSync.ts) dùng phiên bản đã lưu trên biên nhận làm mốc, kể cả khi bỏ qua bản nhận được vì quá cũ. So sánh hai thời điểm trong dữ liệu nội bộ. Không khẳng định nguồn phía ngoài còn giữ phiên bản đó, không suy ra các thay đổi trung gian.

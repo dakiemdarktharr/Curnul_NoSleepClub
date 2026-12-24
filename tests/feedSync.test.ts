@@ -153,6 +153,7 @@ it('checks identity, ownership, revision and the closed request shape before any
   expect(JSON.stringify(result.audit)).not.toContain('Demo sop')
   const limited = await person.state()
   expect(limited).not.toHaveProperty('feedSync')
+  expect(limited).not.toHaveProperty('feedComparison')
   expect(limited.inbox).toBeNull()
   expect(limited.audit).toEqual([])
 }, 15000)
@@ -392,11 +393,20 @@ it('binds a withdrawal file to the reviewed inbox, even for a new ID with no rev
   await expect(
     owner.call('import', { batch, revision: 0, rowCount: 2 }),
   ).rejects.toThrow('STALE_VERSION')
+  expect(linked.feedComparison).toStrictEqual({
+    [ids.ticket]: { version: 1, withdrawn: false },
+    [ids.sop]: { version: 1, withdrawn: false },
+  })
   expect((await owner.state()).inbox).toEqual(linked.inbox)
   const applied = (
     await owner.call('import', { batch, revision: 1, rowCount: 2 })
   ).workspace
   expect(applied.inbox?.links).toEqual([])
+  expect(applied.feedSync).toEqual(linked.feedSync)
+  expect(applied.feedComparison).toStrictEqual({
+    [ids.ticket]: { version: 3, withdrawn: true },
+    [ids.sop]: { version: 1, withdrawn: false },
+  })
   expect(applied.inbox?.withdrawn).toEqual([
     { source: 'ticket', id: ids.ticket, version: 3 },
   ])
@@ -673,11 +683,20 @@ it('restores an earlier link on final-page conflict, then expires exactly once o
 it('retains both withdrawals when a new workspace pulls release 4 before release 1', async () => {
   const first = await owner.pull(4, 0, 0)
   expect(first.inbox?.withdrawn).toHaveLength(2)
+  expect(Object.keys(first.feedComparison!)).toHaveLength(48)
   const original = (source: string) =>
     JSON.parse(readFileSync('samples/feeds/v1/' + source + '.json', 'utf8')) as Sample
   mock.mockResolvedValueOnce({ ticket: original('ticket'), sop: original('sop') })
   const old = await owner.pull(1, 0, 48)
   expect(old.inbox).toEqual(first.inbox)
+  expect(old.feedComparison).toStrictEqual({
+    'DEMO-T-801': { version: 3, withdrawn: true },
+    'DEMO-T-802': { version: 1, withdrawn: false },
+    'DEMO-T-803': { version: 1, withdrawn: false },
+    'DEMO-S-801': { version: 1, withdrawn: false },
+    'DEMO-S-802': { version: 3, withdrawn: true },
+    'DEMO-S-803': { version: 1, withdrawn: false },
+  })
   expect(old.feedSync).toMatchObject({
     ticket: { older: 1, unchanged: 2 },
     sop: { older: 1, unchanged: 2 },
@@ -755,7 +774,12 @@ it('preserves the original pull receipt through manual edits and limits rows to 
     batch: { source: 'ticket', rows: [{ id: ids.ticket, version: 4, title: 'Demo returned' }] },
   })
   expect(manual.workspace.feedSync).toEqual(initial.feedSync)
+  expect(manual.workspace.feedComparison).toStrictEqual({
+    [ids.ticket]: { version: 4, withdrawn: false },
+    [ids.sop]: { version: 3, withdrawn: true },
+  })
   const current = await owner.pull(3, 1, 2)
+  expect(current.feedComparison).toStrictEqual(manual.workspace.feedComparison)
   const [ticket, sop] = receipt(3, 'unchanged')
   expect(current.feedSync?.rows).toEqual([
     { ...ticket, outcome: 'older', storedVersion: 4, storedWithdrawn: false },
@@ -768,10 +792,45 @@ it('preserves the original pull receipt through manual edits and limits rows to 
   })
   const limited = await reviewer.call('profile')
   expect(limited.workspace).not.toHaveProperty('feedSync')
+  expect(limited.workspace).not.toHaveProperty('feedComparison')
   for (const value of [ids.ticket, ids.sop, 'Demo returned'])
     expect(JSON.stringify(limited)).not.toContain(value)
   expect((await owner.state()).feedSync).toEqual(current.feedSync)
   expect(mock).toHaveBeenCalledTimes(2)
+}, 15000)
+
+it('compares each receipt ID with the same source, failing closed on missing or regressed versions', async () => {
+  expect(await owner.state()).not.toHaveProperty('feedComparison')
+  await owner.pull(2, 0, 0)
+  const older = await owner.pull(1, 0, 2)
+  expect(older.feedSync?.rows).toEqual(receipt(1, 'older', 2))
+  const db = new DatabaseSync(join(dir, owner.code + '.sqlite'))
+  try {
+    const update = db.prepare("UPDATE intake_events SET version=?,title=? WHERE source='ticket' AND id=?")
+    const check = async (ticket: { version: number; withdrawn: boolean } | null) => {
+      const state = await owner.state()
+      expect(state.feedSync).toEqual(older.feedSync)
+      expect(state.feedComparison).toStrictEqual({
+        [ids.ticket]: ticket,
+        [ids.sop]: { version: 2, withdrawn: false },
+      })
+    }
+    for (const version of [0, 1, 10000]) {
+      update.run(version, 'Demo current title', ids.ticket)
+      await check(null)
+    }
+    update.run(2, '', ids.ticket)
+    await check(null)
+    update.run(9999, 'Demo current title', ids.ticket)
+    await check({ version: 9999, withdrawn: false })
+    db.prepare("UPDATE intake_events SET source='sop' WHERE id=?").run(ids.ticket)
+    await check(null)
+    db.prepare('DELETE FROM intake_events WHERE id=?').run(ids.ticket)
+    await check(null)
+    expect(mock).toHaveBeenCalledTimes(2)
+  } finally {
+    db.close()
+  }
 }, 15000)
 
 it('discards malformed, stale and mismatched row details while retaining the audit summary', async () => {
@@ -797,7 +856,9 @@ it('discards malformed, stale and mismatched row details while retaining the aud
     ]
     for (const value of invalid) {
       replace.run(value)
-      expect((await owner.state()).feedSync).toEqual(summary)
+      const state = await owner.state()
+      expect(state.feedSync).toEqual(summary)
+      expect(state).not.toHaveProperty('feedComparison')
     }
     replace.run(original.rows)
     db.exec('UPDATE feed_receipt SET release=2')
@@ -808,7 +869,9 @@ it('discards malformed, stale and mismatched row details while retaining the aud
     db.exec(`INSERT INTO auth_log SELECT * FROM auth_log WHERE action='pullFeeds'`)
     expect((await owner.state()).feedSync).toEqual(summary)
     db.exec('DROP TABLE feed_receipt')
-    expect((await owner.state()).feedSync).toEqual(summary)
+    const legacy = await owner.state()
+    expect(legacy.feedSync).toEqual(summary)
+    expect(legacy).not.toHaveProperty('feedComparison')
   } finally {
     db.close()
   }
@@ -853,8 +916,14 @@ it('strips prior receipt details on restore and records a fresh receipt for the 
     db.close()
   }
   const restored = await client({ action: 'login', code, name: owner.actor.name, password: replacement })
-  expect(await restored.state()).not.toHaveProperty('feedSync')
+  const state = await restored.state()
+  expect(state).not.toHaveProperty('feedSync')
+  expect(state).not.toHaveProperty('feedComparison')
   const pulled = await restored.pull(1, 0, 2)
+  expect(pulled.feedComparison).toStrictEqual({
+    [ids.ticket]: { version: 1, withdrawn: false },
+    [ids.sop]: { version: 1, withdrawn: false },
+  })
   expect(pulled.feedSync?.rows).toEqual(receipt(1, 'unchanged'))
   expect((await owner.state()).feedSync).toEqual(initial.feedSync)
 }, 15000)
