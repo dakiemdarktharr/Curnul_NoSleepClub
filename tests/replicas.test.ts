@@ -66,12 +66,14 @@ beforeEach(() => {
   const tag = () => 'version-' + generation
   blob.head.mockImplementation(async (pathname: string) => {
     if (pathname !== path) throw new blob.BlobNotFoundError()
+    // A warm replica may not download the bytes. Every transaction must
+    // still obtain its version from the origin before reaching PUT.
+    const side = lane.getStore()
+    if (side && pending) pending.reads[side].push(generation)
     return { pathname, size: bytes.length, etag: tag() }
   })
   blob.get.mockImplementation(async (pathname: string) => {
     if (pathname !== path) throw new blob.BlobNotFoundError()
-    const side = lane.getStore()
-    if (side && pending) pending.reads[side].push(generation)
     return {
       statusCode: 200,
       blob: { pathname, size: bytes.length },
@@ -166,7 +168,7 @@ function create(source: string) {
 async function compete(
   winner: () => Promise<Result>,
   other: () => Promise<Result>,
-  replayed: boolean,
+  replayed: boolean | 'read-only',
 ) {
   const start = generation
   const race = (pending = barrier())
@@ -184,7 +186,11 @@ async function compete(
     expect(race.arrivals.get('first')).toBe('version-' + start)
     expect(race.arrivals.get('second')).toBe('version-' + start)
     expect(race.reads.first).toEqual([start])
-    expect(race.reads.second).toEqual(replayed ? [start, start + 1] : [start])
+    // A deduplicated retry makes no write and verifies the ETag again
+    // before releasing the read-only response.
+    const expected = replayed ? [start, start + 1] : [start]
+    if (replayed === 'read-only') expected.push(start + 1)
+    expect(race.reads.second).toEqual(expected)
     expect(race.conflicts).toEqual(['second'])
     if (accepted.status === 'rejected') throw accepted.reason
     expect(accepted.value.body.ok).toBe(true)
@@ -232,7 +238,7 @@ it(
     const result = await compete(
       () => owner.call(first, request),
       () => owner.call(second, request),
-      true,
+      'read-only',
     )
     if (result.status === 'rejected') throw result.reason
     const { items } = await owner.state()

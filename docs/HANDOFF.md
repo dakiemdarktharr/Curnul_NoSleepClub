@@ -249,3 +249,7 @@ Trong Dự án → Lịch toàn nhóm, mô phỏng rồi chọn Giữ lịch ở
 ## T4 · Đổi ca khi người thứ hai từ chối
 
 Dùng tài khoản người duyệt thứ hai mở Đóng góp và chọn Từ chối giờ hẹn. Chủ nhóm tải lại, xem thẻ Cần xếp lại rồi chọn Mở lịch toàn nhóm. Kiểm tra phiếu và giờ đã từ chối, mô phỏng lại và xác nhận phương án mới. Không cần sửa bằng chứng. Nếu không còn ca phù hợp, kiểm tra lịch khai báo và hạn mức của người thay thế.
+
+## Biểu đồ tháng và thời gian xử lý
+
+Trong bản demo, mở Team để xem 12 cột của từng thành viên trên cùng thang đo. Cam đánh dấu tháng có nhiều đóng góp đã duyệt nhất của người đó. Dữ liệu này tách khỏi tổ chức đăng nhập. Khi điều tra độ trễ, dùng Server-Timing của chủ nhóm theo [hướng dẫn](BACKEND.md).

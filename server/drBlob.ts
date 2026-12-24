@@ -30,7 +30,11 @@ function checkSnapshot(bytes: Buffer) {
 export class SnapshotChanged extends Error {}
 // The online service verifies reads at release and writes with ifMatch.
 // Offline recovery calls verify before accepting any downloaded bytes.
-export async function readVersioned(key: string, signal?: AbortSignal) {
+export async function readVersioned(
+  key: string,
+  signal?: AbortSignal,
+  recall?: (key: string, etag: string, size: number) => Buffer | undefined,
+) {
   const metadata = () =>
     signal ? head(key, { abortSignal: signal }) : head(key);
   const before = await metadata();
@@ -44,6 +48,17 @@ export async function readVersioned(key: string, signal?: AbortSignal) {
   )
     throw Error("INVALID_METADATA");
 
+  const verify = async () => {
+    const after = await metadata();
+    if (after.pathname !== key) throw Error("INVALID_METADATA");
+    if (after.etag !== etag || after.size !== size)
+      throw new SnapshotChanged("BLOB_CHANGED");
+  };
+  const cached = recall?.(key, etag, size);
+  if (cached) {
+    checkSnapshot(cached);
+    return { bytes: cached, etag, verify };
+  }
   const response = await get(key, {
     access: "private",
     useCache: false,
@@ -54,12 +69,6 @@ export async function readVersioned(key: string, signal?: AbortSignal) {
   const bytes = Buffer.alloc(size);
   let offset = 0;
   let wrongSize = false;
-  const verify = async () => {
-    const after = await metadata();
-    if (after.pathname !== key) throw Error("INVALID_METADATA");
-    if (after.etag !== etag || after.size !== size)
-      throw new SnapshotChanged("BLOB_CHANGED");
-  };
   try {
     // The SDK reports zero when Content-Length is absent.
     if (response.blob.pathname !== key) throw Error("INVALID_METADATA");

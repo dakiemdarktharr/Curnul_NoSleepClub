@@ -53,6 +53,80 @@ export function Bars({
     </svg>
   );
 }
+export function monthlyCounts(rows: Row[]) {
+  const counts = Array<number>(12).fill(0);
+  for (const row of rows) counts[Number(row.day.slice(5, 7)) - 1]++;
+  return counts;
+}
+export function MonthlyStrip({
+  values,
+  peak,
+  vi,
+}: {
+  values: number[];
+  peak: number;
+  vi: boolean;
+}) {
+  const labels = values.map(
+    (n, i) =>
+      new Intl.DateTimeFormat(vi ? "vi" : "en", {
+        month: "short",
+        timeZone: "UTC",
+      }).format(Date.UTC(2026, i, 1)) +
+      " · " +
+      n,
+  );
+  return (
+    <svg
+      className="month-strip"
+      viewBox="0 0 144 53"
+      role="img"
+      aria-label={
+        (vi ? "Đã duyệt theo tháng" : "Verified by month") +
+        " · " +
+        labels.join(", ")
+      }
+    >
+      {values.map((n, i) => {
+        const h = (36 * n) / Math.max(1, peak);
+        return (
+          <g key={i}>
+            <title>{labels[i]}</title>
+            <rect
+              x={i * 12 + 1}
+              y={2}
+              width={9}
+              height={36}
+              rx={2}
+              fill="currentColor"
+              opacity=".1"
+            />
+            <rect
+              x={i * 12 + 1}
+              y={38 - h}
+              width={9}
+              height={h}
+              rx={2}
+              fill={n === Math.max(...values) ? palette[0] : palette[3]}
+            />
+          </g>
+        );
+      })}
+      {[0, 5, 11].map((i) => (
+        <text
+          key={i}
+          x={i === 0 ? 1 : i === 5 ? 65 : 142}
+          y={51}
+          textAnchor={i === 0 ? "start" : i === 5 ? "middle" : "end"}
+          fontSize={11}
+          fill="currentColor"
+        >
+          {labels[i].split(" · ")[0]}
+        </text>
+      ))}
+    </svg>
+  );
+}
 export function TeamBars({ rows, vi }: Props) {
   return (
     <div className="team-bars">

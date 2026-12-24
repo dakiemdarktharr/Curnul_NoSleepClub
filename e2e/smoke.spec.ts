@@ -315,6 +315,9 @@ test('Team flow and matrix reconcile with verified records', async ({
   page,
 }) => {
   await page.locator('.stats button').last().click()
+  const monthly = await page.locator('.month-strip title').allTextContents()
+  expect(monthly.length).toBe(60)
+  expect(monthly.reduce((n, label) => n + Number(label.split(' · ')[1]), 0)).toBe(892)
   const chart = page.locator('.team-flow')
   const side = chart.locator('.flow-side')
   const values = async (i: number) =>

@@ -54,7 +54,15 @@ import { Avatar, Spark, Heat } from "./Visuals";
 import Labs from "./Labs";
 import "./style.css";
 import { TeamFlow } from "./TeamFlow";
-import { WorkMix, Volume, Bars, TeamBars, palette } from "./Dashboard";
+import {
+  WorkMix,
+  Volume,
+  Bars,
+  TeamBars,
+  MonthlyStrip,
+  monthlyCounts,
+  palette,
+} from "./Dashboard";
 import "./dashboard.css";
 
 const tabs = [
@@ -354,6 +362,14 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
   }
   const [reviewer, setReviewer] = useState("");
   const [search, setSearch] = useState("");
+  const memberSeries =
+    tab === "team"
+      ? people.map((p) =>
+          monthlyCounts(
+            rows.filter((r) => r.person === p && r.state === "verified"),
+          ),
+        )
+      : [];
   const isHome = tab === "home";
   const [mode, setMode] = useState<"3d" | "2d">("3d");
   return (
@@ -746,7 +762,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                 rows={rows.filter((r) => r.state === "verified")}
               />
               <section className="panel">
-                {people.map((p) => {
+                {people.map((p, index) => {
                   const work = rows.filter(
                     (r) => r.person === p && r.state === "verified",
                   );
@@ -760,6 +776,11 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                       <div className="grow">
                         <strong>{team[p][0]}</strong>
                       </div>
+                      <MonthlyStrip
+                        values={memberSeries[index]}
+                        peak={Math.max(...memberSeries.flat())}
+                        vi={vi}
+                      />
                       <TeamBars rows={work} vi={vi} />
                       <span>
                         <b

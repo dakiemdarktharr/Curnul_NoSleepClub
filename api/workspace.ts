@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { RejectedWrite } from "../server/storage.js";
+import { timedRequest } from "../server/requestTiming.js";
 import { execute, lifetime } from "../server/service.js";
 const status: Record<string, number> = {
   INVALID_INPUT: 400,
@@ -112,7 +113,9 @@ export default async function handler(
       typeof input.requestId === "string" &&
       !!input.requestId;
     checkBurst(req, input.action);
-    const result = await execute(input, cookie);
+    const { result, timing } = await timedRequest(() => execute(input, cookie));
+    if (result.body.ok && result.body.workspace?.actor.role === "owner")
+      res.setHeader("Server-Timing", timing);
     // A delayed state read for a revoked session can arrive after another tab
     // signs back in. Reads must never overwrite the browser's newer cookie.
     if (input.action !== "state" && result.cookie !== undefined)

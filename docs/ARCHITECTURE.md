@@ -251,3 +251,7 @@ Yêu cầu hai người gắn với mã phiếu và phiên bản. Xác nhận th
 ## T4 · Đổi ca khi người thứ hai từ chối
 
 Khi người thứ hai từ chối giờ hẹn, máy chủ giải phóng cả hai chỗ trong một giao dịch và chỉ báo hủy cho người chính. Phiếu vẫn chờ hai lượt duyệt. Khung giờ bị loại theo người, phiếu, phiên bản và giờ bắt đầu, kể cả sau khi đổi phân công. Người khác vẫn có thể nhận ca đó. Một giờ khác vẫn có thể dùng cùng cặp người. Dữ liệu loại trừ được xóa khi sao lưu và khôi phục.
+
+## Biểu đồ tháng và thời gian xử lý
+
+Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte. Chỉ dùng lại dữ liệu đã ghi thành công trong cùng tiến trình, môi trường và thông tin truy cập Blob. Mỗi lượt mở SQLite và kiểm tra lại quyền. Giữ HEAD sau đọc và ifMatch khi cập nhật. Phục hồi luôn tải độc lập. Xem [lưu trữ](BACKEND.md).

@@ -1,3 +1,9 @@
+import { record } from "./requestTiming.js";
+import {
+  rememberSnapshot,
+  recallSnapshot,
+  forgetSnapshot,
+} from "./snapshotCache.js";
 import { DatabaseSync } from "node:sqlite";
 import { mkdtemp, readFile, writeFile, rm, mkdir } from "node:fs/promises";
 import { withWorkspaceQueue } from "./queue.js";
@@ -87,6 +93,7 @@ export async function access<T>(
       }
     },
     (depth, waitMs) => {
+      record("wait", waitMs);
       if (telemetry.hasSubscribers)
         telemetry.publish({ type: "queue", depth, waitMs });
     },
@@ -112,6 +119,8 @@ async function once<T>(
     (process.env.VERCEL_ENV === "production" ? "prod/" : "dev/") +
     name;
   const path = join(root, name);
+  const cache = remote && process.env.CURNUL_SNAPSHOT_CACHE !== "off";
+  if (remote && !cache) forgetSnapshot(key);
   let db: DatabaseSync | undefined,
     created = false,
     committed = false;
@@ -120,7 +129,13 @@ async function once<T>(
     if (remote && !create) {
       // Obtain the origin ETag before reading. If a writer intervenes, the
       // subsequent ifMatch fails, even when the download sees the new file.
-      snapshot = await readVersioned(key, signal);
+      const start = performance.now();
+      snapshot = await readVersioned(
+        key,
+        signal,
+        cache ? recallSnapshot : undefined,
+      );
+      record("read", performance.now() - start);
       await writeFile(path, snapshot.bytes, { mode: 0o600, flag: "wx" });
     }
     if (create) {
@@ -159,7 +174,9 @@ async function once<T>(
         );
       }
     }
+    const taskStart = performance.now();
     const result = await task(db);
+    record("process", performance.now() - taskStart);
     // A submission may turn into a terminal safety action. Only that result
     // is eligible to consume the reserve, never an ordinary successful write.
     const reserve =
@@ -179,7 +196,8 @@ async function once<T>(
     if (remote && dirty) {
       const bytes = await readFile(path);
       if (bytes.length > limit) throw Error("CAPACITY");
-      await put(key, bytes, {
+      const start = performance.now();
+      const uploaded = await put(key, bytes, {
         access: "private",
         contentType: "application/octet-stream",
         addRandomSuffix: false,
@@ -187,10 +205,24 @@ async function once<T>(
         abortSignal: signal,
         ...(snapshot ? { ifMatch: snapshot.etag } : {}),
       });
+      record("put", performance.now() - start);
+      if (
+        cache &&
+        uploaded?.pathname === key &&
+        typeof uploaded.etag === "string" &&
+        uploaded.etag.trim()
+      )
+        rememberSnapshot(key, uploaded.etag, bytes);
+      else forgetSnapshot(key);
     }
-    if (snapshot && !dirty) await snapshot.verify();
+    if (snapshot && !dirty) {
+      const start = performance.now();
+      await snapshot.verify();
+      record("verify", performance.now() - start);
+    }
     return result;
   } catch (e) {
+    if (remote) forgetSnapshot(key);
     if (e instanceof BlobNotFoundError) throw Error("INVALID_LOGIN");
     if (e instanceof Error && /database is locked/.test(e.message))
       throw Error("CONFLICT");

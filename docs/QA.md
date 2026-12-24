@@ -374,3 +374,7 @@ Chạy tests/simulateSop.test.ts, tests/dr.test.ts và e2e/teamSop.spec.ts trên
 ## T4 · Đổi ca khi người thứ hai từ chối
 
 Trong simulateSop.test.ts kiểm tra sai người, sai mã, ca đã bắt đầu, phiếu đã xác nhận, thay vai trò, người thay thế và thông báo hủy. Trong dr.test.ts kiểm tra xóa dữ liệu loại trừ. Trong e2e/teamSop.spec.ts thử hủy hộp xác nhận, từ chối thật, đặt lại sau 30 phút, kiểm tra cả hai lần hết hạn khi mất mạng, rồi duyệt với lịch mới.
+
+## Biểu đồ tháng và thời gian xử lý
+
+Kiểm tra tổng 60 cột trong Team bằng 892 bản ghi demo đã duyệt. Kiểm tra thời gian phản hồi theo vai trò. Các kiểm thử snapshotCache dùng Blob mô phỏng để đếm GET, kiểm tra đổi phiên bản, thu hồi phiên, hết hạn, xung đột ghi và phục hồi độc lập.

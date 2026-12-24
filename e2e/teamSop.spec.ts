@@ -13,7 +13,12 @@ test('Book a dual review, enforce the second decision and finish with a single p
       headers: { Origin: origin },
     })
     expect(r.status()).toBe(200)
-    return r.json()
+    const body = await r.json()
+    const timing = r.headers()['server-timing']
+    if (body.workspace?.actor.role === 'owner')
+      expect(timing).toMatch(/^(?:(?:wait|process|read|verify|put);dur=\d+, )*total;dur=\d+$/)
+    else expect(timing).toBeUndefined()
+    return body
   }
   const button = (p: Page, name: string) =>
     p.getByRole('button', { name, exact: true })

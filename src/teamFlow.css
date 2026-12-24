@@ -139,3 +139,21 @@
     background: var(--surface);
   }
 }
+
+.month-strip {
+  width: min(25%, 144px);
+  flex: none;
+  color: #cdcbd0;
+}
+@media (max-width: 520px) {
+  .month-strip {
+    width: 86px;
+  }
+  .month-strip text {
+    font-size: 14px;
+  }
+  .record:has(.month-strip) {
+    gap: 6px;
+    padding-inline: 9px;
+  }
+}
