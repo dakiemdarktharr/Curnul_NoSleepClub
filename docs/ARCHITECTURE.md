@@ -259,3 +259,7 @@ Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte.
 ## Đối soát trên hai tiến trình Node
 
 [Bộ đo](../bench/processBench.mjs) dùng hai tiến trình con và một kho có kiểm soát phiên bản qua IPC. [Tiến trình con](../bench/processWorker.mjs) nạp trực tiếp dịch vụ TypeScript, thay SDK bằng bộ mô phỏng và chặn fetch. [Kịch bản](../bench/processScenario.mjs) phát lại yêu cầu xuyên tiến trình, đối soát bằng hai phiên đọc của chủ nhóm. Mã này chỉ dùng khi thử, không được API sản phẩm nhập.
+
+## Khi gỡ thành viên
+
+[Thu hồi](../server/retirement.ts) tách việc giữ chỗ khỏi việc giữ mật khẩu. Tài khoản đang bật, tài khoản cũ còn thông tin xác thực hoặc mã đã ghi nhận trong retired_accounts đều tính đúng một lần. Danh tính từ bản phục hồi bị vô hiệu hóa, không còn thông tin xác thực và không mang theo dấu giữ chỗ. Cả khâu đóng gói và khâu phục hồi đều xóa dấu này trên bản sao.

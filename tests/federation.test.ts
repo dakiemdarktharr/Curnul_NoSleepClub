@@ -246,6 +246,9 @@ it("keeps the local role on sign-in, revokes sessions on role changes and never 
           .prepare("SELECT count(*) AS n FROM federated_accounts WHERE uid=?")
           .get(id)?.n,
       ).toBe(1);
+      expect(db.prepare("SELECT enabled,salt,secret FROM accounts WHERE id=?").get(id))
+        .toMatchObject({enabled:0,salt:"",secret:""});
+      expect(db.prepare("SELECT uid FROM retired_accounts WHERE uid=?").get(id)?.uid).toBe(id);
     },
     dir,
   );
@@ -510,6 +513,9 @@ it("budgets existing staff sessions separately from new identities and emergency
   await manage("revokeOthers", {});
   await manage("revokeInvites", {});
   expect((await active(ownerSid)).audit).toEqual(after.audit);
+  await manage("remove", memberGuard(await active(ownerSid), member.actor.id));
+  expect((await active(ownerSid)).members.some(m=>m.id===member.actor.id)).toBe(false);
+  await expect(login()).rejects.toThrow("FORBIDDEN");
 }, 30000);
 
 const designated = { ...first, pilotApprover: true };

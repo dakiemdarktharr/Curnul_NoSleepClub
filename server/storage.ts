@@ -148,7 +148,7 @@ async function once<T>(
       if (!info) throw Error("INVALID_LOGIN");
     }
     db = new DatabaseSync(path);
-    db.exec("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF");
+    db.exec("PRAGMA foreign_keys=ON; PRAGMA trusted_schema=OFF; PRAGMA secure_delete=ON");
     // Another process may hold the same local file. Wait only before the
     // callback, asynchronously so a pending password hash can settle.
     const until = performance.now() + 1800;

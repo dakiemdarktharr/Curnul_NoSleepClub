@@ -1,3 +1,4 @@
+import { retireAccount, scrubRetiredAccounts } from "./retirement.js";
 import {
   federatedRoster,
   isFederated,
@@ -1136,6 +1137,7 @@ export async function execute(
             now + 86400000,
           );
           log(db, user.name, a, role);
+          scrubRetiredAccounts(db);
         } else if (a === "analyze") {
           if (!allowedAI(code)) fail("NOT_CONFIGURED");
           if (
@@ -1211,11 +1213,13 @@ export async function execute(
             resetWorkspaceAccess(db, user, id);
             resetAvailability(db, id, a === "remove");
           }
-          if (a === "remove")
+          if (a === "remove") {
             db.prepare("UPDATE accounts SET enabled=0 WHERE id=?").run(id);
-          else
+            retireAccount(db, id);
+          } else
             db.prepare("UPDATE accounts SET role=? WHERE id=?").run(role, id);
           db.prepare("DELETE FROM sessions WHERE uid=?").run(id);
+          scrubRetiredAccounts(db);
           log(
             db,
             user.name,

@@ -405,3 +405,7 @@ Thời gian tính từ lúc giao yêu cầu cho tiến trình đến khi kiểm 
 | Bật | 673 | 83390464 | 66 | 66 | 0 | 207,45 | 660,34 | 595,52 |
 
 Lượng tải xuống giảm 61,90% trong cặp đo này. Số lượt thử lại bao gồm cả những lần phát hiện bản thay đổi khi đọc. Tranh chấp và tải nền khác nhau, nên không thể quy toàn bộ biến động p90 cho bộ đệm.
+
+## Khi gỡ thành viên
+
+Chạy `npx vitest run tests/retirement.test.ts tests/federation.test.ts tests/dr.test.ts`. So sánh tệp SQLite hiện tại trước và sau, kiểm tra cả hai phiên, đăng nhập lại, giữ tác giả, giữ tên, quét dữ liệu cũ, hạn mức 50 và phục hồi qua công cụ dòng lệnh. Thử gỡ định danh liên kết khi vượt ngưỡng ghi thông thường. Kiểm tra cùng định danh không được tự tạo lại khi tên ở nhà cung cấp đổi.

@@ -473,3 +473,9 @@ Chỉ phản hồi thành công có workspace của chủ nhóm mới kèm Serve
 ## Vùng thực thi API
 
 Kho Blob của bản demo nằm ở sin1. [Cấu hình dự án](../vercel.json) đặt các hàm cùng vùng với kho, thay cho mặc định iad1 đã quan sát qua yêu cầu trạng thái. Cấu hình chỉ tác động tới nơi chạy hàm, không di chuyển dữ liệu. Với môi trường khác, đối chiếu vùng lưu trữ, quyền xử lý và yêu cầu của chủ dữ liệu trước khi chọn vùng. Xem [hướng dẫn Vercel](https://vercel.com/docs/functions/configuring-functions/region). Khi kiểm tra sau triển khai, phân biệt điểm vào mạng và vùng thực thi hàm. So sánh Server-Timing trên dữ liệu giả, tách lần khởi động đầu.
+
+## Khi gỡ thành viên
+
+Khi chủ nhóm gỡ thành viên, máy chủ khóa tài khoản, hủy các phiên và xóa salt, mã băm mật khẩu, bộ đếm lỗi cùng thời hạn khóa trong giao dịch thu hồi. Dữ liệu TOTP và mã khôi phục cũng bị thu hồi. SQLite bật secure_delete. Tên đã chuẩn hóa, mã tác giả, lịch sử và liên kết định danh đã khóa được giữ để tránh tái cấp nhầm. Việc này không thay đổi tài khoản ở nhà cung cấp OIDC.
+
+Bảng retired_accounts chỉ lưu mã tài khoản để giữ hạn mức 50. Sau phục hồi sang nhóm mới, các danh tính lịch sử không chiếm chỗ, tên cũ vẫn được giữ. Với nhóm cũ, lần mời, đổi vai trò hoặc gỡ người thành công kế tiếp sẽ dọn dữ liệu kiểm tra mật khẩu còn lại của các tài khoản đã khóa do bị gỡ. Đọc trạng thái không tự chạy bước dọn. Tệp trước thay đổi và các bản sao lưu cũ cần quy trình lưu giữ riêng. Việc kiểm tra tệp hiện hành không chứng minh dữ liệu đã biến mất khỏi mọi bản sao.

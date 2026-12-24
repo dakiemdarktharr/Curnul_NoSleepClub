@@ -249,3 +249,7 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 ## 200 phiên trên hai tiến trình
 
 Đã [kiểm kê 570 phiếu](QA.md#đối-soát-trên-hai-tiến-trình-node) sau ba vòng tạo, phát lại và đọc ở mỗi chế độ bộ đệm. Kho mô phỏng trong RAM. Chưa đo lưu lượng HTTP, độ trễ liên vùng, chi phí lưu trữ hoặc phân vị trên Vercel. Giữ nguyên hạn mức thử nghiệm.
+
+## Khi gỡ thành viên
+
+Mốc 2 đã có kiểm thử thu hồi phiên, xóa dữ liệu kiểm tra mật khẩu khi gỡ nhân viên, đối chiếu hạn mức sau phục hồi và chặn đăng nhập lại bằng định danh OIDC mô phỏng. Chủ dữ liệu vẫn cần nghiệm thu chính sách lưu lịch sử, bản sao lưu cũ và thời hạn xóa.

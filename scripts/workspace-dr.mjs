@@ -177,6 +177,8 @@ async function run(stage) {
         db.prepare('INSERT INTO dr_checkpoint VALUES(?,?)').run(startedAt,nonce)
       }
       db.exec('PRAGMA secure_delete=ON')
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='retired_accounts'").get())
+        db.exec('DELETE FROM retired_accounts')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pair_declines'").get())
         db.exec('DELETE FROM review_pair_declines')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pairs'").get())
@@ -209,7 +211,7 @@ async function run(stage) {
         db.exec('DELETE FROM account_recovery')
       db.exec(
         `DELETE FROM sessions; DELETE FROM invites; DELETE FROM work_retries;
-         UPDATE accounts SET salt='',secret='',enabled=0 WHERE role<>'owner'; VACUUM`,
+         UPDATE accounts SET salt='',secret='',enabled=0,failures=0,blockedUntil=0 WHERE role<>'owner'; VACUUM`,
       )
       check(db, code)
     } finally {

@@ -84,6 +84,12 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
         "All sessions end and project access is removed.",
         "Mọi phiên sẽ kết thúc và quyền dự án sẽ bị gỡ.",
       ),
+      remove
+        ? t(
+            "Local sign-in data is cleared. The name and work history stay on file. This account still counts toward the 50-account limit.",
+            "Dữ liệu đăng nhập cục bộ sẽ bị xóa. Nhóm vẫn giữ tên và lịch sử công việc. Tài khoản vẫn tính vào giới hạn 50 người.",
+          )
+        : "",
       remove || role === "viewer"
         ? t(
             "Sharing and export permissions end. Downloaded copies remain.",

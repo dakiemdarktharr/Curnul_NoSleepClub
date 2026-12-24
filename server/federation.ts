@@ -169,12 +169,21 @@ export function staffIdentity(issuer: string, clientId: string, sub: string) {
 }
 
 export function requireAccountCapacity(db: DatabaseSync) {
-  // Retired identities from a restored copy have no login material.
+  // The marker preserves the cost of a local removal after credential
+  // scrubbing. Restored disabled identities have neither marker nor secrets.
+  const retired = db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='retired_accounts'",
+    )
+    .get()
+    ? " OR id IN (SELECT uid FROM retired_accounts)"
+    : "";
   if (
     Number(
       db
         .prepare(
-          "SELECT COUNT(*) AS n FROM accounts WHERE enabled=1 OR secret<>'' OR salt<>''",
+          "SELECT COUNT(*) AS n FROM accounts WHERE enabled=1 OR secret<>'' OR salt<>''" +
+            retired,
         )
         .get()!.n,
     ) >= 50

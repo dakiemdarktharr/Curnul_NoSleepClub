@@ -22,6 +22,7 @@ const known: Record<string, string> = {
   workspace_access: 'uid revision',
   account_recovery: 'uid digest expiry',
   federated_accounts: 'uid binding',
+  retired_accounts: 'uid',
   account_totp: 'uid sealed active expires last_step session',
   projects: 'id name revision controlled?',
   project_authorities: 'project_id uid role amount_limit expires checked_at? max_age_hours?',
@@ -371,6 +372,8 @@ export async function resetForRestore(
     const at = new Date().toISOString()
     if (tables.has('federated_accounts'))
       db.exec('DELETE FROM federated_accounts')
+    if (tables.has('retired_accounts'))
+      db.exec('DELETE FROM retired_accounts')
     // Preserve dual control, but retire the old workspace's identities and
     // pending request. Only a new roster can review a fresh request.
     if (

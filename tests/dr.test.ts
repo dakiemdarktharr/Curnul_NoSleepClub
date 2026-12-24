@@ -454,10 +454,22 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
     trialRevision: operator.w.trial!.revision,
     sequence: operator.w.trial!.sequence,
   })
+  await owner.call('state')
+  const retiredId = owner.w.members.find((member) => member.name === 'Sample 3')!.id
+  await owner.call('remove', memberGuard(owner.w, retiredId))
   const originalToken = operator.w.trial!.task!.token
   expect(originalToken).toBeTruthy()
   backup()
   const code = restore()
+  for (const [path, expected] of [[file(), 1], [file(code), 0]] as const) {
+    const snapshot = new DatabaseSync(path, { readOnly: true })
+    try {
+      expect(snapshot.prepare('SELECT count(*) AS n FROM retired_accounts WHERE uid=?').get(retiredId)?.n).toBe(expected)
+      expect(snapshot.prepare('SELECT enabled,secret,salt FROM accounts WHERE id=?').get(retiredId)).toMatchObject({enabled:0,secret:'',salt:''})
+    } finally {
+      snapshot.close()
+    }
+  }
   const live = await auth({
     action: 'login',
     name: 'Demo owner',

@@ -257,3 +257,7 @@ Trong bản demo, mở Team để xem 12 cột của từng thành viên trên c
 ## Đối soát trên hai tiến trình Node
 
 Dùng Node 24.22.3 và chạy `npm run load:processes` sau khi sửa cơ chế đọc, ghi, bộ nhớ đệm hoặc thử lại. Không cần tài khoản nhà cung cấp. Xem [cấu hình 200 phiên và cách đọc kết quả](QA.md#đối-soát-trên-hai-tiến-trình-node). CI chạy trường hợp nhỏ. Lưu kết quả đầy đủ cho cả hai cấu hình, giữ cả số lượt ghi bị từ chối.
+
+## Khi gỡ thành viên
+
+Đối chiếu [các ca thu hồi](../tests/retirement.test.ts) khi sửa phiên, phân quyền, hạn mức hoặc phục hồi. Giữ tên và mã tác giả, cấm đăng ký lại tên cũ, không tái gán liên kết OIDC. Dữ liệu đăng nhập cũ được dọn khi chủ nhóm mời, đổi vai trò hoặc gỡ người thành công. Bản sao lưu đã xuất trước thay đổi cần quản lý riêng.
