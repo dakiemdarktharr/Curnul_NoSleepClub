@@ -520,3 +520,9 @@ Chạy `npx vitest run tests/witness.test.ts tests/witnessDr.test.ts tests/dr.te
 Thử sổ chậm, cùng số sự kiện nhưng nội dung khác, thiếu sổ, sai khóa, sổ rỗng, mật khẩu trùng khóa và thư mục chồng lấn. Kiểm tra cả mã thoát và tệp được tạo. Thử riêng tình huống buộc đăng xuất nhưng giữ vai trò. Bản trước khi đăng xuất cũng phải bị chặn.
 
 Ngày 24/12, chạy riêng năm ca mới trên 0278ceb cho bốn lỗi. Ca từ chối đầu vào đã trả đúng mã vì CLI cũ chưa nhận diện lệnh. Bản mới đạt 9/9 ca witnessDr, toàn bộ 805 kiểm thử, build, 51 ca Chromium và load:processes mặc định ở cả hai chế độ cache. Kiểm toán độc lập chạy 77 ca liên quan và hai bài riêng. Thay tệp ngay sau lần đọc đầu vẫn phục hồi đúng nội dung đã đối chiếu. Đường dẫn qua liên kết thư mục Windows vào khu vực lưu sổ bị từ chối. Chưa diễn tập với dữ liệu doanh nghiệp hoặc kho từ xa.
+
+## K06 · Thay đổi riêng trong nhóm nhỏ
+
+`tests/projectPrivacy.test.ts` cố định thời gian, dùng sáu tài khoản giả và giữ nguyên phân công. Khi chủ nhóm đổi hạn mức một người duyệt từ 300 lên 400, bản b65a4fe để lộ phiên bản từ 7 lên 8 trong sáu phản hồi. So sánh toàn bộ phản hồi trạng thái, hồ sơ và yêu cầu xuất phát lại trước và sau khi đổi hạn mức, rồi đổi lịch riêng. Giữ cả thông báo hủy lịch trong dữ liệu so sánh. Chủ nhóm và người được chỉnh phải thấy thay đổi, lệnh cũ của chủ nhóm phải bị từ chối.
+
+`e2e/projects.spec.ts` kiểm tra phản hồi HTTP khi đổi vai trò. Người xem, thành viên và người duyệt không nhận phiên bản quản trị hoặc danh sách thành viên dự án. Chỉ dùng phiên bản của chủ nhóm khi hạ quyền.

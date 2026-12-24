@@ -329,3 +329,7 @@ Giữ mô hình hiện tại cho dữ liệu giả trong trần 4 MiB và 50 tà
 `restore-checked local` đọc và giải mã bản sao một lần. Từ cùng bộ byte, công cụ tạo một bản tạm đã đặt lại quyền và một bản chỉ đọc để so lịch sử gốc với sổ. So sánh trước khi công bố và không mở lại đường dẫn bản sao để lấy dữ liệu đích. Sự kiện restore mới chỉ có ở bản đã đặt lại. Nếu dùng bản này để đối chiếu, chính sự kiện mới sẽ làm sai số đếm.
 
 Lệnh không khóa đồng thời nguồn, sổ và đích. Người vận hành cần dừng ghi và bảo vệ các đường dẫn trong suốt diễn tập. Đây là kiểm tra ngoại tuyến cho SQLite cục bộ. Chưa có giao dịch chung với Blob hoặc bản sao sổ độc lập ngoài máy.
+
+## K06 · Ranh giới dữ liệu dự án
+
+Hàm `projects()` vẫn đọc phiên bản để kiểm tra đồng thời trong máy chủ. Trước khi trả dữ liệu, `view()` loại trường này với mọi vai trò ngoài chủ nhóm. Số phiên bản có thể tiết lộ thời điểm chỉnh hạn mức dù phản hồi đã ẩn số tiền và danh sách người được ủy quyền.

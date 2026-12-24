@@ -738,6 +738,7 @@ it('keeps the refusal across reassignment and permits a different secondary in t
     (await owner.call('invite', { role: 'reviewer' })).invite,
   )
   const revision = assigned.projects.find((p) => p.id === q)!.revision
+  if (revision === undefined) throw Error('Missing owner project revision')
   await owner.call('setProjectMember', {
     projectId: q,
     uid: third.id,

@@ -432,6 +432,9 @@ function view(
     data.memberSessionGuards = memberSessionGuards(db, code, sid);
     if (rules && data.sopPlan)
       data.sopPlan.preview = planPreview(db, data, sid);
+  } else {
+    // Project revisions also change when another reviewer's private limit changes.
+    for (const project of data.projects) delete project.revision;
   }
   return data;
 }

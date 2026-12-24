@@ -30,3 +30,7 @@ Mỗi lần thử ghi mã ca, phiên bản, thời điểm, nguồn dữ liệu 
 ## K04 · Điều kiện xác minh trên máy chủ
 
 Điều kiện do chủ nhóm nhập. Thuật toán không thể biết có thiếu một bước ngoài hệ thống. Một đường đi khép kín đủ để giải thích một lý do chặn, không bảo đảm đã liệt kê hết mọi vòng. Sau khi gỡ cạnh phải đọc lại trạng thái mới. Chỉ chủ nhóm thấy đường đi. Người khác chỉ nhận cảnh báo trên phiếu họ có quyền xem.
+
+## K06 · Giới hạn kết quả kiểm tra
+
+Khi phân công không đổi, người cùng dự án từng có thể nhận biết một thay đổi quản trị qua số phiên bản. Máy chủ nay chỉ trả số này cho chủ nhóm. Ca thử dùng lịch rảnh giả, không thu thập lý do nghỉ. Còn cần chủ dữ liệu đánh giá tình huống có thể suy ra danh tính từ thay đổi phân công được phép hiển thị, đặc biệt khi chỉ có một người đủ quyền.

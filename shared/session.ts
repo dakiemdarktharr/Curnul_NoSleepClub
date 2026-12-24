@@ -92,7 +92,7 @@ export interface WorkspaceData extends WorkSnapshot {
   projects: {
     id: string;
     name: string;
-    revision: number;
+    revision?: number;
     role: Actor["role"];
     controlled?: boolean;
     sopRefreshAt?: number;

@@ -93,7 +93,9 @@ test('Private project membership limits what the author sees after removal', asy
     await button(page, 'Add Demo Author').click()
     await expect(button(page, 'Remove Demo Author')).toBeVisible()
     const readOnly = (await call(peer, { action: 'state' })).workspace
-    expect(readOnly.projects[0].role).toBe('viewer')
+    expect(readOnly.projects).toEqual([
+      { id: owner.projects[0].id, name: 'Private Alpha', role: 'viewer' },
+    ])
     expect(readOnly.items).toHaveLength(0)
     for (const [p, s] of [
       [peer, fresh],
@@ -155,6 +157,7 @@ test('Scoped review authority does not grant workspace access and ends on downgr
       ...owner,
     })
     const projectId = a.projects[0].id
+    const project = { id: projectId, name: 'Project Alpha' }
     await call(page, {
       action: 'setProjectMember',
       projectId,
@@ -207,7 +210,14 @@ test('Scoped review authority does not grant workspace access and ends on downgr
       sibling.getByText('Assigned · 1', { exact: true }),
     ).toBeVisible()
     await sibling.close()
+    const refresh = peer.waitForResponse(
+      (r) =>
+        r.url().endsWith('/api/workspace') &&
+        r.request().postDataJSON()?.action === 'state',
+    )
     await button(peer, 'Refresh').click()
+    const { workspace: reviewer } = await (await refresh).json()
+    expect(reviewer.projects).toEqual([{ ...project, role: 'reviewer' }])
     await expect(button(peer, 'Verify role')).toBeVisible()
     await expect(button(peer, 'SOP review')).toHaveCount(0)
     await button(peer, 'Verify role').click()
@@ -219,9 +229,16 @@ test('Scoped review authority does not grant workspace access and ends on downgr
     await expect(peer.getByText('Project approval')).toHaveCount(0)
     const { workspace: fresh } = await call(peer, { action: 'state' })
     expect(fresh.actor.role).toBe('member')
-    expect(fresh.projects[0].role).toBe('member')
+    expect(fresh.projects).toEqual([{ ...project, role: 'member' }])
     expect(fresh.items).toHaveLength(0)
     const { workspace: current } = await call(page, { action: 'state' })
+    expect(current.projects[0]).toMatchObject({
+      ...project,
+      role: 'owner',
+      revision: 4,
+      memberIds: [m.actor.id],
+      memberRoles: { [m.actor.id]: 'member' },
+    })
     expect(current.items[0].state).toBe('verified')
     expect(current.items[0].assignedReviewer).toBeUndefined()
     await test.step('A stale wallet selection is cleared after a second downgrade', async () => {
@@ -235,6 +252,9 @@ test('Scoped review authority does not grant workspace access and ends on downgr
         source: 'Example A',
         evidence: 'Demo only',
       })
+      expect(result.workspace.projects).toEqual([
+        { ...project, role: 'member' },
+      ])
       const id = result.workspace.items[0].id
       await call(page, {
         action: 'verify',
@@ -264,7 +284,7 @@ test('Scoped review authority does not grant workspace access and ends on downgr
         ...owner,
         action: 'setProjectRole',
         uid: m.actor.id,
-        revision: fresh.projects[0].revision,
+        revision: current.projects[0].revision,
         projectId,
         role: 'viewer',
       })

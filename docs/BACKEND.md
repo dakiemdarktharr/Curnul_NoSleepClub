@@ -592,3 +592,7 @@ node scripts/workspace-dr.mjs restore-checked local SOURCE PATH.curnul-backup
 Mã 2 vẫn có thể in `verified: true` vì bản sao đã qua kiểm tra trên bản tạm. Trường này không chứng minh bản sao khớp sổ. Không dùng riêng trường này để quyết định chuyển hệ thống. Không đưa mã nhóm, khóa, mật khẩu hoặc bản sao vào nhật ký công khai.
 
 Sổ đối chiếu các sự kiện công việc và truy cập tại thời điểm đọc. Nếu cả sổ lẫn bản sao cùng thiếu một sự kiện, lệnh không phát hiện được. Sổ không so từng bảng hoặc khôi phục phần thiếu. Hãy đối chiếu riêng các nguồn và quyết định phát sinh sau thời điểm chụp.
+
+## K06 · Phiên bản quản trị dự án
+
+Chỉ chủ nhóm nhận `workspace.projects[].revision` qua API. Khi đổi vai trò, thành viên hoặc hạn mức, lấy phiên bản từ phiên chủ nhóm hiện tại. Nếu máy chủ trả `STALE_VERSION`, đọc lại dự án và kiểm tra thay đổi trước khi gửi lệnh mới. Người duyệt vẫn thấy hạn mức của chính mình. Phiên bản phiếu và phiên bản lịch cá nhân giữ nguyên chức năng.
