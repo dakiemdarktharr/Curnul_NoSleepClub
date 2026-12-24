@@ -231,3 +231,24 @@
     grid-row: 2;
   }
 }
+
+.cc-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}
+.cc-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.cc-key span::before {
+  content: "";
+  width: 14px;
+  height: 12px;
+  border-radius: 3px;
+  background: currentColor;
+}
+.cc-key span:last-child::before {
+  background: repeating-linear-gradient(120deg, transparent 0 2px, currentColor 2px 4px);
+}

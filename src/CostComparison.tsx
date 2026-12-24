@@ -227,8 +227,8 @@ export default function CostComparison({
               <div className="cc-chart" aria-hidden="true">
                 <strong>{t("90-day total · VND", "Tổng 90 ngày · VND")}</strong>
                 <span className="cc-key">
-                  {t("Solid · Labor", "Màu đặc · Nhân công")}　
-                  {t("Striped · Fees", "Kẻ sọc · Chi phí khác")}
+                  <span>{t("Solid · Labor", "Màu đặc · Nhân công")}</span>
+                  <span>{t("Striped · Fees", "Kẻ sọc · Chi phí khác")}</span>
                 </span>
                 {sides.map((side) => (
                   <div key={side}>
