@@ -4,6 +4,7 @@
   "description": "Curnul is an independent hackathon project exploring how banking operations teams can trace changes to procedures and give contributors credit for their work.",
   "scripts": {
     "test": "vitest run tests --maxWorkers=3",
+    "load:processes": "node bench/processBench.mjs",
     "load:local": "vitest run bench/load.test.ts --no-file-parallelism --reporter=verbose",
     "load:replicas": "vitest run bench/replicas.test.ts --reporter=verbose",
     "dev": "vite",

@@ -245,3 +245,7 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 ## Biểu đồ tháng và thời gian xử lý
 
 Đã thêm biểu đồ tháng cho từng dòng trong Team demo và phép đo thời gian máy chủ theo bước. Tiếp theo cần đo tải đa tiến trình có đối chứng trước khi tăng giới hạn nhóm. Giữ mức 50 tài khoản và 4 MiB.
+
+## 200 phiên trên hai tiến trình
+
+Đã [kiểm kê 570 phiếu](QA.md#đối-soát-trên-hai-tiến-trình-node) sau ba vòng tạo, phát lại và đọc ở mỗi chế độ bộ đệm. Kho mô phỏng trong RAM. Chưa đo lưu lượng HTTP, độ trễ liên vùng, chi phí lưu trữ hoặc phân vị trên Vercel. Giữ nguyên hạn mức thử nghiệm.

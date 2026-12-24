@@ -378,3 +378,30 @@ Trong simulateSop.test.ts kiểm tra sai người, sai mã, ca đã bắt đầu
 ## Biểu đồ tháng và thời gian xử lý
 
 Kiểm tra tổng 60 cột trong Team bằng 892 bản ghi demo đã duyệt. Kiểm tra thời gian phản hồi theo vai trò. Các kiểm thử snapshotCache dùng Blob mô phỏng để đếm GET, kiểm tra đổi phiên bản, thu hồi phiên, hết hạn, xung đột ghi và phục hồi độc lập.
+
+## Đối soát trên hai tiến trình Node
+
+Chạy `npm run load:processes` trên Node 24.22.3. CI chạy bản nhỏ với một nhóm, bốn người ghi, hai vòng và một chủ nhóm. Chạy bản 200 phiên trong PowerShell riêng bằng các lệnh sau.
+
+```powershell
+$env:CURNUL_GROUPS='10'
+$env:CURNUL_WRITERS='19'
+$env:CURNUL_ROUNDS='3'
+$env:CURNUL_BLOB_DELAY_MS='2'
+npm run load:processes
+```
+
+Mỗi cấu hình dùng một cặp tiến trình mới, mỗi tiến trình có hàng đợi, SQLite tạm và bộ nhớ đệm riêng. Tiến trình cha giữ kho mô phỏng trong RAM. Mỗi yêu cầu kho chờ theo hẹn giờ 2 ms trước xử lý. Độ trễ thực tế còn phụ thuộc hệ điều hành. Dịch vụ thật xử lý yêu cầu qua IPC, không qua HTTP. Bài đo chạy tắt rồi bật bộ nhớ đệm, không cố định lịch CPU hay khoảng chờ ngẫu nhiên khi xung đột.
+
+Trước khi bấm giờ, đọc trạng thái ngay sau khi đăng ký nhóm đầu tiên trên cả hai tiến trình. Mỗi bên phải kiểm tra HEAD hai lần. Chỉ tiến trình vừa ghi ở chế độ bật mới được bỏ qua GET. Lần ghi đầu của mỗi nhóm trong phép đo phải chờ tiến trình kia đến cùng phiên bản, tối đa 5 giây. Thời gian này tính vào phép đo. Mỗi vòng tạo phiếu đồng thời, phát lại cùng mã trên tiến trình còn lại rồi đọc trạng thái. Chỉ thử lại ở trình đo khi máy chủ báo ghi có điều kiện đã bị từ chối, tối đa ba lần.
+
+Thời gian tính từ lúc giao yêu cầu cho tiến trình đến khi kiểm tra kết quả, gồm thử lại, loại trừ tạo tài khoản và kiểm kê cuối. Sau đo, chủ nhóm lấy cả hai bản để đối chiếu mã thành viên, vai trò, mã phiếu gốc, tác giả, nguồn và lịch sử chỉ có một sự kiện tạo. Dừng nếu số lần ghi thành công khác số phiếu dự kiến. Giá trị uploadBytes tính cả lần ghi bị từ chối, downloadBytes chỉ tính dữ liệu GET. Không dùng các số này làm hóa đơn hay cam kết thời gian phản hồi.
+
+[Kết quả ngày 24/12/2026](../bench/process-results.json) trên Windows. Mỗi cấu hình có 1.710 thao tác, gồm 570 lần tạo, 570 lần phát lại và 570 lần đọc. Cả hai trả đúng 570 phiếu, không có lỗi cuối. Có tác vụ kiểm thử khác trên cùng máy trong thời gian chạy.
+
+| Bộ đệm | GET | Byte tải về | Ghi bị từ chối | Thử lại máy chủ | Thử lại phía gọi | p50 (ms) | p90 (ms) | p90 hàng đợi (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Tắt | 1802 | 218845184 | 87 | 92 | 0 | 285,64 | 947,88 | 866,12 |
+| Bật | 673 | 83390464 | 66 | 66 | 0 | 207,45 | 660,34 | 595,52 |
+
+Lượng tải xuống giảm 61,90% trong cặp đo này. Số lượt thử lại bao gồm cả những lần phát hiện bản thay đổi khi đọc. Tranh chấp và tải nền khác nhau, nên không thể quy toàn bộ biến động p90 cho bộ đệm.

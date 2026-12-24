@@ -255,3 +255,7 @@ Khi người thứ hai từ chối giờ hẹn, máy chủ giải phóng cả ha
 ## Biểu đồ tháng và thời gian xử lý
 
 Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte. Chỉ dùng lại dữ liệu đã ghi thành công trong cùng tiến trình, môi trường và thông tin truy cập Blob. Mỗi lượt mở SQLite và kiểm tra lại quyền. Giữ HEAD sau đọc và ifMatch khi cập nhật. Phục hồi luôn tải độc lập. Xem [lưu trữ](BACKEND.md).
+
+## Đối soát trên hai tiến trình Node
+
+[Bộ đo](../bench/processBench.mjs) dùng hai tiến trình con và một kho có kiểm soát phiên bản qua IPC. [Tiến trình con](../bench/processWorker.mjs) nạp trực tiếp dịch vụ TypeScript, thay SDK bằng bộ mô phỏng và chặn fetch. [Kịch bản](../bench/processScenario.mjs) phát lại yêu cầu xuyên tiến trình, đối soát bằng hai phiên đọc của chủ nhóm. Mã này chỉ dùng khi thử, không được API sản phẩm nhập.

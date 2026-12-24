@@ -26,5 +26,7 @@ jobs:
         run: node scripts/audit.mjs
       - run: npm ci
       - run: npm run check
+      - name: Verify cross-process writes and replay with synthetic storage
+        run: npm run load:processes
       - run: npx playwright install --with-deps chromium
       - run: npm run e2e

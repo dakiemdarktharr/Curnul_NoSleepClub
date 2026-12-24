@@ -253,3 +253,7 @@ Dùng tài khoản người duyệt thứ hai mở Đóng góp và chọn Từ c
 ## Biểu đồ tháng và thời gian xử lý
 
 Trong bản demo, mở Team để xem 12 cột của từng thành viên trên cùng thang đo. Cam đánh dấu tháng có nhiều đóng góp đã duyệt nhất của người đó. Dữ liệu này tách khỏi tổ chức đăng nhập. Khi điều tra độ trễ, dùng Server-Timing của chủ nhóm theo [hướng dẫn](BACKEND.md).
+
+## Đối soát trên hai tiến trình Node
+
+Dùng Node 24.22.3 và chạy `npm run load:processes` sau khi sửa cơ chế đọc, ghi, bộ nhớ đệm hoặc thử lại. Không cần tài khoản nhà cung cấp. Xem [cấu hình 200 phiên và cách đọc kết quả](QA.md#đối-soát-trên-hai-tiến-trình-node). CI chạy trường hợp nhỏ. Lưu kết quả đầy đủ cho cả hai cấu hình, giữ cả số lượt ghi bị từ chối.

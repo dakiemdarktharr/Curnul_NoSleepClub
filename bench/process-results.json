@@ -1,0 +1,103 @@
+{
+  "runtime": "Node 24.22.3 / Windows",
+  "date": "2026-12-24",
+  "origin": "simulated IPC",
+  "runs": [
+    {
+      "cache": "off",
+      "groups": 10,
+      "writers": 19,
+      "rounds": 3,
+      "delay": 2,
+      "cacheControl": true,
+      "wallMs": 8982,
+      "latencyMs": {
+        "n": 1710,
+        "p50": 285.64,
+        "p90": 947.88,
+        "max": 2550.89
+      },
+      "byActionMs": {
+        "create": {
+          "n": 570,
+          "p50": 669.32,
+          "p90": 1251.29,
+          "max": 2550.89
+        },
+        "replay": {
+          "n": 570,
+          "p50": 243.15,
+          "p90": 388.43,
+          "max": 447.41
+        },
+        "state": {
+          "n": 570,
+          "p50": 204.93,
+          "p90": 371.39,
+          "max": 436.43
+        }
+      },
+      "clientRetries": 0,
+      "errors": 0,
+      "records": 570,
+      "verified": true,
+      "head": 2947,
+      "get": 1802,
+      "put": 657,
+      "downloadBytes": 218845184,
+      "uploadBytes": 74301440,
+      "conflicts": 87,
+      "retries": 92,
+      "peakDepth": 9,
+      "queueP90": 866.1207999999897
+    },
+    {
+      "cache": "on",
+      "groups": 10,
+      "writers": 19,
+      "rounds": 3,
+      "delay": 2,
+      "cacheControl": true,
+      "wallMs": 5409,
+      "latencyMs": {
+        "n": 1710,
+        "p50": 207.45,
+        "p90": 660.34,
+        "max": 1185.49
+      },
+      "byActionMs": {
+        "create": {
+          "n": 570,
+          "p50": 405.17,
+          "p90": 941.94,
+          "max": 1185.49
+        },
+        "replay": {
+          "n": 570,
+          "p50": 186.14,
+          "p90": 298.94,
+          "max": 382.21
+        },
+        "state": {
+          "n": 570,
+          "p50": 168.73,
+          "p90": 274.44,
+          "max": 340.52
+        }
+      },
+      "clientRetries": 0,
+      "errors": 0,
+      "records": 570,
+      "verified": true,
+      "head": 2916,
+      "get": 673,
+      "put": 636,
+      "downloadBytes": 83390464,
+      "uploadBytes": 72032256,
+      "conflicts": 66,
+      "retries": 66,
+      "peakDepth": 9,
+      "queueP90": 595.5182999999961
+    }
+  ]
+}
