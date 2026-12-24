@@ -321,3 +321,18 @@ Nếu người dùng bị đăng xuất trong lúc chuyển nhóm, hãy kiểm t
 ## Khi thành viên mất thiết bị
 
 Vào **Thành viên**, tìm đúng tên và chọn **Buộc đăng xuất**. Kiểm tra tên trước khi xác nhận. Nếu có phiên mới trong lúc chờ, ứng dụng yêu cầu xem lại danh sách. Nếu mất phản hồi, kiểm tra **Nhật ký** trước khi quyết định thao tác tiếp. Người này vẫn có thể đăng nhập lại. Khi nhân viên nghỉ việc, cần gỡ quyền trong từng nhóm liên quan và phối hợp với quản trị viên định danh của tổ chức.
+
+## Kịch bản trình diễn ba phút · Dreamer 01 BFSI
+
+Chạy bản đã kiểm thử trên Node 24. Dùng cửa sổ sạch với giao diện English để khớp tên nút bên dưới. Chuẩn bị hai hồ sơ trình duyệt riêng cho #workspace. Một chủ nhóm và một thành viên dùng tên giả, mật khẩu dùng một lần. Thành viên mở Add contribution, tự viết một phiếu về việc kiểm tra ngưỡng đối soát, điền nguồn và bằng chứng rồi chọn Submit for review. Chỉ để một phiếu đang chờ. Giấu mật khẩu, mã mời và mã khôi phục khi chuyển màn hình.
+
+| Thời gian | Thao tác | Lời dẫn |
+| --- | --- | --- |
+| 0:00–0:20 | Mở trang chủ rồi chọn thẻ quản lý Northstar Bank. | “Gia Bình có 224 đóng góp trong hồ sơ mẫu. Khi Bình quản lý Northstar Bank, 895 là số của cả nhóm. Lịch hoạt động giúp tìm việc để xem lại. Muốn biết ai xác nhận, phải mở bằng chứng.” |
+| 0:20–0:55 | Mở Change analysis. Chỉ vào hàng 50.000.000 rồi chọn Scenario → Unclear scan. | “Khi quy trình đổi từ ‘từ 50 triệu’ sang ‘trên 50 triệu’, chỉ giao dịch đúng ngưỡng đổi yêu cầu duyệt. Nếu không đọc rõ nguồn, hệ thống phải dừng để người phụ trách kiểm tra.” |
+| 0:55–1:20 | Mở Contribution map → Replay events. | “Hai hệ thống gửi lại cùng một lô. Mười sáu lượt nhận chỉ chứa tám sự kiện riêng, thuộc một kết quả. Bốn vai trò vẫn được ghi nhận.” |
+| 1:20–1:50 | Mở Coverage simulator. Bật Add Hà as backup rồi tắt. Nhập 49999999 và chọn Check and approve at the same time. | “Hà có thể thay người duyệt. Nhưng nếu hai bước cùng giờ chỉ có một người đủ điều kiện thì vẫn thiếu một suất. Trưởng ca quyết định đổi lịch hay bổ sung người.” |
+| 1:50–2:35 | Chuyển sang #workspace. Chủ nhóm chọn Contributions → Refresh → Verify role → Allow export. Thành viên tải lại, chọn Confirm credit, mở My profile và bật Verified only. | “Ba màn vừa rồi là mô phỏng cục bộ. Phiếu này do thành viên nhập riêng và máy chủ lưu lại. Xác minh vai trò, cho phép mang bằng chứng đi và đồng ý nhận ghi công là ba quyết định riêng.” |
+| 2:35–3:00 | Chủ nhóm chọn Members → Force sign-out và xác nhận đúng tên. Tải lại cửa sổ thành viên. | “Khi mất thiết bị, có thể đóng các phiên trong nhóm mà vẫn giữ quyền làm việc. Nếu nhân viên nghỉ việc, tổ chức cần gỡ quyền từng nhóm. Đội chưa thử với ngân hàng hoặc gọi VNPT thật.” |
+
+Nếu máy chủ không phản hồi, dừng thao tác ghi, kiểm tra nhật ký và chuyển sang trình bày giới hạn. Không diễn giải bản quét mô phỏng là OCR thật. Khi giám khảo hỏi về khác biệt, mở [ma trận](COMPETITION.md) và nêu rõ chưa có đối chứng trực tiếp với VERYFY.

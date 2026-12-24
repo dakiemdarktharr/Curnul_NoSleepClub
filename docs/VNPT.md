@@ -85,3 +85,9 @@ Bảng đối chiếu dùng chung 30 hồ sơ giả lập đã khóa nhãn. So v
 ## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
 
 Ngưỡng 90%, 95% và 25% trong bảng duyệt có hỗ trợ áp dụng cho quyết định cuối của con người dùng so văn bản hoặc luật. Kết quả tự động có bảng riêng. Không quy thời gian người duyệt cho bot. Thử bỏ từng ca chỉ cho thấy mức phụ thuộc vào mẫu hiện tại, không ước lượng độ tin cậy trên dữ liệu mới.
+
+## Giới hạn chờ cho cả phản hồi
+
+Hai đường thử dùng chung ngân sách 8 giây cho một yêu cầu, kể cả chờ phản hồi, đọc luồng và hủy nội dung không hợp lệ. Khi quá hạn, adapter trả `unavailable`, yêu cầu hủy và bỏ kết quả muộn. Máy chủ kiểm tra thời gian đã trôi qua trước khi nhận kết quả, kể cả khi vòng lặp sự kiện xử lý bộ hẹn giờ muộn. Luồng bị treo không được cấp thêm 8 giây sau khi nhận phần đầu.
+
+Việc dừng chờ tại Curnul không xác nhận nhà cung cấp đã ngừng xử lý hoặc miễn tính phí. Không tự gửi lại POST khi chưa rõ kết quả. Để người phụ trách tiếp tục kiểm tra thủ công. Giữ trạng thái thiếu kết quả trong báo cáo. Chưa có căn cứ để tự đặt quy tắc thử lại của VNPT.

@@ -506,3 +506,9 @@ Kiểm toán phát hiện phiên đã hết hạn vẫn có thể tạo sự ki�
 ### Tải tổng hợp ngày 24/12/2026
 
 Trên 6c0465d, load:local đo P90 130,03 ms với một nhóm và 1.048,57 ms với mười nhóm, không lỗi. Trên bản thử thu hồi phiên trước khi sửa nhật ký hết hạn, load:replicas chạy hai bản sao dùng Blob giả lập, 10 nhóm × 19 người ghi × 5 vòng. Đủ 950 phiếu sau 2.850 thao tác, 290 lần ghi bị từ chối có điều kiện, 280 lần thử lại nội bộ và 10 lần từ máy khách, không lỗi cuối. P90 toàn bộ 2.893,01 ms, riêng tạo phiếu 5.639,16 ms. Các công việc khác cùng chạy trên máy, không dùng các số này làm cam kết độ trễ hoặc so trực tiếp hai kiến trúc.
+
+## Thời gian chờ của adapter VNPT
+
+Chạy `npx vitest run tests/vnptDeadline.test.ts tests/vnpt.test.ts tests/vnptCase.test.ts`. Dùng đồng hồ giả và chặn fetch toàn cục. Kiểm tra cả mẫu cố định và hồ sơ SOP khi bộ gửi bỏ qua tín hiệu hủy, nhận phản hồi muộn, đang đọc thì luồng ngừng, quá kích thước, sai kiểu nội dung hoặc thao tác hủy không kết thúc. Kiểm tra ở 7.999 ms và 8.000 ms. Không trả nội dung thô hoặc tự gọi lần hai. Trước sửa 14/16 ca mới lỗi, sau sửa cả ba tệp đạt 27/27. Đây là kiểm tra hành vi của Curnul.
+
+Bản tích hợp ngày 24/12 đạt 800 kiểm thử, build, 51 ca Chromium và load:processes mặc định với cache bật và tắt. Kiểm toán adapter độc lập trên nền 6c0465d đã chạy 41 ca liên quan, kiểm tra biên 64 KiB và ba tình huống treo bằng đồng hồ thật với bộ gửi giả. Ghi nhận 8.003–8.007 ms, mỗi tình huống đúng một lần gửi. Đã chạy thử kịch bản trong HANDOFF bằng hai tài khoản giả độc lập, từ mô phỏng 224/895 đến hồ sơ có một phiếu đã xác nhận và thu hồi phiên.

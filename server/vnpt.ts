@@ -64,21 +64,36 @@ export function vnptConfigured(env: Env = process.env) {
   return Boolean(configuration(env))
 }
 
-async function readAnswer(response: Response, path: string[]) {
-  if (!/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) return false
+async function discard(stream: { cancel(): Promise<void> } | null) {
+  try { await stream?.cancel() } catch { /* cancellation is best effort */ }
+}
+
+async function readAnswer(response: Response, path: string[], signal: AbortSignal, expired: () => boolean) {
+  if (!/^application\/json(?:;|$)/i.test(response.headers.get('content-type') ?? '')) {
+    await discard(response.body)
+    return false
+  }
   const reader = response.body?.getReader()
   if (!reader) return false
   const bytes = new Uint8Array(64 * 1024)
   let used = 0
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
-    if (value.length > bytes.length - used) {
-      await reader.cancel()
-      return false
+  const cancel = () => { void discard(reader) }
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (expired()) return false
+      if (done) break
+      if (value.length > bytes.length - used) {
+        // Release the lock in finally even if the cancellation never settles.
+        return discard(reader).then(() => false)
+      }
+      bytes.set(value, used)
+      used += value.length
     }
-    bytes.set(value, used)
-    used += value.length
+  } finally {
+    signal.removeEventListener('abort', cancel)
+    reader.releaseLock()
   }
   let value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)))
   for (const key of path) {
@@ -97,21 +112,49 @@ async function request<T extends { ok: true }>(
 ): Promise<T | Failure> {
   const config = configuration(env, question)
   if (!config) return { ok: false, error: 'not_configured' }
-  const signal = AbortSignal.timeout(8000)
-  try {
+  const controller = new AbortController()
+  const { signal } = controller
+  const unavailable: Failure = { ok: false, error: 'unavailable' }
+  const budget = 8000
+  const deadline = performance.now() + budget
+  // The timer may run late if the event loop is busy or reads settle continuously.
+  const expired = () => {
+    if (performance.now() >= deadline) controller.abort()
+    return signal.aborted
+  }
+  const run = async (): Promise<T | Failure> => {
     const res = await fetcher(config.url, {
       method: 'POST', headers: config.headers, body: config.body,
       redirect: 'error', credentials: 'omit', cache: 'no-store', signal,
     })
-    if (!res.ok || res.redirected) {
-      await res.body?.cancel()
-      return { ok: false, error: 'unavailable' }
+    if (expired()) {
+      void discard(res.body)
+      return unavailable
     }
-    const value = await readAnswer(res, config.path)
+    if (!res.ok || res.redirected) {
+      await discard(res.body)
+      return unavailable
+    }
+    const value = await readAnswer(res, config.path, signal, expired)
+    if (expired()) return unavailable
     const normalized = record(value) ? normalize(value) : undefined
     return normalized ?? { ok: false, error: 'invalid_response' }
+  }
+  // Race the entire operation, including disposal. A transport may ignore abort.
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<Failure>(resolve => {
+    timer = setTimeout(() => {
+      resolve(unavailable)
+      controller.abort()
+    }, budget)
+  })
+  try {
+    const result = await Promise.race([run(), timeout])
+    return expired() ? unavailable : result
   } catch (error) {
-    return { ok: false, error: error instanceof SyntaxError && !signal.aborted ? 'invalid_response' : 'unavailable' }
+    return !expired() && error instanceof SyntaxError ? { ok: false, error: 'invalid_response' } : unavailable
+  } finally {
+    clearTimeout(timer)
   }
 }
 
