@@ -4,6 +4,7 @@ import type { PrivacyCase, RevisionPrivacy } from '../shared/revisionPrivacy.js'
 import type { Actor, Item } from '../shared/work.js'
 import { sessionAllowed } from './federation.js'
 import { projectRole } from './projects.js'
+import { hasPrivacyDeadline } from './reopenPrivacy.js'
 import { revisionPrivacy, scanRevisionFindings } from './revisionPrivacy.js'
 
 function caseToken(cookie: string, entry: PrivacyCase, digest: string) {
@@ -18,6 +19,7 @@ function caseToken(cookie: string, entry: PrivacyCase, digest: string) {
         digest,
         status,
         revision,
+        ...(entry.dueAt === undefined ? [] : [entry.dueAt]),
       ]),
     )
     .digest('hex')
@@ -38,6 +40,24 @@ function isStatus(value: unknown): value is PrivacyCase['status'] {
 function integer(value: unknown, minimum: number): value is number {
   return (
     typeof value === 'number' && Number.isSafeInteger(value) && value >= minimum
+  )
+}
+
+// SQLite can store integers outside JavaScript's safe range. Normalize before
+// Node decodes the row so a damaged deadline cannot break the whole workspace.
+function caseColumns(db: DatabaseSync) {
+  const deadline = hasPrivacyDeadline(db)
+    ? "CASE WHEN due_at IS NULL THEN NULL WHEN typeof(due_at)='integer' AND due_at BETWEEN 1 AND 8640000000000000 THEN due_at ELSE -1 END"
+    : 'NULL'
+  return `item,version,digest,status,revision,${deadline} AS due_at`
+}
+
+function invalidDeadline(status: unknown, value: unknown) {
+  return (
+    value != null &&
+    (status !== 'assigned' ||
+      !integer(value, 1) ||
+      value > 8_640_000_000_000_000)
   )
 }
 
@@ -93,6 +113,14 @@ export function privacyCases(
   const { action, id, version, currentVersion, status, revision } = input
   const write = action === 'triagePrivacy'
   const allowed = ['action', 'actorId', 'sessionTag']
+  let hours: number | undefined
+  if (write && status === 'assigned' && Object.hasOwn(input, 'dueHours')) {
+    const { dueHours } = input
+    if (dueHours !== 24 && dueHours !== 48 && dueHours !== 72)
+      throw Error('INVALID_INPUT')
+    hours = dueHours
+    allowed.push('dueHours')
+  }
   if (write)
     allowed.push(
       'id',
@@ -117,7 +145,7 @@ export function privacyCases(
   // A scan of an existing workspace must not create or migrate any tables.
   const saved = hasCases(db)
     ? db.prepare(
-        'SELECT digest,status,revision FROM privacy_cases WHERE item=? AND version=?',
+        `SELECT ${caseColumns(db)} FROM privacy_cases WHERE item=? AND version=?`,
       )
     : undefined
   const cases: PrivacyCase[] = []
@@ -144,6 +172,7 @@ export function privacyCases(
         if (
           decision.digest !== digest ||
           !isStatus(decision.status) ||
+          invalidDeadline(decision.status, decision.due_at) ||
           !integer(decision.revision, 1)
         ) {
           entry.changed = true
@@ -151,6 +180,8 @@ export function privacyCases(
         } else {
           entry.status = decision.status
           entry.revision = decision.revision
+          if (entry.status === 'assigned' && integer(decision.due_at, 1))
+            entry.dueAt = decision.due_at
         }
       }
       if (item.authorId !== actor.id && eligibleAuthor(db, item, cookie))
@@ -198,16 +229,30 @@ export function privacyCases(
     item TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL,
     status TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(item,version)
   )`)
+  const dueAt = hours === undefined ? null : Date.now() + hours * 3_600_000
+  const hasDeadline = hasPrivacyDeadline(db)
+  if (dueAt !== null && !hasDeadline)
+    db.exec('ALTER TABLE privacy_cases ADD COLUMN due_at INTEGER')
+  const withDeadline = hasDeadline || dueAt !== null
   const result = db
     .prepare(
-      `INSERT INTO privacy_cases(item,version,digest,status,revision)
-    VALUES (?,?,?,?,?)
-    ON CONFLICT(item,version) DO UPDATE SET status=excluded.status,revision=excluded.revision
+      `INSERT INTO privacy_cases(item,version,digest,status,revision${withDeadline ? ',due_at' : ''})
+    VALUES (?,?,?,?,?${withDeadline ? ',?' : ''})
+    ON CONFLICT(item,version) DO UPDATE SET status=excluded.status,revision=excluded.revision${withDeadline ? ',due_at=excluded.due_at' : ''}
     WHERE privacy_cases.digest=excluded.digest AND privacy_cases.revision=excluded.revision-1`,
     )
-    .run(target.id, target.version, targetDigest, status, target.revision + 1)
+    .run(
+      target.id,
+      target.version,
+      targetDigest,
+      status,
+      target.revision + 1,
+      ...(withDeadline ? [dueAt] : []),
+    )
   if (result.changes !== 1) throw Error('STALE_VERSION')
   target.status = status
+  if (dueAt === null) delete target.dueAt
+  else target.dueAt = dueAt
   target.revision++
   target.token = caseToken(cookie, target, targetDigest)
   return ownerResult()
@@ -228,7 +273,7 @@ function taskRows(
   if (!authored.length) return tasks
   const rows = db
     .prepare(
-      `SELECT item,version,digest,status,revision FROM privacy_cases
+      `SELECT ${caseColumns(db)} FROM privacy_cases
      WHERE item IN (SELECT value FROM json_each(?))
        AND status IN ('assigned','acknowledged')`,
     )
@@ -253,6 +298,7 @@ function taskRows(
         if (
           !row ||
           row.digest !== digest ||
+          invalidDeadline(row.status, row.due_at) ||
           !integer(row.revision, 1) ||
           (row.status !== 'assigned' && row.status !== 'acknowledged')
         )
@@ -266,6 +312,8 @@ function taskRows(
           revision: row.revision,
           token: '',
         }
+        if (entry.status === 'assigned' && integer(row.due_at, 1))
+          entry.dueAt = row.due_at
         entry.token = caseToken(cookie, entry, digest)
         tasks.push({ entry, digest })
       },
@@ -329,7 +377,7 @@ export function ackPrivacy(
   if (task.entry.status !== 'assigned') throw Error('INVALID_STATE')
   const result = db
     .prepare(
-      `UPDATE privacy_cases SET status='acknowledged',revision=revision+1
+      `UPDATE privacy_cases SET status='acknowledged',revision=revision+1${hasPrivacyDeadline(db) ? ',due_at=NULL' : ''}
      WHERE item=? AND version=? AND digest=? AND status='assigned' AND revision=?`,
     )
     .run(id, version, task.digest, revision)

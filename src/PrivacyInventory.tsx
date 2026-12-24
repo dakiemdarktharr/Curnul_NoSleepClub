@@ -23,6 +23,7 @@ const names: Record<PrivacyField, [string, string]> = {
 
 export default function PrivacyInventory({
   items,
+  clockOffset,
   vi,
   onOpen,
   scan,
@@ -31,6 +32,7 @@ export default function PrivacyInventory({
   review,
   busy,
 }: {
+  clockOffset: number;
   scan?: () => void;
   report?: RevisionPrivacy;
   cases?: PrivacyCase[];
@@ -156,6 +158,7 @@ export default function PrivacyInventory({
                 report.flaggedRevisions > 0 &&
                 (cases ? (
                   <PrivacyCaseList
+                    clockOffset={clockOffset}
                     rows={cases}
                     incomplete={report.unreadable > 0}
                     vi={vi}

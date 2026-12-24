@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, expect, it } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { execute } from '../server/service'
 import { access } from '../server/storage'
 import type { PrivacyCase } from '../shared/revisionPrivacy'
@@ -37,6 +37,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), 'curnul-handoff-'))
 })
 afterEach(async () => {
+  vi.restoreAllMocks()
   await rm(dir, { recursive: true, force: true })
 })
 
@@ -121,13 +122,175 @@ async function fixture(role = 'member', project = false) {
   await author.view('revise', { ...sample, id, version: 1, revision: 1 })
   await replaceText(owner.code, id, marker)
   const scan = async () => (await owner.view('privacyCases')).privacyCases![0]
-  const decide = async (row: PrivacyCase, status: string) =>
-    (await owner.view('triagePrivacy', { ...command(row), status }))
+  const decide = async (row: PrivacyCase, status: string, extra: object = {}) =>
+    (await owner.view('triagePrivacy', { ...command(row), status, ...extra }))
       .privacyCases![0]
   const task = async () => (await author.view()).privacyTasks![0]
   const bytes = () => readFile(join(dir, owner.code + '.sqlite'))
-  return { owner, author, scan, decide, task, membership, bytes }
+  const database = <T>(fn: (db: DatabaseSync) => T) =>
+    access(owner.code, false, async (db) => fn(db), dir)
+  const saved = () =>
+    database((db) =>
+      db
+        .prepare('SELECT status, due_at FROM privacy_cases WHERE item=?')
+        .get(id),
+    )
+  return {
+    owner,
+    author,
+    scan,
+    decide,
+    task,
+    membership,
+    bytes,
+    database,
+    saved,
+  }
 }
+
+it('withholds assignments with unreadable timestamps and rejects earlier receipts', async () => {
+  const { author, scan, decide, task, database } = await fixture()
+  await decide(await scan(), 'assigned', { dueHours: 24 })
+  const request = command(await task())
+  for (const invalid of [
+    -1,
+    0,
+    'bad',
+    8640000000000001,
+    9223372036854775807n,
+  ]) {
+    await database((db) =>
+      db.prepare('UPDATE privacy_cases SET due_at=?').run(invalid),
+    )
+    expect(await author.view()).not.toHaveProperty('privacyTasks')
+    expect(await scan()).toMatchObject({ changed: true })
+    await expect(author.call('ackPrivacy', request)).rejects.toThrow(
+      'STALE_VERSION',
+    )
+  }
+})
+
+it.each([24, 48, 72])(
+  'sets a %i-hour deadline from server time and clears it on withdrawal',
+  async (dueHours) => {
+    const { scan, decide, task, saved } = await fixture()
+    const initial = await scan()
+    const start = Date.now() + 5000
+    vi.spyOn(Date, 'now').mockReturnValue(start)
+    const dueAt = start + dueHours * 3_600_000
+    const assigned = await decide(initial, 'assigned', { dueHours })
+    expect(assigned).toMatchObject({ status: 'assigned', dueAt })
+    expect(await saved()).toEqual({ status: 'assigned', due_at: dueAt })
+    expect(await scan()).toEqual(assigned)
+    expect(await task()).toMatchObject({ status: 'assigned', dueAt })
+    const open = await decide(assigned, 'open')
+    expect(open).not.toHaveProperty('dueAt')
+    expect(await saved()).toEqual({ status: 'open', due_at: null })
+    expect(await decide(open, 'assigned')).not.toHaveProperty('dueAt')
+    expect(await task()).not.toHaveProperty('dueAt')
+  },
+)
+
+it('rejects non-owner, invalid duration, absolute date and non-assignment inputs without writing', async () => {
+  const { owner, author, scan, decide, bytes } = await fixture()
+  const row = await scan()
+  const prior = await bytes()
+  await expect(
+    author.call('triagePrivacy', {
+      ...command(row),
+      status: 'assigned',
+      dueHours: 24,
+    }),
+  ).rejects.toThrow('FORBIDDEN')
+  for (const dueHours of [null, false, '24', [24], {}, -24, 0, 12, 24.5, 96])
+    await expect(decide(row, 'assigned', { dueHours })).rejects.toThrow(
+      'INVALID_INPUT',
+    )
+  for (const fields of [
+    { dueAt: Date.now() },
+    { dueHours: 24, dueAt: Date.now() },
+    { due_at: Date.now() },
+  ])
+    await expect(decide(row, 'assigned', fields)).rejects.toThrow(
+      'INVALID_INPUT',
+    )
+  for (const status of ['investigating', 'escalated', 'falseAlarm'])
+    await expect(decide(row, status, { dueHours: 24 })).rejects.toThrow(
+      'INVALID_INPUT',
+    )
+  await expect(owner.call('privacyCases', { dueHours: 24 })).rejects.toThrow(
+    'INVALID_INPUT',
+  )
+  expect((await bytes()).equals(prior)).toBe(true)
+})
+
+it('binds both tokens to the stored deadline even when the revision is unchanged', async () => {
+  const { owner, author, scan, decide, task, database, bytes } = await fixture()
+  const peer = await inviteUser(owner, 'Peer', 'member')
+  const assigned = await decide(await scan(), 'assigned', { dueHours: 24 })
+  const state = await peer.view()
+  expect(state).not.toHaveProperty('privacyTasks')
+  expect(JSON.stringify(state)).not.toContain('dueAt')
+  const old = command(await task())
+  await database((db) => db.exec('UPDATE privacy_cases SET due_at=due_at+1'))
+  const prior = await bytes()
+  await expect(decide(assigned, 'open')).rejects.toThrow('STALE_VERSION')
+  await expect(author.call('ackPrivacy', old)).rejects.toThrow('STALE_VERSION')
+  expect((await bytes()).equals(prior)).toBe(true)
+  await author.call('ackPrivacy', command(await task()))
+})
+
+it('allows late acknowledgement after login and removes the deadline from storage and both views', async () => {
+  const { owner, author, scan, decide, saved } = await fixture()
+  const start = Date.now()
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(start)
+  await decide(await scan(), 'assigned', { dueHours: 24 })
+  const dueAt = start + 86_400_000
+  clock.mockReturnValue(dueAt + 1)
+  const login = { action: 'login', code: owner.code }
+  const late = await session('Author', login, author.password)
+  const row = (await late.view()).privacyTasks![0]
+  expect(row).toMatchObject({ status: 'assigned', dueAt })
+  const ack = await late.view('ackPrivacy', command(row))
+  expect(ack.privacyTasks![0]).not.toHaveProperty('dueAt')
+  expect(await saved()).toEqual({ status: 'acknowledged', due_at: null })
+  const fresh = await session('Owner', login, owner.password)
+  const result = (await fresh.view('privacyCases')).privacyCases![0]
+  expect(result.status).toBe('acknowledged')
+  expect(result).not.toHaveProperty('dueAt')
+})
+
+it('migrates legacy cases only when the first timed handoff succeeds', async () => {
+  const { scan, decide, task, database, bytes } = await fixture()
+  await database((db) =>
+    db.exec(`CREATE TABLE privacy_cases (
+    item TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL,
+    status TEXT NOT NULL, revision INTEGER NOT NULL, PRIMARY KEY(item,version)
+  )`),
+  )
+  const column = () =>
+    database((db) =>
+      db
+        .prepare(
+          "SELECT * FROM pragma_table_info('privacy_cases') WHERE name='due_at'",
+        )
+        .get(),
+    )
+  await decide(await scan(), 'assigned')
+  const prior = await bytes()
+  const assigned = await scan()
+  expect(assigned).not.toHaveProperty('dueAt')
+  expect(await task()).not.toHaveProperty('dueAt')
+  await expect(decide(assigned, 'open', { dueHours: 24 })).rejects.toThrow(
+    'INVALID_INPUT',
+  )
+  expect((await bytes()).equals(prior)).toBe(true)
+  const open = await decide(assigned, 'open')
+  expect(await column()).toBeUndefined()
+  await decide(open, 'assigned', { dueHours: 48 })
+  expect(await column()).toMatchObject({ type: 'INTEGER', notnull: 0 })
+  expect(await task()).toHaveProperty('dueAt', expect.any(Number))
+})
 
 it('shows only the original author the assigned revision and leaves the work unchanged', async () => {
   const { owner, author, scan, decide, task } = await fixture()
@@ -234,6 +397,8 @@ it('rejects mismatched sessions, stale versions and extra or missing acknowledge
   for (const extra of [
     { status: 'acknowledged' },
     { note: marker },
+    { dueHours: 24 },
+    { dueAt: Date.now() },
     { uid: owner.actor.id },
   ])
     await expect(
@@ -305,13 +470,14 @@ it('prevents self-assignment and assignment of a dismissed case', async () => {
 })
 
 it('revokes a project task on removal and does not restore it when the author rejoins', async () => {
-  const { author, scan, decide, task, membership } = await fixture(
+  const { author, scan, decide, task, membership, saved } = await fixture(
     'member',
     true,
   )
-  await decide(await scan(), 'assigned')
+  await decide(await scan(), 'assigned', { dueHours: 72 })
   const request = command(await task())
   await membership(false, 2)
+  expect(await saved()).toEqual({ status: 'open', due_at: null })
   expect(await author.view()).not.toHaveProperty('privacyTasks')
   await expect(author.call('ackPrivacy', request)).rejects.toThrow('FORBIDDEN')
   const removed = await scan()

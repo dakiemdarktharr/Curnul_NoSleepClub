@@ -2489,6 +2489,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         />
                         {data.privacyTasks && (
                           <PrivacyTasks
+                            clockOffset={clockOffset}
                             key={"author-checks-" + data.sessionTag}
                             rows={data.privacyTasks}
                             position={
@@ -2504,6 +2505,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         )}
                         {records.length > 0 && (
                           <PrivacyInventory
+                            clockOffset={clockOffset}
                             key={"privacy-" + data.sessionTag}
                             items={records}
                             scan={

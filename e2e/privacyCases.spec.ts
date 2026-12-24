@@ -200,17 +200,31 @@ test('Author checks a private request once despite a lost response, owner closes
       author.cookie,
       dir,
     )
+    const third = await execute(
+      {
+        ...create,
+        action: 'revise',
+        id,
+        version: 2,
+        revision: 2,
+        evidence: 'Latest sample',
+      },
+      author.cookie,
+      dir,
+    )
+    if (!third.body.ok) throw Error('third revision')
     const marker = 'history@example.invalid'
     await access(
       w.code,
       false,
       async (db) => {
         db.prepare(
-          "UPDATE work_history SET revision=json_set(revision,'$.title',?) WHERE item=? AND json_extract(event,'$.version')=1",
+          "UPDATE work_history SET revision=json_set(revision,'$.title',?) WHERE item=? AND json_extract(event,'$.version') IN (1,2)",
         ).run(marker, id)
       },
       dir,
     )
+    let snapshot = 0
     let cookie = result.cookie
     const sent: string[] = []
     await page.route('**/api/workspace', async (route) => {
@@ -223,7 +237,10 @@ test('Author checks a private request once despite a lost response, owner closes
           status: 503,
           json: { ok: false, error: 'UNAVAILABLE' },
         })
-      await route.fulfill({ json: body })
+      await route.fulfill({
+        json: body,
+        headers: { 'X-Curnul-Snapshot-At': String(snapshot || Date.now()) },
+      })
     })
     await page.setViewportSize({ width: 320, height: 740 })
     await page.goto('/#workspace')
@@ -235,7 +252,7 @@ test('Author checks a private request once despite a lost response, owner closes
         .click()
       await expect(panel.locator('.revision-summary dd')).toHaveText([
         '1 / 1',
-        '1 / 2',
+        '2 / 3',
       ])
       await panel
         .getByRole('button', { name: 'Review flagged versions' })
@@ -246,19 +263,51 @@ test('Author checks a private request once despite a lost response, owner closes
     await expect(list).toContainText('Record 1 · v1')
     await expect(list).toContainText('email address')
     await expect(list).not.toContainText(marker)
-    const save = async (status: string) => {
-      await list.locator('select').selectOption(status)
-      await list.getByRole('button', { name: 'Save status' }).click()
-      await expect(list.locator('[data-step]')).toHaveAttribute(
+    const save = async (version: number, status: string, hours?: string) => {
+      const form = list
+        .locator('form')
+        .filter({ hasText: 'Record 1 · v' + version })
+      await form.locator('select[name=status]').selectOption(status)
+      if (hours) {
+        const due = form.getByLabel('Time to check')
+        await expect(due).toHaveValue('')
+        await due.selectOption(hours)
+      }
+      await form.getByRole('button', { name: 'Save status' }).click()
+      await expect(form.locator('[data-step]')).toHaveAttribute(
         'data-step',
         status,
       )
     }
-    await save('assigned')
+    await save(1, 'assigned', '48')
+    await save(2, 'assigned', '24')
+    await expect(list.locator('form').first()).toContainText('Record 1 · v2')
+    const deadline = await list
+      .locator('time.case-deadline')
+      .first()
+      .getAttribute('datetime')
+    expect(deadline).toBeTruthy()
+    snapshot = Date.parse(deadline!) - 60000
+    // Client clock is two hours fast. The server snapshot takes precedence.
+    await page.clock.install({ time: new Date(snapshot + 7200000) })
     cookie = author.cookie
     await page.reload()
     const tasks = page.locator('.author-checks')
     await expect(tasks).toContainText('email address')
+    await expect(tasks.locator('form')).toHaveCount(2)
+    await expect(tasks.locator('time.case-deadline').first()).toHaveAttribute(
+      'datetime',
+      deadline!,
+    )
+    await expect(
+      tasks.getByRole('button', { name: 'Overdue 0' }),
+    ).toBeDisabled()
+    snapshot += 61000
+    await page.clock.fastForward(61000)
+    await tasks.getByRole('button', { name: 'Overdue 1' }).click()
+    await expect(tasks.locator('form')).toHaveCount(1)
+    await expect(tasks).toContainText('Record 1 · v2')
+    await expect(tasks.locator('time.case-deadline')).toContainText('Overdue')
     await expect(page.locator('.privacy-cases select')).toHaveCount(0)
     await tasks.getByRole('button', { name: /Open current record/ }).click()
     await expect(page.locator('#record-' + id)).toBeFocused()
@@ -266,17 +315,19 @@ test('Author checks a private request once despite a lost response, owner closes
     await tasks.getByRole('button', { name: 'Confirm check' }).click()
     await expect(page.getByText(/Receipt unconfirmed/)).toBeVisible()
     await expect(tasks).toContainText('Awaiting owner review')
-    await expect(tasks.getByRole('checkbox')).toHaveCount(0)
+    await expect(tasks.locator('.case-deadline')).toHaveCount(1)
+    await expect(tasks.getByRole('checkbox')).toHaveCount(1)
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth),
     ).toBe(320)
     cookie = result.cookie
     await page.reload()
     await scan()
-    await save('closed')
+    await save(2, 'closed')
+    await save(1, 'open')
     await expect(panel.locator('.revision-summary dd')).toHaveText([
       '1 / 1',
-      '1 / 2',
+      '2 / 3',
     ])
     cookie = author.cookie
     await page.reload()

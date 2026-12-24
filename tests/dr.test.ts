@@ -1473,42 +1473,64 @@ it('compares two sealed generations before restore without publishing, including
   expect(compare(archive, earlier)).toEqual(rejected)
 }, 60000)
 
-it('restores flagged evidence without transferring privacy decisions to the new owner', async () => {
-  const { owner, file, backup, restore } = await setup()
-  await owner.call('create', sample)
-  const { id } = owner.w.items[0]
-  const db = new DatabaseSync(file())
-  try {
-    db.prepare(
-      "UPDATE work_history SET revision=json_set(revision,'$.note','sample@example.invalid') WHERE item=?",
-    ).run(id)
-  } finally {
-    db.close()
-  }
-  await owner.call('privacyCases')
-  await owner.call('triagePrivacy', {
-    id,
-    token: owner.w.privacyCases![0].token,
-    version: 1,
-    currentVersion: 1,
-    revision: 0,
-    status: 'falseAlarm',
-  })
-  expect(owner.w.privacyCases?.[0].status).toBe('falseAlarm')
-  backup()
-  const copy = new DatabaseSync(file(restore()), { readOnly: true })
-  try {
-    expect(
-      copy.prepare('SELECT count(*) AS n FROM privacy_cases').get()?.n,
-    ).toBe(0)
-    expect(
-      copy
-        .prepare(
-          "SELECT json_extract(revision,'$.note') AS note FROM work_history WHERE item=? ORDER BY seq LIMIT 1",
+it.each([false, true])(
+  'restores flagged evidence without transferring privacy decisions to the new owner (deadline column %s)',
+  async (withDeadline) => {
+    const { owner, file, backup, restore } = await setup()
+    await owner.call('create', sample)
+    const { id } = owner.w.items[0]
+    const db = new DatabaseSync(file())
+    try {
+      db.prepare(
+        "UPDATE work_history SET revision=json_set(revision,'$.note','sample@example.invalid') WHERE item=?",
+      ).run(id)
+    } finally {
+      db.close()
+    }
+    await owner.call('privacyCases')
+    await owner.call('triagePrivacy', {
+      id,
+      token: owner.w.privacyCases![0].token,
+      version: 1,
+      currentVersion: 1,
+      revision: 0,
+      status: 'falseAlarm',
+    })
+    expect(owner.w.privacyCases?.[0].status).toBe('falseAlarm')
+    if (withDeadline) {
+      const migrated = new DatabaseSync(file())
+      try {
+        if (
+          !migrated
+            .prepare(
+              "SELECT 1 FROM pragma_table_info('privacy_cases') WHERE name='due_at'",
+            )
+            .get()
         )
-        .get(id)?.note,
-    ).toBe('sample@example.invalid')
-  } finally {
-    copy.close()
-  }
-}, 30000)
+          migrated.exec('ALTER TABLE privacy_cases ADD COLUMN due_at INTEGER')
+        migrated
+          .prepare("UPDATE privacy_cases SET status='assigned',due_at=?")
+          .run(Date.now() + 86400000)
+      } finally {
+        migrated.close()
+      }
+    }
+    backup()
+    const copy = new DatabaseSync(file(restore()), { readOnly: true })
+    try {
+      expect(
+        copy.prepare('SELECT count(*) AS n FROM privacy_cases').get()?.n,
+      ).toBe(0)
+      expect(
+        copy
+          .prepare(
+            "SELECT json_extract(revision,'$.note') AS note FROM work_history WHERE item=? ORDER BY seq LIMIT 1",
+          )
+          .get(id)?.note,
+      ).toBe('sample@example.invalid')
+    } finally {
+      copy.close()
+    }
+  },
+  30000,
+)

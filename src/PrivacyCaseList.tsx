@@ -2,9 +2,15 @@ import { useState } from 'react'
 import { ArrowUpRight } from 'lucide-react'
 import type { PrivacyCase, PrivacyStatus } from '../shared/revisionPrivacy'
 import { categories } from './Privacy'
+import {
+  Deadline,
+  useDeadlineQueue,
+  AssignmentOptions,
+} from './PrivacyDeadlines'
 import './privacyCases.css'
 
 type Props = {
+  clockOffset: number
   rows: PrivacyCase[]
   position: Map<string, number>
   incomplete: boolean
@@ -40,12 +46,14 @@ export default function PrivacyCaseList({
   rows,
   position,
   incomplete,
+  clockOffset,
   vi,
   busy,
   open,
   send,
 }: Props) {
   const [limit, setLimit] = useState(8)
+  const { queue, controls, now } = useDeadlineQueue(rows, clockOffset, vi)
   const t = (en: string, vn: string) => (vi ? vn : en)
   return (
     <section className="privacy-cases">
@@ -58,7 +66,8 @@ export default function PrivacyCaseList({
           'Tác giả nhận yêu cầu trong ứng dụng. Đóng yêu cầu vẫn giữ bản lưu và kiểm tra chia sẻ.',
         )}
       </small>
-      {rows.slice(0, limit).map((row) => {
+      {controls}
+      {queue.slice(0, limit).map((row) => {
         const { id, version, revision, currentVersion, status } = row
         const number = position.get(id)
         if (!number) return null
@@ -68,7 +77,9 @@ export default function PrivacyCaseList({
             key={id + '-' + version + '-' + revision}
             onSubmit={(e) => {
               e.preventDefault()
-              const choice = new FormData(e.currentTarget).get('status')
+              const fields = new FormData(e.currentTarget)
+              const choice = fields.get('status')
+              const due = fields.get('dueHours')
               if (!incomplete && !busy && !row.changed && choice !== status)
                 void send('triagePrivacy', {
                   id,
@@ -77,6 +88,9 @@ export default function PrivacyCaseList({
                   revision,
                   token: row.token,
                   status: choice,
+                  ...(choice === 'assigned' && due
+                    ? { dueHours: Number(due) }
+                    : {}),
                 })
             }}
           >
@@ -95,6 +109,7 @@ export default function PrivacyCaseList({
               </button>
               <span data-step={status}>{states[status][+vi]}</span>
             </div>
+            <Deadline dueAt={row.dueAt} now={now} vi={vi} />
             <div className="case-kinds">
               {row.kinds.map((kind) => (
                 <span key={kind}>{categories[kind][+vi]}</span>
@@ -109,12 +124,7 @@ export default function PrivacyCaseList({
               </small>
             )}
             <fieldset disabled={incomplete || busy || row.changed}>
-              <select
-                name="status"
-                required
-                defaultValue=""
-                aria-label={t('New status for ', 'Trạng thái mới cho ') + label}
-              >
+              <AssignmentOptions vi={vi} label={label}>
                 <option value="" disabled>
                   {t('Change status', 'Đổi trạng thái')}
                 </option>
@@ -129,7 +139,7 @@ export default function PrivacyCaseList({
                           : states[s][+vi]}
                   </option>
                 ))}
-              </select>
+              </AssignmentOptions>
               <button className="btn" type="submit">
                 {t('Save status', 'Lưu trạng thái')}
               </button>
@@ -137,13 +147,13 @@ export default function PrivacyCaseList({
           </form>
         )
       })}
-      {limit < rows.length && (
+      {limit < queue.length && (
         <button
           className="btn"
           type="button"
           onClick={() => setLimit((n) => n + 8)}
         >
-          {t('Show more', 'Xem thêm')} ({rows.length - limit})
+          {t('Show more', 'Xem thêm')} ({queue.length - limit})
         </button>
       )}
     </section>
@@ -151,6 +161,7 @@ export default function PrivacyCaseList({
 }
 
 export function PrivacyTasks({
+  clockOffset,
   rows,
   position,
   vi,
@@ -161,6 +172,7 @@ export function PrivacyTasks({
   const [limit, setLimit] = useState(6)
   const t = (en: string, vn: string) => (vi ? vn : en)
   const visible = rows.filter((row) => position.has(row.id))
+  const { queue, controls, now } = useDeadlineQueue(visible, clockOffset, vi)
   if (!visible.length) return null
   return (
     <section
@@ -170,10 +182,20 @@ export function PrivacyTasks({
       <h3>
         {t('Privacy requests', 'Yêu cầu rà soát')} · {visible.length}
       </h3>
-      {visible
+      {controls}
+      {queue
         .slice(0, limit)
         .map(
-          ({ id, version, currentVersion, status, kinds, revision, token }) => {
+          ({
+            id,
+            version,
+            currentVersion,
+            status,
+            kinds,
+            revision,
+            token,
+            dueAt,
+          }) => {
             const label =
               t('Record ', 'Phiếu ') + position.get(id) + ' · v' + version
             return (
@@ -214,6 +236,7 @@ export function PrivacyTasks({
                       : t('Awaiting owner review', 'Chờ chủ nhóm rà soát')}
                   </span>
                 </div>
+                <Deadline dueAt={dueAt} now={now} vi={vi} />
                 <div className="case-kinds">
                   {kinds.map((kind) => (
                     <span key={kind}>{categories[kind][+vi]}</span>
@@ -238,9 +261,9 @@ export function PrivacyTasks({
             )
           },
         )}
-      {visible.length > limit && (
+      {queue.length > limit && (
         <button className="btn" onClick={() => setLimit((n) => n + 6)}>
-          {t('Show more', 'Xem thêm')} ({visible.length - limit})
+          {t('Show more', 'Xem thêm')} ({queue.length - limit})
         </button>
       )}
     </section>

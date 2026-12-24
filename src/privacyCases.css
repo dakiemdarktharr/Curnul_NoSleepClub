@@ -81,3 +81,51 @@
   flex-shrink: 0;
   accent-color: #18634a;
 }
+
+.privacy-cases .deadline-summary {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+.privacy-cases .deadline-summary button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-radius: 14px 14px 14px 3px;
+  padding: 8px 11px;
+  background: #ded6ff;
+  font-size: 13px;
+  color: #241d19;
+}
+.privacy-cases .deadline-summary button:last-child {
+  background: #ffbb96;
+}
+.privacy-cases .deadline-summary button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #241d19;
+}
+.privacy-cases .deadline-summary b {
+  font-size: 24px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.privacy-cases .case-deadline {
+  display: block;
+  margin-top: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.privacy-cases .case-deadline[data-late='true'] {
+  color: #9f3100;
+  font-weight: 650;
+}
+.ws .privacy-cases .case-window {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  min-width: 0;
+  flex: 1 1 150px;
+}
+.ws .privacy-cases .case-window select {
+  width: 100%;
+}

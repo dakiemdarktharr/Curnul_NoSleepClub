@@ -284,4 +284,8 @@ Chủ nhóm đã có thể theo dõi phiên bản cần điều tra, cần chuy�
 
 ## K06 · Giao tác giả kiểm tra cảnh báo
 
-Đã có bàn giao trong ứng dụng cho tác giả gốc, xác nhận kiểm tra và bước chủ nhóm đóng yêu cầu. Còn cần quy định thời hạn, người thay thế khi tác giả nghỉ việc, cách xác minh khắc phục và duyệt độc lập. Đo thời gian tải trạng thái khi có nhiều yêu cầu đang mở. Bộ nhãn độc lập và đánh giá với đơn vị vẫn còn thiếu.
+Đã có bàn giao trong ứng dụng cho tác giả gốc, xác nhận kiểm tra và bước chủ nhóm đóng yêu cầu. Còn cần quy định người thay thế khi tác giả nghỉ việc, cách xác minh khắc phục và duyệt độc lập. Đã đo bước dựng danh sách trên SQLite trong bộ nhớ. Xem QA. Bộ nhãn độc lập và đánh giá với đơn vị vẫn còn thiếu.
+
+## K06 · Hạn kiểm tra cảnh báo
+
+Đã có hạn tùy chọn theo giờ liên tục và bộ lọc quá hạn cho chủ nhóm cùng tác giả. Các mốc 24, 48, 72 giờ là lựa chọn thử nghiệm. Trước khi thử với đơn vị cần thống nhất giờ làm việc, người thay thế, cách xác minh khắc phục và người duyệt độc lập. Cần đo tải toàn tuyến với kho từ xa và nhiều phiên đồng thời.

@@ -26,6 +26,7 @@ export interface PrivacyCase {
   status: PrivacyStatus
   revision: number
   token: string
+  dueAt?: number
   canAssign?: true
   changed?: true
 }

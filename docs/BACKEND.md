@@ -540,3 +540,7 @@ Lệnh triagePrivacy dùng id, version, currentVersion, revision, token và stat
 ## K06 · Giao tác giả kiểm tra cảnh báo
 
 triagePrivacy cho phép chuyển open, investigating hoặc escalated sang assigned. Máy chủ suy ra tác giả gốc đủ quyền từ phiếu. Chủ nhóm có thể rút yêu cầu bằng open. Chỉ tác giả thành viên hoặc người duyệt đủ quyền nhận privacyTasks khi tải trạng thái. Trường này vắng mặt nếu không có yêu cầu. ackPrivacy nhận actorId, sessionTag, id, version, currentVersion, revision và token, không nhận văn bản hoặc người nhận. Lệnh hợp lệ chuyển assigned sang acknowledged. Sau đó chủ nhóm mới có thể đóng bằng closed hoặc mở lại bằng open. Từ closed chỉ có thể mở lại. Xác nhận gắn với cảnh báo của bản lưu. Khi phiếu hiện tại thay đổi, cần đọc lại trước khi thao tác. Đóng không xóa bằng chứng hay tắt kiểm tra chia sẻ.
+
+## K06 · Hạn kiểm tra cảnh báo
+
+Chỉ khi triagePrivacy chuyển sang assigned, chủ nhóm có thể gửi dueHours là số 24, 48 hoặc 72. Bỏ trường này để giao không hạn. Máy chủ tính dueAt theo mili giây Unix từ lúc ghi. Không nhận ngày do trình duyệt tự đặt. Thời hạn nằm trong mã xác nhận của cả hai bên. Nếu hạn thay đổi, cần tải lại trước khi phản hồi. Xác nhận muộn vẫn hợp lệ. Không tự đóng, không gửi thông báo ngoài ứng dụng và không dùng thời hạn để chấm điểm.

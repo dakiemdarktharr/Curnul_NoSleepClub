@@ -299,3 +299,7 @@ Trong bản demo, mở Số đóng góp → Luồng. Mỗi đóng góp được 
 Chủ nhóm chọn “Giao tác giả” rồi lưu. Lựa chọn này chỉ hiện nếu tác giả gốc còn quyền đóng góp, khác chủ nhóm và bản lưu hợp lệ. “Cần chuyển xử lý” chỉ đánh dấu. Tác giả tải lại mục Đóng góp, mở phiếu hiện tại, kiểm tra loại cảnh báo rồi đánh dấu xác nhận. Chủ nhóm rà danh sách lần nữa để đóng hoặc mở lại yêu cầu. Khi mất kết nối, kiểm tra trạng thái trước khi thử lại.
 
 Xác nhận chỉ cho biết tác giả đã kiểm tra cảnh báo. Không dùng làm bằng chứng dữ liệu cũ đã bị xóa hoặc phiếu được phép chia sẻ. Không gửi email.
+
+## K06 · Hạn kiểm tra cảnh báo
+
+Mở danh sách phiên bản bị cảnh báo, chọn “Giao tác giả” rồi chọn không đặt hạn hoặc 24, 48, 72 giờ. Hạn tính theo giờ liên tục, kể cả cuối tuần. Cả hai bên thấy giờ Việt Nam (UTC+7). Phiên bản có hạn sớm nhất đứng đầu. Chọn “Quá hạn” để lọc, “Tất cả” để quay lại. Hết hạn vẫn kiểm tra được. Để đổi hạn, chủ nhóm mở lại rồi giao lần nữa.

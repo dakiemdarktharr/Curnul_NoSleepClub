@@ -295,3 +295,7 @@ Lệnh dùng cùng giao dịch đọc và phạm vi phiếu với trạng thái 
 Trong trạng thái của thành viên, máy chủ chỉ tra quyết định cho mã phiếu thuộc tác giả trong tập được xem. Chỉ đọc lịch sử của phiếu có yêu cầu đang giao hoặc đã xác nhận. Nếu quyền dự án, tài khoản, phiên hoặc dấu kiểm tra không hợp lệ, không giao cảnh báo đó. Chi phí đọc tăng theo số bản lưu của các phiếu đang xử lý. Chủ nhóm vẫn cần yêu cầu riêng để rà cả nhóm.
 
 [reopenPrivacy.ts](../server/reopenPrivacy.ts) mở lại yêu cầu đang giao hoặc đã xác nhận và tăng số lần đổi trạng thái trong giao dịch gỡ thành viên hay chuyển xuống quyền xem. Gỡ khỏi dự án chỉ ảnh hưởng phiếu của dự án đó. Tạm ngưng qua cấu hình đăng nhập liên kết chặn truy cập trong thời gian cấu hình từ chối. Việc tạm ngưng bên ngoài không tự sửa dữ liệu nhóm.
+
+## K06 · Hạn kiểm tra cảnh báo
+
+Lần giao có hạn đầu tiên thêm cột due_at nullable vào privacy_cases trong giao dịch ghi. Bản cũ vẫn đọc được. Khi truy vấn, SQLite chuẩn hóa hạn ngoài miền ngày hợp lệ trước khi trình điều khiển Node giải mã số nguyên. Cảnh báo có hạn hỏng được đánh dấu cần rà kho cho chủ nhóm và không giao cho tác giả. Xác nhận, rút yêu cầu hoặc mất quyền làm trống hạn. Khôi phục nhận cả hai cấu trúc và xóa quyết định cùng hạn cũ.

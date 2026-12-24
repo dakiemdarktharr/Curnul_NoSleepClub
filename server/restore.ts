@@ -15,7 +15,7 @@ const required = {
 }
 const known: Record<string, string> = {
   ...required,
-  privacy_cases: 'item version digest status revision',
+  privacy_cases: 'item version digest status revision due_at?',
   work_dependencies: 'item requires',
   status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
