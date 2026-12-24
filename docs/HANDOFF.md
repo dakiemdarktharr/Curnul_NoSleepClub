@@ -277,3 +277,7 @@ Bảng Hoạt động và Duyệt dùng ActivityPulse. Thẻ nghiệp vụ tổn
 ## K06 · Rà phiếu đang hiển thị
 
 Mở danh sách phiếu trong Workspace, chọn “Rà dữ liệu nhạy cảm trên phiếu hiển thị”. Mỗi phiếu được đếm một lần dù nhiều trường khớp. Chọn số thứ tự để đặt tiêu điểm vào phiếu tương ứng. Tải lại sau khi nội dung hay quyền thay đổi. Số thứ tự thay đổi theo danh sách. Khi bảo trì, giữ khóa React của báo cáo khác khóa của RecordInsights để tránh giữ kết quả cũ khi tải lại.
+
+## K06 · Đo báo nhầm và bỏ sót
+
+Chạy `npm run evaluate:privacy` trên Node 24. Lệnh chỉ đọc ba bộ giả đã khóa, kiểm tra SHA-256 sau chuẩn hóa xuống dòng, từ chối câu trùng và chỉ in số liệu tổng hợp. Xem [phép đo](QA.md#k06--đo-báo-nhầm-và-bỏ-sót). Giữ nguyên bộ cũ và bản lưu bench/privacy-first-validation.ts khi nâng cấp. Bản lưu chỉ dùng tái hiện lần đo đầu tiên, ứng dụng dùng shared/privacy.ts.

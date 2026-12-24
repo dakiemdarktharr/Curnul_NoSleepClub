@@ -1,0 +1,464 @@
+[
+  {
+    "id": "validation-001",
+    "text": "Đã sửa lỗi làm tròn phí cho lô 125.000.000 đồng.",
+    "expected": []
+  },
+  {
+    "id": "validation-002",
+    "text": "Đã cập nhật người nhận cảnh báo thành “oncall+db@example.org”.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-003",
+    "text": "I restored access to the private workbook https://docs.google.com/spreadsheets/d/MockWorkbookOnly00/edit#gid=4.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-004",
+    "text": "Đã giảm thời gian trả kết quả từ 950 ms xuống 320 ms.",
+    "expected": []
+  },
+  {
+    "id": "validation-005",
+    "text": "Đã sửa nhầm lẫn ở số thẻ 4000 0000 0000 0002 khi thử hoàn tiền.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-006",
+    "text": "Fixed the OTP resend countdown on Android 14.",
+    "expected": []
+  },
+  {
+    "id": "validation-007",
+    "text": "I forwarded the invoice to billing@example.com after review.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-008",
+    "text": "[MẬT] Đã đối chiếu danh sách khoản vay quá hạn quý hai.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-009",
+    "text": "Đã thêm cảnh báo khi người dùng nhập số điện thoại thiếu chữ số.",
+    "expected": []
+  },
+  {
+    "id": "validation-010",
+    "text": "Đã tái hiện lỗi xác thực với OTP 000024 trên máy mô phỏng.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-011",
+    "text": "Split the work on PAY-40819 into three smaller tickets.",
+    "expected": []
+  },
+  {
+    "id": "validation-012",
+    "text": "Đã thêm số bàn (024) 0000 0142 vào phiếu bàn giao ca.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-013",
+    "text": "INTERNAL USE ONLY — I backfilled the missing incident timeline.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-014",
+    "text": "I reduced database lock timeouts in release 3.12.4.",
+    "expected": []
+  },
+  {
+    "id": "validation-015",
+    "text": "I reproduced the login loop with the dummy password = MockOnly!79.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-016",
+    "text": "Đã thay đường dẫn hỏng bằng trang công khai https://example.org/help/cards.",
+    "expected": []
+  },
+  {
+    "id": "validation-017",
+    "text": "Updated the Hanoi support desk number to +84 24 0000 0203.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-018",
+    "text": "Chỉ lưu hành nội bộ — đã tính lại tỷ lệ từ chối của từng chi nhánh.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-019",
+    "text": "Reviewed the public session on confidentiality and data handling.",
+    "expected": []
+  },
+  {
+    "id": "validation-020",
+    "text": "Đã cập nhật cấu hình giả lập với api_key=DEMO_ONLY_00XX.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-021",
+    "text": "Removed the email column from the daily export.",
+    "expected": []
+  },
+  {
+    "id": "validation-022",
+    "text": "Đã ghi nhận số gọi lại 095-000-0017 cho đợt diễn tập.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-023",
+    "text": "[Strictly confidential] I prepared the acquisition cost breakdown.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-024",
+    "text": "Đã ghi nhận 6 lần nhập sai mã OTP trong ca sáng.",
+    "expected": []
+  },
+  {
+    "id": "validation-025",
+    "text": "Updated the sandbox SMS template to show verification code 000013.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-026",
+    "text": "Đã kiểm tra ngày đáo hạn 30/04/2027 khi trùng kỳ nghỉ.",
+    "expected": []
+  },
+  {
+    "id": "validation-027",
+    "text": "Confirmed the test branch callback on +84-28-0000-0765 before handover.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-028",
+    "text": "RESTRICTED DISTRIBUTION — I reviewed branch staffing forecasts.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-029",
+    "text": "Fixed a rounding error on a 12,345,678 VND payout.",
+    "expected": []
+  },
+  {
+    "id": "validation-030",
+    "text": "Đã thử lại giao dịch bằng mã PIN thẻ 0007 trên môi trường giả lập.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-031",
+    "text": "Added @release-team to the build failure thread.",
+    "expected": []
+  },
+  {
+    "id": "validation-032",
+    "text": "Da sua SDT lien he thanh 0950000025 trong danh ba mau.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-033",
+    "text": "[TUYỆT MẬT] Tôi đã tổng hợp chi phí tái cơ cấu.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-034",
+    "text": "Đã thêm bộ lọc theo mã dự án BANK-123456 cho nhóm mobile.",
+    "expected": []
+  },
+  {
+    "id": "validation-035",
+    "text": "Reproduced the parser error using Authorization: Bearer DEMO_ONLY_NOT_VALID.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-036",
+    "text": "Đã rà lại quy trình phân loại tài liệu mật và bổ sung ví dụ công khai.",
+    "expected": []
+  },
+  {
+    "id": "validation-037",
+    "text": "I corrected the extension for the demo desk at 024 0000 0091 ext. 43.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-038",
+    "text": "Company confidential | I documented the unresolved vendor dispute.",
+    "expected": [
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-039",
+    "text": "I added a second reviewer to the loan approval workflow.",
+    "expected": []
+  },
+  {
+    "id": "validation-040",
+    "text": "Da kiem tra dang nhap voi mat khau: DemoGia_123!.",
+    "expected": [
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-041",
+    "text": "Benchmarked the queue with 1000000 simulated events.",
+    "expected": []
+  },
+  {
+    "id": "validation-042",
+    "text": "Đã đối chiếu nhật ký cuộc gọi từ số +84.28.0000.0086.",
+    "expected": [
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-043",
+    "text": "Đã chuyển lịch trực cho ca.dem@example.net qua số 028.0000.0124.",
+    "expected": [
+      "email",
+      "phone"
+    ]
+  },
+  {
+    "id": "validation-044",
+    "text": "Đã bàn giao ca tối lúc 21:45 sau khi chốt sổ.",
+    "expected": []
+  },
+  {
+    "id": "validation-045",
+    "text": "I posted the rollback notes at https://wiki.ops.internal/releases/blue.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-046",
+    "text": "Đã đóng phiếu CORE-20261224 sau khi chạy lại đối soát.",
+    "expected": []
+  },
+  {
+    "id": "validation-047",
+    "text": "Reconciled the duplicate credit for account number 000047210085.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-048",
+    "text": "[NỘI BỘ] Đã chốt dự toán tại https://budget.internal/q4/draft.",
+    "expected": [
+      "privateLink",
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-049",
+    "text": "I routed failed settlement notices to ledger+retry@example.invalid.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-050",
+    "text": "Đã đưa biên bản họp vào mạng nội bộ tại http://intranet/kiem-toan/thang-6.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-051",
+    "text": "I documented the password reset flow for new starters.",
+    "expected": []
+  },
+  {
+    "id": "validation-052",
+    "text": "Đã sửa lỗi đọc CCCD 000299000042 trên biểu mẫu mở thẻ.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-053",
+    "text": "I replayed a mock SMS to +84 95 000 0032 with OTP=000032.",
+    "expected": [
+      "phone",
+      "secret"
+    ]
+  },
+  {
+    "id": "validation-054",
+    "text": "Đã nhờ tổ thẻ (the.demo@example.org) xác nhận thời gian hoàn tiền.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-055",
+    "text": "I verified the temporary download at https://storage.example.invalid/a.csv?expires=60&signature=mock-only.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-056",
+    "text": "Đã thu hồi quyền truy cập kho nội bộ của nhóm thực tập.",
+    "expected": []
+  },
+  {
+    "id": "validation-057",
+    "text": "Đã tìm ra hai hồ sơ cùng số CMND 000001824.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-058",
+    "text": "I sent the audit note for customer ID CIF0000942 to audit@example.com.",
+    "expected": [
+      "email",
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-059",
+    "text": "Fixed a bounced invite for QA.Bot@EXAMPLE.NET after migration.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-060",
+    "text": "Tôi đã sửa quyền đọc tệp riêng tư https://docs.google.com/document/d/fakeDemoOnly23/edit.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-061",
+    "text": "Migrated the public guide to https://example.com/docs?lang=en&section=security.",
+    "expected": []
+  },
+  {
+    "id": "validation-062",
+    "text": "Mình đã kiểm tra lại STK 0000 6622 1188 sau khi nhập dữ liệu.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-063",
+    "text": "[KHÔNG PHỔ BIẾN RA NGOÀI] Đã gửi bảng lương cho payroll@example.invalid.",
+    "expected": [
+      "email",
+      "confidential"
+    ]
+  },
+  {
+    "id": "validation-064",
+    "text": "I confirmed the refund with the shift lead <shift_2@ops.example.com>.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-065",
+    "text": "I linked the staff-only dashboard at http://metrics.corp.local:8080/queue.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-066",
+    "text": "Đã đổi nhãn “Số tài khoản” để người dùng phân biệt với số thẻ.",
+    "expected": []
+  },
+  {
+    "id": "validation-067",
+    "text": "I corrected passport no. Z0000000 in the onboarding simulation.",
+    "expected": [
+      "identifier"
+    ]
+  },
+  {
+    "id": "validation-068",
+    "text": "I gave tester@example.net access to the runbook at https://kb.internal/payments/failover.",
+    "expected": [
+      "email",
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-069",
+    "text": "Đã chuyển log đã lọc đến dev-test@lab.example.invalid để nhóm kiểm tra.",
+    "expected": [
+      "email"
+    ]
+  },
+  {
+    "id": "validation-070",
+    "text": "Đã xác nhận liên kết tải có chữ ký https://files.example.org/report.pdf?X-Amz-Signature=FAKE00 hết hạn đúng giờ.",
+    "expected": [
+      "privateLink"
+    ]
+  },
+  {
+    "id": "validation-071",
+    "text": "I fixed a private browsing issue in the public loan calculator.",
+    "expected": []
+  },
+  {
+    "id": "validation-072",
+    "text": "I traced the short payment to bank account #0000000812736.",
+    "expected": [
+      "identifier"
+    ]
+  }
+]

@@ -520,3 +520,7 @@ Dùng cùng cấu hình sổ, CURNUL_DR_DIR và CURNUL_BACKUP_PASSPHRASE của m
 ## K06 · Rà phiếu đang hiển thị
 
 Bộ quy tắc dùng chung nhận diện thêm refresh_token, biến môi trường mật khẩu sao lưu, mật khẩu chủ mới, khóa sổ đối chiếu và một số liên kết riêng thiếu giao thức. Các đường ghi dùng assertPublicText trả SENSITIVE_CONTENT với mẫu bị chặn. Kết quả âm tính không bảo đảm nội dung được phép công bố. Luôn dùng dữ liệu giả.
+
+## K06 · Đo báo nhầm và bỏ sót
+
+Quy tắc chung cho máy chủ và trình duyệt bổ sung tài khoản thụ hưởng, PIN, OTP có lời dẫn, mật khẩu tạm, nhãn hạn chế và đường dẫn riêng. Số giống điện thoại được gắn nhãn điện thoại, có thể thêm định danh khi có nhãn rõ. Mã công việc dài vẫn có thể bị chặn. Không bỏ kiểm tra chỉ vì có tiền tố mã phiếu.

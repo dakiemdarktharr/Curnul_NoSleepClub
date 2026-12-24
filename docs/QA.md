@@ -425,3 +425,28 @@ Chạy tests/witness.test.ts và tests/witnessDr.test.ts với dữ liệu giả
 ## K06 · Rà phiếu đang hiển thị
 
 Chạy tests/privacy.test.ts, tests/privacyInventory.test.ts và e2e/privacy.spec.ts. Trình duyệt nhận phiếu mô phỏng có địa chỉ email trong bằng chứng và khóa mẫu trong lịch sử. Kiểm tra kết quả 1/1, hai nhãn cảnh báo, không lặp nội dung trong báo cáo, không gửi yêu cầu khi mở, chuyển tiêu điểm chính xác ở 320 px. Sau khi tải lại dữ liệu sạch chỉ còn một báo cáo với kết quả 0/1. Kiểm thử riêng xác nhận máy chủ từ chối ba mẫu mới với HTTP 422. Đây là ca hồi quy công khai, chưa phải phép đo độ chính xác độc lập.
+
+## K06 · Đo báo nhầm và bỏ sót
+
+Ba tác nhân cùng loại mô hình tạo ba bộ riêng bằng dữ liệu giả, không đọc mã nhận diện. Nhãn do mô hình đặt, chưa có chuyên gia độc lập thẩm định. Đơn vị đo là câu. Một câu có thể có nhiều nhãn. Đúng toàn bộ yêu cầu tập nhãn trùng khớp. Một cảnh báo sai loại trên câu nhạy cảm vẫn được tính phát hiện trong cột nhị phân. Tỷ lệ không có mẫu số được ghi null.
+
+| Bộ và thời điểm | Phát hiện | Bỏ sót | Báo nhầm trên câu sạch | Đúng toàn bộ |
+| --- | ---: | ---: | ---: | ---: |
+| 86 câu ở 90bd426 | 48/56 | 8 | 5/30 | 69/86 |
+| 60 câu ở 90bd426 | 36/42 | 6 | 1/18 | 52/60 |
+| 60 câu sau điều chỉnh trên 86 câu | 37/42 | 5 | 1/18 | 54/60 |
+| 72 câu ở 90bd426 | 44/48 | 4 | 0/24 | 65/72 |
+| 72 câu khi chưa xem đáp án | 46/48 | 2 | 1/24 | 68/72 |
+| 86 câu sau sửa | 56/56 | 0 | 5/30 | 81/86 |
+| 60 câu sau sửa | 42/42 | 0 | 1/18 | 59/60 |
+| 72 câu sau sửa | 48/48 | 0 | 0/24 | 72/72 |
+
+Bản thử đầu trên 72 câu bỏ sót nhãn hạn chế phân phối, cách viết tắt số hộ chiếu và một nhãn cấm phổ biến trong câu đã nhận ra email. Một câu hướng dẫn phân loại bị chặn nhầm. Đã sửa sau khi xem kết quả. Các số cuối chỉ chứng minh hồi quy trên mẫu công khai. Vẫn có sáu cảnh báo nhầm trên 72 câu sạch gộp từ ba bộ, gồm mã công việc, số tiền, mã lô và ví dụ đuôi email.
+
+Chạy `npm run evaluate:privacy` để đo bản hiện hành. Tái hiện lần đo 72 câu đầu trên Node 24 tại thư mục gốc bằng lệnh sau.
+
+```sh
+node --input-type=module -e "import {privacyFindings} from './bench/privacy-first-validation.ts'; import {scorePrivacy} from './bench/privacyScore.ts'; import {readFileSync} from 'node:fs'; console.log(scorePrivacy(JSON.parse(readFileSync('bench/privacy-validation.json','utf8')),privacyFindings))"
+```
+
+Bản thử lưu theo SHA-256 của UTF-8 xuống dòng LF là `6ab956a4a9291e207308f1f2e29ccbd74c6b17819519f5c134dc768031a3a78a`. Kiểm thử tests/privacyBenchmark.test.ts chặn tăng số bỏ sót, tăng báo nhầm hoặc giảm số câu đúng toàn bộ trên từng bộ. Các ngưỡng này là mốc hồi quy, chưa phải tiêu chuẩn phát hành.

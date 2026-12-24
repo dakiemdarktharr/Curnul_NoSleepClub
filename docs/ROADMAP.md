@@ -269,3 +269,7 @@ Mốc 3 đã có đối chiếu phiên bản hộp thư hiện tại với 48 d�
 ## K06 · Rà phiếu đang hiển thị
 
 Người dùng đã có thể rà phiếu được phép xem ngay trên trình duyệt và mở từng phiếu có cảnh báo. Báo cáo dùng quy tắc cục bộ. Phạm vi còn thiếu gồm văn bản phiên bản cũ trong kho, đánh giá báo nhầm và bỏ sót trên bộ kín, kiểm thử AI được cấp quyền.
+
+## K06 · Đo báo nhầm và bỏ sót
+
+Ba bộ 86, 60 và 72 câu giả lập đã công khai để kiểm thử hồi quy. Lần đầu đo trên bộ 72 câu, bản thử phát hiện 46/48 câu nhạy cảm và báo nhầm 1/24 câu sạch. Kết quả sau sửa không được dùng làm bằng chứng độc lập. Còn cần người độc lập gắn nhãn bộ mới, thống nhất cách xử lý dữ liệu mơ hồ và đo chi phí báo nhầm trước khi thử với đơn vị.
