@@ -1012,6 +1012,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   "profile",
                   "planner",
                   "members",
+                  "projects",
                   "reviewReport",
                   "availability",
                 ].includes(activePanel.current)
@@ -2452,7 +2453,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   />
                 )}
                 {owner && panel === "projects" && (
-                  <Projects vi={vi} data={data} busy={busy} send={request} />
+                  <Projects clockOffset={clockOffset} now={snapshotAt} vi={vi} data={data} busy={busy} send={request} />
                 )}
                 {owner && panel === "costs" && data.costHistory && (
                   <CostComparison

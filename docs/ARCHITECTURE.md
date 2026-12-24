@@ -227,3 +227,7 @@ Khi xây dựng memberAccess, máy chủ gắn cùng trạng thái SOP và pilot
 ## Mốc 2 · Khôi phục trên nhiều thiết bị
 
 Phiên bản mã khôi phục gắn với tài khoản, hạn dùng, giá trị băm lưu trên máy chủ và lần thiết lập xác thực hai bước đang chờ. Phiên bản thay đổi ngay cả khi hai mã có cùng hạn. Kiểm tra trong giao dịch thay hoặc thu hồi mã. Khi từ chối vì dữ liệu cũ, giao dịch hoàn tác cả việc dùng mã xác thực một lần. Trình duyệt đọc lại trạng thái, không tự phát lại thao tác. Đồng hồ máy chủ quyết định hiệu lực. Không cần đổi lược đồ.
+
+## T4 · Mô phỏng ngưỡng duyệt SOP
+
+projectSopQueue dùng quyền theo dự án, trạng thái tài khoản, hạn mức còn hiệu lực đúng vai trò và cùng quy tắc xung đột với assignReviewer. Người đang được giao được tính một lần nếu đủ quyền. SopImpact so sánh hai ngưỡng tại trình duyệt. Không ghi chính sách hay quyết định. Làm mới để lấy số liệu mới. Con số theo phiếu chưa xét lịch, điều kiện phụ thuộc hay khả năng phục vụ đồng thời.

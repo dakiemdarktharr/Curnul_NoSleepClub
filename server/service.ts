@@ -19,6 +19,7 @@ import { readCosts, readCostHistory, saveCosts } from "./costs.js";
 import { recognition } from "./recognition.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
+import { projectSopQueue } from "./authority.js";
 import {
   checkInbox,
   checkPull,
@@ -340,7 +341,10 @@ function view(
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
-  if (admin) Object.assign(data, memberAccess(db, data));
+  if (admin) {
+    projectSopQueue(db, data);
+    Object.assign(data, memberAccess(db, data));
+  }
   return data;
 }
 export async function execute(

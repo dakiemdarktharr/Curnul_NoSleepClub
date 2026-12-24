@@ -1,4 +1,5 @@
 import type { DatabaseSync } from 'node:sqlite'
+import type { WorkspaceData } from '../shared/session.js'
 import type { Actor, Item, WorkRole } from '../shared/work.js'
 
 export type Authority = {
@@ -220,4 +221,79 @@ export function assignedAuthority(db: DatabaseSync, booking = false) {
         AND json_type(w.data,'$.amount')='integer'
         AND json_extract(w.data,'$.amount') BETWEEN 1 AND g.amount_limit
         AND ${freshGrant(db, booking ? 's.start+1800000' : undefined)}))`
+}
+
+export function assignmentConflict(
+  item: Pick<Item, 'authorId' | 'state' | 'appeal' | 'appealExcluded'>,
+  reviewer: string,
+) {
+  if (reviewer === item.authorId) return 'SELF_REVIEW'
+  if (
+    reviewer === item.appeal?.priorReviewerId ||
+    (item.state === 'pending' && reviewer === item.appealExcluded)
+  )
+    return 'FORBIDDEN'
+}
+
+// Use only the owner's visible pending items and effective project roles.
+// This is authority at the snapshot, not a check of a future booking window.
+export function projectSopQueue(
+  db: DatabaseSync,
+  data: Pick<
+    WorkspaceData,
+    'actor' | 'members' | 'projects' | 'items' | 'suspendedReviewerIds'
+  >,
+) {
+  if (data.actor.role !== 'owner') return
+  const controlled = new Map(
+    data.projects.filter((p) => p.controlled).map((p) => [p.id, p]),
+  )
+  if (!controlled.size) return
+  for (const project of controlled.values()) project.sopQueue = []
+  const active = new Set(data.members.map((m) => m.id))
+  const suspended = new Set(data.suspendedReviewerIds)
+  const grants = new Map<string, Map<string, number>>()
+  for (const row of db
+    .prepare(
+      `
+    SELECT project_id, uid, role, amount_limit FROM project_authorities g
+    WHERE ${freshGrant(db)}
+  `,
+    )
+    .iterate()) {
+    const project = controlled.get(String(row.project_id))
+    const uid = String(row.uid)
+    if (
+      project?.memberRoles?.[uid] !== 'reviewer' ||
+      !active.has(uid) ||
+      suspended.has(uid)
+    )
+      continue
+    const key = project.id + '/' + row.role
+    const limits = grants.get(key) ?? new Map<string, number>()
+    limits.set(uid, Number(row.amount_limit))
+    grants.set(key, limits)
+  }
+  for (const item of data.items) {
+    if (item.state !== 'pending' || !item.projectId) continue
+    const project = controlled.get(item.projectId)
+    if (!project?.sopQueue) continue
+    const { id, amount, authorId } = item
+    if (amount === undefined || !Number.isSafeInteger(amount) || amount <= 0) {
+      project.sopQueue.push({ id, amount: null, eligible: null })
+      continue
+    }
+    let eligible = 0
+    const role = project.memberRoles?.[authorId]
+    if (
+      active.has(authorId) &&
+      (authorId === data.actor.id || role === 'member' || role === 'reviewer')
+    ) {
+      const limits = grants.get(project.id + '/' + item.role)
+      for (const [uid, limit] of limits ?? []) {
+        if (limit >= amount && !assignmentConflict(item, uid)) eligible++
+      }
+    }
+    project.sopQueue.push({ id, amount, eligible })
+  }
 }

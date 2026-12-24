@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import type { Actor } from '../shared/work'
 import { mutateProject, projects, removeFromProjects } from '../server/projects'
+import { projectSopQueue } from '../server/authority'
 import { initWork, work, snapshot } from '../server/work'
 import { assignReviewer, setAmount } from '../server/scope'
 import { reserve, reservations, assignedSlots } from '../server/reservations'
@@ -423,6 +424,118 @@ it('drops grants on project demotion and workspace removal, and preserves indepe
   expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
 })
 
+function projected(actor = owner, suspendedReviewerIds: string[] = []) {
+  const data: Parameters<typeof projectSopQueue>[1] = {
+    actor,
+    suspendedReviewerIds,
+    members: db
+      .prepare('SELECT id, name, role FROM accounts WHERE enabled=1')
+      .all() as unknown as Actor[],
+    projects: projects(db, actor),
+    items: snapshot(db, actor).items,
+  }
+  projectSopQueue(db, data)
+  return (id: string) => data.projects.find((p) => p.id === id)!
+}
+
+it('limits each owner SOP queue to its own pending rows and keeps missing amounts distinct from no eligible reviewer', () => {
+  const p = project()
+  const secondary = project('Second')
+  const ordinary = project('Standard', false)
+  const missing = create(p)
+  const above = create(p, 'Above')
+  const wrong = create(p, 'Wrong role', 'detect')
+  const elsewhere = create(secondary)
+  create(ordinary)
+  create('')
+  grant(p)
+  amount(above, 101)
+  amount(wrong)
+  amount(elsewhere)
+  for (const action of ['verify', 'decline', 'changes'] as const) {
+    const id = create(p, action)
+    amount(id)
+    assign(id)
+    work(db, reviewer, action, { ...ref(id), note: 'Sample' })
+  }
+  const view = projected()
+  expect(view(p).sopQueue).toHaveLength(3)
+  expect(view(p).sopQueue).toEqual(
+    expect.arrayContaining([
+      { id: missing, amount: null, eligible: null },
+      { id: above, amount: 101, eligible: 0 },
+      { id: wrong, amount: 100, eligible: 0 },
+    ]),
+  )
+  expect(view(secondary).sopQueue).toEqual([
+    { id: elsewhere, amount: 100, eligible: 0 },
+  ])
+  expect(view(ordinary)).not.toHaveProperty('sopQueue')
+  for (const actor of [author, reviewer, other])
+    expect(projected(actor)(p)).not.toHaveProperty('sopQueue')
+})
+
+it('counts independent current reviewers without reserving a slot or changing assignments', () => {
+  const p = project()
+  const id = create(p)
+  const self = create(p, 'Reviewer authored', 'write', reviewer)
+  amount(id)
+  amount(self)
+  grant(p, { expires: end - 1 })
+  grant(p, { uid: other.id, expires: end + 60000, maxAgeHours: 1 })
+  assign(id)
+  const row = (target: string, suspended: string[] = []) =>
+    projected(owner, suspended)(p).sopQueue!.find((r) => r.id === target)
+  expect(row(id)).toEqual({ id, amount: 100, eligible: 2 })
+  expect(row(self)).toEqual({ id: self, amount: 100, eligible: 1 })
+  expect(row(id, [other.id])?.eligible).toBe(1)
+  expect(row(self, [other.id])?.eligible).toBe(0)
+  expect(item(id).assignedReviewer).toBe(reviewer.id)
+  expect(reservations(db, owner)).toEqual([])
+  work(db, reviewer, 'decline', ref(id))
+  work(db, author, 'appeal', { ...ref(id), reason: 'procedure' })
+  expect(row(id)?.eligible).toBe(1)
+  expect(row(id, [other.id])?.eligible).toBe(0)
+  const plain = create(p, 'Freshness')
+  amount(plain)
+  vi.mocked(Date.now).mockReturnValue(end - 2)
+  expect(row(plain)?.eligible).toBe(2)
+  vi.mocked(Date.now).mockReturnValue(end - 1)
+  expect(row(plain)?.eligible).toBe(1)
+  vi.mocked(Date.now).mockReturnValue(end)
+  expect(row(plain)?.eligible).toBe(0)
+})
+
+it('ignores retained grants after loss of reviewer or contributor access', () => {
+  const p = project()
+  const id = create(p)
+  amount(id)
+  grant(p)
+  grant(p, { uid: other.id })
+  const eligible = () => projected()(p).sopQueue![0].eligible
+  expect(eligible()).toBe(2)
+  // A dependency reopening retains the independent appeal restriction.
+  db.prepare(
+    "UPDATE work_items SET data=json_set(data,'$.appealExcluded',?) WHERE id=?",
+  ).run(reviewer.id, id)
+  expect(eligible()).toBe(1)
+  db.prepare(
+    "UPDATE work_items SET data=json_remove(data,'$.appealExcluded') WHERE id=?",
+  ).run(id)
+  // Legacy rows can outlive the role that authorized them.
+  db.prepare('UPDATE accounts SET enabled=0 WHERE id=?').run(reviewer.id)
+  expect(eligible()).toBe(1)
+  const localRole = db.prepare(
+    'UPDATE project_members SET role=? WHERE project_id=? AND uid=?',
+  )
+  localRole.run('member', p, other.id)
+  expect(eligible()).toBe(0)
+  localRole.run('reviewer', p, other.id)
+  expect(eligible()).toBe(1)
+  localRole.run('viewer', p, author.id)
+  expect(eligible()).toBe(0)
+})
+
 it('records grant terms and amount changes in the owner audit log', async () => {
   const dir = await mkdtemp(join(tmpdir(), 'curnul-authority-'))
   try {
@@ -461,9 +574,12 @@ it('records grant terms and amount changes in the owner audit log', async () => 
     )
     if (!joined.body.ok || !joined.body.workspace) throw Error('join')
     const uid = joined.body.workspace.actor.id
-    const projectId = (
-      await call('createProject', { name: 'Demo', controlled: true })
-    ).workspace.projects[0].id
+    const created = await call('createProject', {
+      name: 'Demo',
+      controlled: true,
+    })
+    const projectId = created.workspace.projects[0].id
+    expect(created.workspace.projects[0].sopQueue).toEqual([])
     await call('setProjectMember', {
       projectId,
       uid,
@@ -492,17 +608,41 @@ it('records grant terms and amount changes in the owner audit log', async () => 
       checkedAt: now + 1,
       maxAgeHours: 720,
     })
-    const id = (await call('create', { projectId, ...sample, source: 'Demo' }))
-      .workspace.items[0].id
+    const pending = await call('create', {
+      projectId,
+      ...sample,
+      source: 'Demo',
+    })
+    const id = pending.workspace.items[0].id
+    expect(pending.workspace.projects[0].sopQueue).toEqual([
+      { id, amount: null, eligible: null },
+    ])
     const value = { id, version: 1, revision: 1, amount: 100 }
     const changed = await call('setAmount', value)
     expect(JSON.parse(changed.workspace.audit[0].target)).toEqual(value)
-    await call('assignReviewer', { id, reviewer: uid, version: 1, revision: 2 })
+    const queue = [{ id, amount: 100, eligible: 1 }]
+    expect(changed.workspace.projects[0].sopQueue).toEqual(queue)
+    const assigned = await call('assignReviewer', {
+      id,
+      reviewer: uid,
+      version: 1,
+      revision: 2,
+    })
+    expect(assigned.workspace.projects[0].sopQueue).toEqual(queue)
+    const { body } = await execute({ action: 'state' }, joined.cookie, dir)
+    if (!body.ok || !body.workspace) throw Error('reviewer state')
+    expect(body.workspace.items[0].id).toBe(id)
+    expect(body.workspace.projects[0]).not.toHaveProperty('sopQueue')
+    expect(JSON.stringify(body)).not.toContain('sopQueue')
+    expect(JSON.stringify(assigned.workspace.audit)).not.toContain('sopQueue')
     const removed = await call('setRole', {
       ...memberGuard((await call('state')).workspace, uid),
       role: 'member',
     })
     expect(removed.workspace.projects[0].authorities).toEqual([])
+    expect(removed.workspace.projects[0].sopQueue).toEqual([
+      { id, amount: 100, eligible: 0 },
+    ])
     expect(removed.workspace.items[0].assignedReviewer).toBeUndefined()
   } finally {
     await rm(dir, { recursive: true, force: true })

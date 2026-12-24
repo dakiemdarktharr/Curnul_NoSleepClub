@@ -229,3 +229,7 @@ Mở Thành viên bằng tài khoản chủ nhóm. Khi có việc đang xử lý
 ## Mốc 2 · Khôi phục trên nhiều thiết bị
 
 Khi thấy cảnh báo cài đặt khôi phục thay đổi, kiểm tra trạng thái mới trong Tài khoản. Nếu chính bạn vừa bắt đầu thiết lập xác thực hai bước ở thiết bị khác, hoàn tất trước khi thay mã. Nếu không nhận ra thay đổi, kiểm tra và đăng xuất các phiên lạ. Không ghi mã khôi phục, mã xác thực hoặc khóa thiết lập vào nhật ký.
+
+## T4 · Mô phỏng ngưỡng duyệt SOP
+
+Đăng nhập chủ nhóm, tạo dự án có hạn mức và phiếu giả lập trong dự án. Lưu số tiền 50 triệu VND ở Đóng góp. Mở Dự án → Mô phỏng SOP. Đổi ≥ thành > tại cùng ngưỡng để thấy 2 → 1. Bấm thẻ để lọc, bấm lại để xem tất cả. Thẻ thiếu người theo ngưỡng sau có thể trùng với các nhóm khác. Làm mới trước khi đối chiếu quyền.

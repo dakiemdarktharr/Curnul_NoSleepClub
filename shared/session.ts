@@ -61,6 +61,11 @@ export interface WorkspaceData extends WorkSnapshot {
     revision: number;
     role: Actor["role"];
     controlled?: boolean;
+    sopQueue?: {
+      id: string;
+      amount: number | null;
+      eligible: number | null;
+    }[];
     authorities?: {
       uid: string;
       role: WorkRole;

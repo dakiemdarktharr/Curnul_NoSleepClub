@@ -354,3 +354,7 @@ Dùng tests/offboarding.test.ts, tests/pilotDecision.test.ts, tests/federation.t
 ## Mốc 2 · Khôi phục trên nhiều thiết bị
 
 Chạy tests/accountRecovery.test.ts, tests/mfa.test.ts, tests/federation.test.ts và e2e/recovery.spec.ts, e2e/mfa.spec.ts. Thử xoay hai mã cùng hạn, thu hồi từ màn hình cũ, thay mã trong lúc thiết bị khác bắt đầu thiết lập xác thực hai bước và trường hợp mã hết hạn. Kiểm tra lệnh cũ không ghi nhật ký thành công hoặc tiêu thụ OTP hợp lệ. Mô phỏng đồng hồ trình duyệt chạy trước 35 ngày. Tắt ảnh, video và trace trong các bài thử này.
+
+## T4 · Mô phỏng ngưỡng duyệt SOP
+
+Chạy tests/authority.test.ts và e2e/authority.spec.ts. Kiểm tra quyền xem, phạm vi dự án, tác giả, tranh chấp, hạn quyền, đếm một lần, số tiền thiếu, ngưỡng 0 và hai phép so sánh tại biên. Thử lọc ở 320, 375 và 1220 px. Kiểm tra thao tác mô phỏng không đổi người nhận phiếu và quy tắc thu hồi vẫn chặn quyết định.

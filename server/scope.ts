@@ -1,4 +1,8 @@
-import { isControlled, requireAuthority } from './authority.js'
+import {
+  assignmentConflict,
+  isControlled,
+  requireAuthority,
+} from './authority.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
@@ -213,12 +217,8 @@ export function assignReviewer(
     if (item.version !== version || row.revision !== revision)
       throw Error('STALE_VERSION')
     if (item.state === 'expired') throw Error('INVALID_STATE')
-    if (reviewer === item.authorId) throw Error('SELF_REVIEW')
-    if (
-      reviewer === item.appeal?.priorReviewerId ||
-      (item.state === 'pending' && reviewer === item.appealExcluded)
-    )
-      throw Error('FORBIDDEN')
+    const conflict = assignmentConflict(item, reviewer)
+    if (conflict) throw Error(conflict)
     if (reviewer) {
       requireReviewer(db, reviewer, item.projectId)
       requireAuthority(db, reviewer, item)

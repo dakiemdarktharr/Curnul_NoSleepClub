@@ -443,3 +443,7 @@ trial.targets chỉ trả tổng hợp cho chủ nhóm sau đủ 90 quyết đ�
 ## Mốc 2 · Gỡ quyền người duyệt
 
 Khi còn việc đang xử lý, chỉ chủ nhóm nhận reviewImpact với tổng unlockedVotes và activeClaims. Số phiếu chưa khóa gồm cả phiếu phân xử. Ca đã dừng và ca của bộ cũ không hiện ở đây. Việc gỡ hoặc đổi vai trò người duyệt cần xác nhận lại nếu trạng thái duyệt đã thay đổi. Máy chủ trả 409 STALE_VERSION trước khi ghi. Mọi người duyệt dùng chung dữ liệu đối chiếu SOP, nên hoạt động của một người có thể làm chủ nhóm phải xác nhận lại lệnh dành cho người khác.
+
+## T4 · Mô phỏng ngưỡng duyệt SOP
+
+Máy chủ chỉ trả projects[].sopQueue cho chủ nhóm trong dự án có hạn mức. Mỗi phiếu đang chờ có mã, số tiền VND giả lập và số người đủ quyền riêng biệt. Thiếu số tiền hợp lệ thì hai giá trị cuối là null. Khi tác giả mất quyền đóng góp, số người đủ quyền duyệt phiếu là 0. Không trả thêm tên hay lịch.

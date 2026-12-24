@@ -130,6 +130,27 @@ test('Controlled projects block excess, allow the exact limit, and remove review
     await expect(button(peer, 'Verify role')).toBeVisible()
     await fit(peer)
     await button(page, 'Projects').click()
+    const sop = page.locator('.sop')
+    await sop.locator('summary').click()
+    await field('Before VND').fill('500000')
+    await field('After VND').fill('500000')
+    await expect(sop.getByText('2 → 1')).toBeVisible()
+    await field('After operator').selectOption('≥')
+    await expect(sop.getByText('1 · Short')).toBeVisible()
+    await field('Before VND').fill('10000000000000000')
+    await expect(sop.getByRole('alert')).toBeVisible()
+    await field('Before VND').fill('0')
+    await expect(sop.getByRole('alert')).toBeVisible()
+    await expect(sop.getByRole('table')).toHaveCount(0)
+    await field('Before VND').fill('500001')
+    await sop.getByRole('button', { name: /Add reviewer/ }).click()
+    await expect(sop.getByText('1 → 2')).toBeVisible()
+    await expect(sop.getByText('Add reviewer · 1/1')).toBeVisible()
+    await expect(peer.locator('.sop')).toHaveCount(0)
+    for (const width of [320, 375, 1220]) {
+      await page.setViewportSize({ width, height: 740 })
+      await fit(page)
+    }
     await save('Revoke review limit', 'setAuthority', true)
     const stale = peer.waitForResponse(
       (r) =>
@@ -188,15 +209,30 @@ test('Controlled projects block excess, allow the exact limit, and remove review
     await expect(peer.getByText('Example only', { exact: true })).toHaveCount(0)
     await expect(event).toHaveCount(0)
     await peer.context().setOffline(false)
+    await call(page, {
+      ...owner,
+      action: 'create',
+      projectId: project.id,
+      title: 'Second case',
+      source: 'Another sample',
+      role: 'test',
+      evidence: 'New example',
+    })
     await page.clock.install()
     await page.reload()
     await button(page, 'Projects').click()
     await expect(button(page, 'Recheck limit')).toBeVisible()
+    await sop.locator('summary').click()
+    await expect(sop.locator('table')).toBeVisible()
     await page.clock.fastForward(3601000)
-    await expect(page.getByText('Recheck required', { exact:true })).toBeVisible()
+    await expect(sop.getByRole('alert')).toContainText('Select Refresh')
+    await expect(sop.locator('table')).toHaveCount(0)
+    await expect(
+      page.getByText('Recheck required', { exact: true }),
+    ).toBeVisible()
     await page.clock.fastForward(86400000)
     await expect(button(page, 'Recheck limit')).toHaveCount(0)
-    await expect(page.getByText('Expired', { exact:true })).toBeVisible()
+    await expect(page.getByText('Expired', { exact: true })).toBeVisible()
     await call(peer, {
       actorId: r.actor.id,
       sessionTag: r.sessionTag,

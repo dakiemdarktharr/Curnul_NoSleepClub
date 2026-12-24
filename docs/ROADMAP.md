@@ -221,3 +221,7 @@ Trước khi gỡ quyền duyệt, kiểm tra cả tác động tới phiếu SO
 ## Mốc 2 · Khôi phục trên nhiều thiết bị
 
 Đã thử thay và thu hồi mã khôi phục trên hai phiên cục bộ, kể cả đồng hồ trình duyệt lệch 35 ngày. Tiếp tục nghiệm thu với chính sách định danh, thời hạn phiên và quy trình hỗ trợ của đơn vị.
+
+## T4 · Mô phỏng ngưỡng duyệt SOP
+
+T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ. Cần đối chiếu kết quả với người vận hành độc lập trước khi đánh giá giá trị thực tế. Chưa thực thi quy trình hai chữ ký, chưa đo tỷ lệ khác biệt với đối thủ.

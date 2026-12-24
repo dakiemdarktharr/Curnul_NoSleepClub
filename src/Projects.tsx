@@ -3,6 +3,7 @@ import { PrivacyWarning } from "./Privacy";
 import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { Actor } from "../shared/work";
+import { SopImpact } from "./SopImpact";
 import { ReviewLimits } from "./ReviewLimits";
 
 type Project = WorkspaceData["projects"][number];
@@ -203,7 +204,14 @@ function ProjectRole({
   );
 }
 
-export default function Projects({ vi, data, busy, send }: Props) {
+export default function Projects({
+  vi,
+  data,
+  busy,
+  send,
+  now,
+  clockOffset,
+}: Props & { now: number; clockOffset: number }) {
   const privacyId = useId();
   const [draft, setDraft] = useState("");
   const [controlled, setControlled] = useState(false);
@@ -322,6 +330,16 @@ export default function Projects({ vi, data, busy, send }: Props) {
               {t("Private project", "Dự án riêng")}
             </span>
           </div>
+          {project.controlled && project.sopQueue?.length ? (
+            <SopImpact
+              vi={vi}
+              now={now}
+              queue={project.sopQueue}
+              authorities={project.authorities}
+              clockOffset={clockOffset}
+              items={data.items}
+            />
+          ) : null}
           {project.controlled && (
             <ReviewLimits
               vi={vi}
