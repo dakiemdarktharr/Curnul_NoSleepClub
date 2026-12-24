@@ -413,3 +413,7 @@ Chạy `npx vitest run tests/retirement.test.ts tests/federation.test.ts tests/d
 ## Đối chiếu hộp thư sau khi nhập
 
 Chạy `npx vitest run tests/feeds.test.ts tests/feedSync.test.ts` và `npx playwright test e2e/feeds.spec.ts` sau khi dựng web. Máy chủ xem thử trả 503 hai lần cho SOP bản 1 và trang cuối bản 4, một lần cho ticket bản 2. Kiểm tra trường hợp hết hạn khi đợi thử lại, phản hồi có Retry-After, trang thay đổi byte và mã không có bản hiện tại. Kiểm tra hai tab, bộ lọc và độ rộng 320, 375, 1220 px.
+
+## Đối chiếu hai bản sao
+
+Chạy `npx vitest run tests/archiveComparison.test.ts tests/dr.test.ts tests/sourceLoss.test.ts`. Dùng hai tệp đã mã hóa, thử đảo thứ tự, nhầm môi trường, cắt ngắn một trong hai bản và kiểm tra không có mã tài khoản, tên hoặc nội dung phiếu ở đầu ra. Trong diễn tập mất nguồn, bản dự phòng cũ thiếu hai trong ba phiếu. So với bản theo dõi sau cùng, kỳ vọng một phiếu trùng và hai phiếu có thêm. Đảm bảo không tạo lại thư mục nguồn.

@@ -267,3 +267,7 @@ Khi mở tệp từ xa, xác minh HEAD theo đường dẫn, ETag và số byte.
 ## Đối chiếu hộp thư sau khi nhập
 
 [Trình lấy trang](../server/feeds.ts) chỉ thử lại một trang lỗi tạm thời trong hạn chung. [Đối chiếu hộp thư](../server/feedSync.ts) dùng phiên bản đã lưu trên biên nhận làm mốc, kể cả khi bỏ qua bản nhận được vì quá cũ. So sánh hai thời điểm trong dữ liệu nội bộ. Không khẳng định nguồn phía ngoài còn giữ phiên bản đó, không suy ra các thay đổi trung gian.
+
+## Đối chiếu hai bản sao
+
+Lệnh compare của [công cụ phục hồi](../scripts/workspace-dr.mjs) dùng chung bước thử phục hồi với verify. [Bộ đối chiếu](../server/archiveComparison.ts) đọc lại đúng dữ liệu đã xác thực trong tệp tạm chỉ đọc. So sánh dữ liệu và lịch sử JSON nguyên văn từng phiếu theo thứ tự riêng của phiếu. Khác cách mã hóa JSON cũng có thể làm kết quả khác. Không dùng số hàng làm mã nhận diện giữa hai tệp. Chỉ tổng hợp số lượng và trạng thái. Không suy ra quan hệ tổ tiên giữa các bản.

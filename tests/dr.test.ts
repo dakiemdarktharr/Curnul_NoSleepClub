@@ -455,17 +455,30 @@ it('retains frozen scores, allows invitations even after retiring a full roster'
     sequence: operator.w.trial!.sequence,
   })
   await owner.call('state')
-  const retiredId = owner.w.members.find((member) => member.name === 'Sample 3')!.id
+  const retiredId = owner.w.members.find(
+    (member) => member.name === 'Sample 3',
+  )!.id
   await owner.call('remove', memberGuard(owner.w, retiredId))
   const originalToken = operator.w.trial!.task!.token
   expect(originalToken).toBeTruthy()
   backup()
   const code = restore()
-  for (const [path, expected] of [[file(), 1], [file(code), 0]] as const) {
+  for (const [path, expected] of [
+    [file(), 1],
+    [file(code), 0],
+  ] as const) {
     const snapshot = new DatabaseSync(path, { readOnly: true })
     try {
-      expect(snapshot.prepare('SELECT count(*) AS n FROM retired_accounts WHERE uid=?').get(retiredId)?.n).toBe(expected)
-      expect(snapshot.prepare('SELECT enabled,secret,salt FROM accounts WHERE id=?').get(retiredId)).toMatchObject({enabled:0,secret:'',salt:''})
+      expect(
+        snapshot
+          .prepare('SELECT count(*) AS n FROM retired_accounts WHERE uid=?')
+          .get(retiredId)?.n,
+      ).toBe(expected)
+      expect(
+        snapshot
+          .prepare('SELECT enabled,secret,salt FROM accounts WHERE id=?')
+          .get(retiredId),
+      ).toMatchObject({ enabled: 0, secret: '', salt: '' })
     } finally {
       snapshot.close()
     }
@@ -1370,3 +1383,92 @@ it('rejects a backup with a dangling dependency and keeps verification blocked u
   await owner.call('verify', { ...item, revision: 3 })
   expect(run('backup').status).toBe(0)
 }, 45000)
+
+it('compares two sealed generations before restore without publishing, including removal after capture', async () => {
+  const { owner, auth, code, dir, archive, file, password, phrase, backup } =
+    await setup()
+  const writer = await auth({
+    action: 'join',
+    invite: (await owner.call('invite', { role: 'member' })).invite,
+    name: 'Demo previous writer',
+  })
+  await writer.call('create', sample)
+  await owner.call('state')
+  const earlier = join(dir, 'first.curnul-backup')
+  writeFileSync(earlier, backup())
+  rmSync(archive)
+  await owner.call('remove', memberGuard(owner.w, writer.w.actor.id))
+  await owner.call('sync', { source: 'ticket' })
+  await owner.call('setPilot', { locked: true, revision: 0 })
+  const newer = backup()
+  const original = readFileSync(file())
+  const first = readFileSync(earlier)
+  const compare = (left: string, right: string, mode = 'local') => {
+    const entries = readdirSync(dir).sort()
+    const result = spawnSync(
+      process.execPath,
+      ['scripts/workspace-dr.mjs', 'compare', mode, code, left, right],
+      {
+        timeout: 30000,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          CURNUL_BACKUP_PASSPHRASE: phrase,
+          CURNUL_DR_DIR: join(dir, 'absent'),
+          NODE_NO_WARNINGS: '1',
+          BLOB_READ_WRITE_TOKEN: '',
+          CURNUL_NEW_OWNER_PASSWORD: '',
+        },
+      },
+    )
+    expect(result.error).toBeUndefined()
+    expect(readdirSync(dir).sort()).toEqual(entries)
+    expect(readFileSync(file()).equals(original)).toBe(true)
+    for (const secret of [
+      code,
+      dir,
+      password,
+      phrase,
+      writer.cookie,
+      owner.cookie,
+      writer.w.actor.name,
+      writer.w.actor.id,
+      writer.w.items[0].id,
+      sample.evidence,
+      sample.title,
+    ])
+      expect(result.stdout + result.stderr).not.toContain(secret)
+    return {
+      status: result.status,
+      out: result.stdout.trim(),
+      error: result.stderr.trim(),
+    }
+  }
+  const forward = compare(earlier, archive)
+  expect(forward).toMatchObject({ status: 0, error: '' })
+  const report = JSON.parse(forward.out)
+  expect(report).toMatchObject({
+    verified: true,
+    checkpointOrder: 'unknown',
+    policyChanged: true,
+    membership: { added: 0, missing: 0, roleChanged: 0 },
+    items: { added: 0, missing: 0, diverged: 0 },
+    events: { before: 1, after: owner.w.items[0].history.length },
+    sources: { added: 3, missing: 0 },
+    audit: {
+      firstTail: { entries: 0, removals: 0 },
+      secondTail: { removals: 1 },
+    },
+  })
+  const reverse = JSON.parse(compare(archive, earlier).out)
+  expect(reverse.sources.missing).toBe(3)
+  expect(reverse.audit.firstTail.removals).toBe(1)
+  expect(reverse.events.after).toBe(1)
+  expect(readFileSync(earlier).equals(first)).toBe(true)
+  expect(readFileSync(archive).equals(newer)).toBe(true)
+  const rejected = { status: 1, out: '', error: 'INVALID_ARCHIVE' }
+  expect(compare(earlier, archive, 'prod')).toEqual(rejected)
+  writeFileSync(archive, newer.subarray(0, -1))
+  expect(compare(earlier, archive)).toEqual(rejected)
+  expect(compare(archive, earlier)).toEqual(rejected)
+}, 60000)

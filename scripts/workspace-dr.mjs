@@ -26,7 +26,8 @@ const max = 4 * 1024 * 1024
 const id = () => randomBytes(10).toString('hex')
 const [operation, env, code, file, ...extra] = process.argv.slice(2)
 const pass = process.env.CURNUL_BACKUP_PASSPHRASE
-const verifying = operation === 'verify'
+const comparing = operation === 'compare'
+const verifying = operation === 'verify' || comparing
 const local = resolve(
   process.env.CURNUL_DR_DIR || join(homedir(), '.curnul-local'),
 )
@@ -116,20 +117,140 @@ function check(db, expected) {
 // Only named checkpoints carry this row. The encrypted snapshot protects
 // its capture time and nonce. The metadata never enters a restored workspace.
 function takeCheckpoint(db) {
-  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='dr_checkpoint'").get()) return {}
+  if (
+    !db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='dr_checkpoint'",
+      )
+      .get()
+  )
+    return {}
   const rows = db.prepare('SELECT started,nonce FROM dr_checkpoint').all()
-  if (rows.length !== 1 || !Number.isSafeInteger(rows[0].started) ||
-      !/^[0-9]{13}$/.test(String(rows[0].started)) ||
-      typeof rows[0].nonce!=='string' || !/^[0-9a-f]{24}$/.test(rows[0].nonce))
+  if (
+    rows.length !== 1 ||
+    !Number.isSafeInteger(rows[0].started) ||
+    !/^[0-9]{13}$/.test(String(rows[0].started)) ||
+    typeof rows[0].nonce !== 'string' ||
+    !/^[0-9a-f]{24}$/.test(rows[0].nonce)
+  )
     fail('INVALID_ARCHIVE')
   db.exec('DROP TABLE dr_checkpoint')
   return { startedAt: rows[0].started, nonce: rows[0].nonce }
 }
 
+// Verify exactly the bytes used by compare. Only disposable copies are reset.
+async function rehearse(stage, target, password) {
+  const archive = await stat(target)
+  if (!archive.isFile() || archive.size > max + header.length + 44)
+    fail('INVALID_ARCHIVE')
+  const original = unseal(await readFile(target))
+  await writeFile(stage, original, {
+    mode: 0o600,
+    flag: 'wx',
+  })
+  const fresh = id()
+  const db = new DatabaseSync(stage)
+  let counts
+  try {
+    const before = check(db, code)
+    const meta = takeCheckpoint(db)
+    const generation =
+      /^[a-f0-9]{24}-([0-9]{13})-([a-f0-9]{24})[.]curnul-backup$/.exec(
+        basename(target),
+      )
+    if (
+      generation &&
+      (meta.startedAt !== Number(generation[1]) || meta.nonce !== generation[2])
+    )
+      fail('INVALID_ARCHIVE')
+    await resetForRestore(db, code, fresh, password)
+    counts = { ...check(db, fresh), ...(verifying ? meta : {}) }
+    if (
+      before.accounts !== counts.accounts ||
+      before.items !== counts.items ||
+      before.events > counts.events
+    )
+      fail('INVALID_ARCHIVE')
+  } finally {
+    db.close()
+  }
+  const bytes = await readFile(stage)
+  if (bytes.length > max - 576 * 1024) fail('CAPACITY')
+  return { original, fresh, bytes, counts }
+}
+
+function compareAudit(first, second) {
+  const log = (db) =>
+    db
+      .prepare('SELECT at,actor,action,target FROM auth_log ORDER BY rowid')
+      .all()
+  const a = log(first),
+    b = log(second)
+  let common = 0
+  while (
+    common < a.length &&
+    common < b.length &&
+    JSON.stringify(a[common]) === JSON.stringify(b[common])
+  )
+    common++
+  // After a fork, count both tails independently. These are not net changes.
+  const tail = (rows) => {
+    const rest = rows.slice(common)
+    return {
+      entries: rest.length,
+      removals: rest.filter((r) => r.action === 'remove').length,
+      roleChanges: rest.filter((r) => r.action === 'setRole').length,
+    }
+  }
+  return { common, firstTail: tail(a), secondTail: tail(b) }
+}
+
+async function compare(stage, first, second) {
+  const { compareArchives } = await import('../server/archiveComparison.ts')
+  const originals = []
+  const times = []
+  try {
+    for (const target of [first, second]) {
+      const path = stage + '-' + originals.length
+      const { original, counts } = await rehearse(
+        path,
+        target,
+        randomBytes(32).toString('hex'),
+      )
+      times.push(counts.startedAt)
+      const copy = path + '-original'
+      await writeFile(copy, original, { mode: 0o600, flag: 'wx' })
+      const db = new DatabaseSync(copy, { readOnly: true })
+      originals.push(db)
+      db.exec('PRAGMA trusted_schema=OFF; PRAGMA query_only=ON')
+    }
+    const [a, b] = originals
+    const [left, right] = times
+    const checkpointOrder =
+      !left || !right
+        ? 'unknown'
+        : left < right
+          ? 'forward'
+          : left > right
+            ? 'reverse'
+            : 'same-start'
+    return {
+      verified: true,
+      checkpointOrder,
+      ...compareArchives(a, b),
+      audit: compareAudit(a, b),
+    }
+  } finally {
+    for (const db of originals) db.close()
+  }
+}
+
 async function run(stage) {
   if (
-    extra.length ||
-    !['backup', 'restore', 'verify'].includes(operation) ||
+    (comparing
+      ? extra.length !== 1 || !extra[0].endsWith('.curnul-backup')
+      : extra.length !== 0) ||
+    !['backup', 'restore', 'verify', 'compare'].includes(operation) ||
     !['prod', 'dev', 'local'].includes(env) ||
     !code ||
     !/^[a-f0-9]{20}$/.test(code) ||
@@ -147,10 +268,11 @@ async function run(stage) {
     fail('REMOTE_NOT_SELECTED')
   const target = resolve(file)
   if (operation === 'backup') {
-    const nonce=process.env.CURNUL_CHECKPOINT_NONCE
-    const startedAt=Date.now()
+    const nonce = process.env.CURNUL_CHECKPOINT_NONCE
+    const startedAt = Date.now()
     let capturedVersion
-    if (nonce !== undefined && !/^[0-9a-f]{24}$/.test(nonce)) fail('INVALID_INPUT')
+    if (nonce !== undefined && !/^[0-9a-f]{24}$/.test(nonce))
+      fail('INVALID_INPUT')
     if (env === 'local') {
       const source = join(local, code + '.sqlite')
       if ((await stat(source)).size > max) fail('CAPACITY')
@@ -162,36 +284,102 @@ async function run(stage) {
       }
     } else {
       const { downloadWorkspace } = await import('../server/drBlob.ts')
-      await writeFile(stage, await downloadWorkspace(code, env, tag => { capturedVersion=createHash('sha256').update(tag).digest('hex') }), {
-        mode: 0o600,
-        flag: 'wx',
-      })
+      await writeFile(
+        stage,
+        await downloadWorkspace(code, env, (tag) => {
+          capturedVersion = createHash('sha256').update(tag).digest('hex')
+        }),
+        {
+          mode: 0o600,
+          flag: 'wx',
+        },
+      )
     }
     const db = new DatabaseSync(stage)
     let counts
     try {
       counts = check(db, code)
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='dr_checkpoint'").get()) fail('INVALID_ARCHIVE')
-      if(nonce){
-        db.exec('CREATE TABLE dr_checkpoint(started INTEGER NOT NULL,nonce TEXT NOT NULL) STRICT')
-        db.prepare('INSERT INTO dr_checkpoint VALUES(?,?)').run(startedAt,nonce)
+      if (
+        db
+          .prepare("SELECT 1 FROM sqlite_schema WHERE name='dr_checkpoint'")
+          .get()
+      )
+        fail('INVALID_ARCHIVE')
+      if (nonce) {
+        db.exec(
+          'CREATE TABLE dr_checkpoint(started INTEGER NOT NULL,nonce TEXT NOT NULL) STRICT',
+        )
+        db.prepare('INSERT INTO dr_checkpoint VALUES(?,?)').run(
+          startedAt,
+          nonce,
+        )
       }
       db.exec('PRAGMA secure_delete=ON')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='retired_accounts'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='retired_accounts'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM retired_accounts')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pair_declines'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pair_declines'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM review_pair_declines')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pairs'").get())
-        db.exec("UPDATE review_pairs SET booking='',secondary='',cosigned=0,revision=0")
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_pairs'",
+          )
+          .get()
+      )
+        db.exec(
+          "UPDATE review_pairs SET booking='',secondary='',cosigned=0,revision=0",
+        )
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM review_declines')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_responses'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_responses'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM review_responses')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_availability'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_availability'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM review_availability')
-      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='status_passes'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='status_passes'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM status_passes')
-      if(db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='federated_accounts'").get())
+      if (
+        db
+          .prepare(
+            "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='federated_accounts'",
+          )
+          .get()
+      )
         db.exec('DELETE FROM federated_accounts')
       if (
         db
@@ -231,7 +419,7 @@ async function run(stage) {
     }
     if ((await stat(stage)).size > max - 576 * 1024) fail('CAPACITY')
     await publish(target, seal(bytes))
-    return nonce ? {...counts,startedAt,nonce,capturedVersion} : counts
+    return nonce ? { ...counts, startedAt, nonce, capturedVersion } : counts
   }
   // Verification authenticates the original environment and source, but
   // exercises the restore only inside the disposable staging directory.
@@ -239,34 +427,8 @@ async function run(stage) {
     ? randomBytes(32).toString('hex')
     : process.env.CURNUL_NEW_OWNER_PASSWORD
   if (!password || password === pass) fail('INVALID_INPUT')
-  if ((await stat(target)).size > max + header.length + 44)
-    fail('INVALID_ARCHIVE')
-  await writeFile(stage, unseal(await readFile(target)), {
-    mode: 0o600,
-    flag: 'wx',
-  })
-  const fresh = id()
-  const db = new DatabaseSync(stage)
-  let counts
-  try {
-    const before = check(db, code)
-    const meta = takeCheckpoint(db)
-    const generation=/^[a-f0-9]{24}-([0-9]{13})-([a-f0-9]{24})[.]curnul-backup$/.exec(basename(target))
-    if(generation && (meta.startedAt!==Number(generation[1]) || meta.nonce!==generation[2]))
-      fail('INVALID_ARCHIVE')
-    await resetForRestore(db, code, fresh, password)
-    counts = {...check(db, fresh), ...(verifying ? meta : {})}
-    if (
-      before.accounts !== counts.accounts ||
-      before.items !== counts.items ||
-      before.events > counts.events
-    )
-      fail('INVALID_ARCHIVE')
-  } finally {
-    db.close()
-  }
-  const bytes = await readFile(stage)
-  if (bytes.length > max - 576 * 1024) fail('CAPACITY')
+  if (comparing) return compare(stage, target, resolve(extra[0]))
+  const { fresh, bytes, counts } = await rehearse(stage, target, password)
   if (verifying) return { ...counts, verified: true }
   if (env === 'local') {
     await mkdir(local, { recursive: true, mode: 0o700 })
@@ -281,11 +443,15 @@ async function run(stage) {
 }
 try {
   const dir = await mkdtemp(join(tmpdir(), 'curnul-dr-'))
+  let result
   try {
-    console.log(JSON.stringify(await run(join(dir, 'snapshot.sqlite'))))
+    result = await run(join(dir, 'snapshot.sqlite'))
+    // Restore operators need the published destination even if cleanup fails.
+    if (!comparing) console.log(JSON.stringify(result))
   } finally {
-    await rm(dir, { recursive: true, force: true })
+    await rm(dir, { recursive: true, force: true, maxRetries: 3 })
   }
+  if (comparing) console.log(JSON.stringify(result))
 } catch (e) {
   const safe = [
     'INVALID_INPUT',

@@ -257,3 +257,7 @@ Mốc 2 đã có kiểm thử thu hồi phiên, xóa dữ liệu kiểm tra mậ
 ## Đối chiếu hộp thư sau khi nhập
 
 Mốc 3 đã có đối chiếu phiên bản hộp thư hiện tại với 48 dòng trên biên nhận và thử lại từng trang gặp lỗi HTTP tạm thời. Chỉ có hai nguồn GitHub giả lập cố định. Để nghiệm thu doanh nghiệp còn cần kiểm tra con trỏ phân trang, quyền truy cập và tính nhất quán khi nguồn thật thay đổi trong thời gian đọc.
+
+## Đối chiếu hai bản sao
+
+Đã so sánh ngoại tuyến hai thế hệ sao lưu sau khi mất hoàn toàn kho mẫu. Bản theo dõi có thêm hai phiếu và giữ nguyên một phiếu so với bản dự phòng cũ. Công cụ cũng đếm lượt gỡ người trong phần nhật ký khác nhau. Vẫn còn khoảng trống nếu giao dịch chưa vào bất kỳ bản sao nào. Cần nhật ký độc lập và diễn tập với đơn vị vận hành trước khi xác nhận mục tiêu phục hồi.

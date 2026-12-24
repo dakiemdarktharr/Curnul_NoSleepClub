@@ -265,3 +265,7 @@ Dùng Node 24.22.3 và chạy `npm run load:processes` sau khi sửa cơ chế �
 ## Đối chiếu hộp thư sau khi nhập
 
 Trong Nhập dữ liệu mẫu, lấy bản 4 và mở Phiên bản lúc nhập. Chọn So với hộp thư để kiểm tra 48 mã. Rút DEMO-T-803 ở v4 bằng JSON mẫu. Hộp thư phải hiện đúng một mã mới rút. Biên nhận vẫn giữ v1. Tab thứ hai cùng phiên nhận tín hiệu để tải lại. Không có đồng bộ thời gian thực giữa các máy.
+
+## Đối chiếu hai bản sao
+
+Trước khi dùng lại một bản dự phòng, xem [cách so sánh](BACKEND.md#đối-chiếu-hai-bản-sao). Đối chiếu nội dung và nhật ký gỡ quyền kể cả khi tổng số tài khoản và phiếu bằng nhau. Khi chỉ còn một tệp, verify chỉ kiểm tra khả năng phục hồi. Vẫn cần sổ nguồn hoặc bằng chứng độc lập để biết giao dịch bị thiếu.

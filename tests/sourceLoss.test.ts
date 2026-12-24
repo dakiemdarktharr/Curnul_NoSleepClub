@@ -67,11 +67,13 @@ it(
         expected = 0,
         age?: string,
         advance = false,
+        other?: string,
       ) => {
         const restoring = op === 'restore'
-        const cli = restoring
-          ? 'scripts/workspace-dr.mjs'
-          : 'scripts/checkpoints.mjs'
+        const cli =
+          restoring || op === 'compare'
+            ? 'scripts/workspace-dr.mjs'
+            : 'scripts/checkpoints.mjs'
         const env = {
           ...process.env,
           NODE_NO_WARNINGS: '1',
@@ -97,6 +99,7 @@ it(
             'local',
             code,
             location,
+            ...(other ? [other] : []),
           ],
           { timeout: 35000, env, encoding: 'utf8' },
         )
@@ -230,6 +233,28 @@ it(
         items: 3,
         overdue: false,
       })
+      const delta = run(
+        'compare',
+        join(archive, candidate.archive),
+        0,
+        undefined,
+        false,
+        join(mirror, complete.archive),
+      )
+      expect(delta).toMatchObject({
+        verified: true,
+        checkpointOrder: 'forward',
+        items: {
+          added: 2,
+          missing: 0,
+          unchanged: 1,
+          advanced: 0,
+          regressed: 0,
+          diverged: 0,
+        },
+        events: { before: 1, after: 3 },
+      })
+      expect(existsSync(dir)).toBe(false)
       const restored = run('restore', join(mirror, complete.archive)).workspace
       expect(restored !== fresh && restored !== code).toBe(true)
       const next = await execute(

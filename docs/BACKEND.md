@@ -485,3 +485,26 @@ Bảng retired_accounts chỉ lưu mã tài khoản để giữ hạn mức 50. 
 Chỉ chủ nhóm nhận `feedComparison` khi chi tiết của lần lấy thành công gần nhất còn hợp lệ. Mỗi mã trong biên nhận có một cặp version và withdrawn từ hộp thư tại thời điểm trả lời. Tra theo nguồn và mã, kể cả bản đã ghép. Giá trị null nếu thiếu mã, phiên bản sai hoặc thấp hơn, hoặc trạng thái rút khác ở cùng phiên bản. Khi truy vấn không thực hiện được, bỏ phần so sánh. Không gửi tiêu đề qua trường này. Không thay đổi biên nhận khi nhập tay.
 
 Với HTTP 502, 503 hoặc 504 không chuyển hướng và không có Retry-After, máy chủ chỉ gọi lại trang GET bị lỗi một lần sau khoảng 150–250 ms. Dùng chung hạn 7 giây cho toàn bộ các trang và lần thử lại. Không tự thử lại với phản hồi giới hạn tốc độ, lỗi xác thực nội dung, lỗi mạng không rõ hoặc dữ liệu không hợp lệ. Mỗi lần lấy vẫn cần kiểm tra phiên và quyền lần nữa trước khi ghi cả lô.
+
+## Đối chiếu hai bản sao
+
+Trước khi chuyển sang nhóm phục hồi, đối chiếu hai tệp trên máy vận hành. Dùng cùng mã nhóm, môi trường và CURNUL_BACKUP_PASSPHRASE đã dùng khi tạo cả hai tệp. Giữ bí mật ngoài dòng lệnh và Git. Đặt bản cần kiểm tra trước, bản tham chiếu sau.
+
+```sh
+node scripts/workspace-dr.mjs compare local SOURCE FIRST.curnul-backup SECOND.curnul-backup
+```
+
+Thay local bằng dev hoặc prod cho bản đã tạo ở môi trường đó. Cả hai đường dẫn vẫn là tệp trên máy. Lệnh không truy cập Blob, không cần mật khẩu chủ nhóm mới và không công bố nhóm. Mỗi bản phải qua xác thực, kiểm tra SQLite và thử phục hồi trên bản tạm. Chỉ xuất kết quả tổng hợp sau khi dọn xong thư mục tạm. Khi có lỗi, kiểm tra mã thoát và xử lý lỗi trước khi so sánh lại.
+
+| Trường | Cách đọc |
+| --- | --- |
+| verified | Cả hai bản đã qua thử phục hồi. Hai bản vẫn có thể khác nhau. |
+| checkpointOrder | forward hoặc reverse theo giờ bắt đầu chụp đã xác thực. same-start nếu trùng giờ. unknown nếu thiếu thông tin. Không suy ra thời điểm ghi cuối từ tên tệp. |
+| items | added chỉ có ở bản thứ hai. missing chỉ có ở bản đầu. advanced khi lịch sử bản đầu là đoạn đầu ngắn hơn của lịch sử bản thứ hai. regressed theo chiều ngược lại. diverged khi khác tác giả, khác chuỗi sự kiện chung hoặc cùng lịch sử nhưng khác dữ liệu. unchanged khi dữ liệu và lịch sử trùng. |
+| events | Số sự kiện công việc trong hai bản trước khi thử phục hồi. |
+| sources | Ghép theo nguồn và mã. So sánh phiên bản và tiêu đề, kể cả giá trị đánh dấu rút. Phiên bản cao hơn không chứng minh đã nhận đủ các lần thay đổi trung gian. |
+| membership | Đếm mã tài khoản có thêm, thiếu hoặc đổi vai trò. Bản sao đã vô hiệu hóa tài khoản ngoài chủ nhóm nên không dùng chỉ số này để đếm người đang hoạt động. |
+| audit | common đếm đoạn nhật ký giống nhau từ đầu. firstTail và secondTail đếm các dòng còn lại ở mỗi bên, gồm số lượt gỡ người và đổi vai trò. Nếu cả hai cùng có phần riêng, không lấy hiệu hai số để tính thay đổi ròng. |
+| policyChanged | Trạng thái khóa chia sẻ, số phiên bản hoặc cấu hình duyệt mở khóa khác nhau. |
+
+Ví dụ khi bản đầu chỉ có 1/3 phiếu, bản thứ hai có đủ 3/3, kết quả items.added bằng 2. Đảo thứ tự thì items.missing bằng 2. Nếu phát hiện thay đổi vai trò, lượt gỡ người hoặc thay đổi chính sách, đối chiếu với người quản lý quyền trước khi mời lại. Báo cáo không tự hợp nhất, không khôi phục quyền và không bao quát mọi bảng dự án, cặp liên kết hay giao dịch sau cả hai lần chụp.
