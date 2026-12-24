@@ -285,8 +285,14 @@ export default function PilotControls({
 export function auditLabels(
   entry: WorkspaceData["audit"][number],
   vi: boolean,
+  members: WorkspaceData["members"] = [],
 ) {
   const { action, target } = entry;
+  if (action === "revokeMemberSessions")
+    return {
+      action: vi ? "Buộc thành viên đăng xuất" : "Forced member sign-out",
+      target: members.find((member) => member.id === target)?.name ?? target,
+    };
   if (action === "switchWorkspaceIn")
     return {
       action: vi ? "Chuyển vào nhóm" : "Switched into workspace",

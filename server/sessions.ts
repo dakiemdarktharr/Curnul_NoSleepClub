@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, createHmac } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 
 // A management handle is distinct from both the stored lookup key and the
@@ -26,6 +26,57 @@ export function sessions(db: DatabaseSync, uid: string, currentDigest: string) {
       expires: Number(row.expiry),
     }))
     .sort((a, b) => Number(b.current) - Number(a.current));
+}
+
+// Bind the confirmation to this owner's session and the exact set of live
+// sessions, including suspended staff. Always cover empty sets as well.
+export function memberSessionGuards(
+  db: DatabaseSync,
+  workspace: string,
+  ownerCookie: string,
+  asOf = Date.now(),
+): Record<string, string> {
+  const revisions = new Map<string, number>();
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='workspace_access'",
+      )
+      .get()
+  )
+    for (const row of db
+      .prepare("SELECT uid,revision FROM workspace_access")
+      .iterate())
+      revisions.set(String(row.uid), Number(row.revision));
+  const guards = new Map<string, ReturnType<typeof createHmac>>();
+  for (const row of db
+    .prepare("SELECT id,role FROM accounts WHERE enabled=1 AND role!='owner'")
+    .iterate()) {
+    const id = String(row.id);
+    guards.set(
+      id,
+      createHmac("sha256", ownerCookie).update(
+        JSON.stringify([
+          "curnul:member-sessions:v1",
+          workspace,
+          id,
+          row.role,
+          revisions.get(id) ?? 0,
+        ]),
+      ),
+    );
+  }
+  for (const row of db
+    .prepare(
+      "SELECT uid,digest,expiry FROM sessions WHERE expiry>? ORDER BY digest",
+    )
+    .iterate(asOf))
+    guards
+      .get(String(row.uid))
+      ?.update(JSON.stringify([row.digest, row.expiry]));
+  return Object.fromEntries(
+    Array.from(guards, ([id, guard]) => [id, guard.digest("hex")]),
+  );
 }
 
 export function revokeSession(

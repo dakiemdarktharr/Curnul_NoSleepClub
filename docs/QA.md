@@ -494,3 +494,15 @@ Chạy thêm `npx vitest run tests/blobTransport.test.ts` với SDK đã khóa t
 Lần hồi quy đầu báo CONFLICT khi dựng lịch sử đánh giá để thử khôi phục (tests/dr.test.ts). Máy chủ phát hiện thời điểm gửi sớm hơn mốc đã lưu. Ca dựng lịch sử dùng đồng hồ tăng dần riêng, khôi phục sau kiểm thử. Giữ hai ca từ chối đồng hồ chạy lùi trong tests/trials.test.ts.
 
 Bản sửa ngày 24/12 đạt 778 kiểm thử, build, 50 ca Chromium và load:processes mặc định ở hai chế độ cache. Kiểm toán độc lập chạy lại 97 ca trong 9 tệp, build, một ca OIDC Chromium và mô phỏng mất phản hồi qua SDK. Chưa chạy trên kho Blob thật.
+
+## Buộc thành viên đăng xuất
+
+tests/memberSessions.test.ts kiểm tra hai phiên cùng người, một phiên khác thay thế khi số lượng giữ nguyên, sai vai trò, phiên chủ nhóm khác, thu hồi trong một nhóm OIDC, giữ lịch duyệt, giữ TOTP đã bật và mã khôi phục, hủy thiết lập dở dang. e2e/memberSessions.spec.ts kiểm tra dùng Enter rồi hủy, xung đột 409, xác nhận lại, đăng nhập lại và mất phản hồi sau khi máy chủ đã ghi. Đếm cả yêu cầu và sự kiện để phát hiện gửi trùng.
+
+Kiểm tra thẻ thành viên trên Chromium với vi-VN và en-US ở 320, 375, 768, 1024 và 1440 px. Không tràn ngang, không ghi nhận lỗi console. Chưa kiểm tra thiết bị thật hoặc trình đọc màn hình.
+
+Kiểm toán phát hiện phiên đã hết hạn vẫn có thể tạo sự kiện đăng xuất. Bản sửa kiểm tra cùng mốc thời gian khi xác nhận và xóa. Thử đúng thời điểm hết hạn, lùi đồng hồ sau khi dọn phiên và khôi phục danh sách OIDC sau tạm dừng. Cả 784 kiểm thử, build, 51 ca Chromium và bài tải đa tiến trình mặc định đạt cục bộ. Kiểm toán viên kiểm tra lại 6 ca dịch vụ và 2 ca Chromium riêng.
+
+### Tải tổng hợp ngày 24/12/2026
+
+Trên 6c0465d, load:local đo P90 130,03 ms với một nhóm và 1.048,57 ms với mười nhóm, không lỗi. Trên bản thử thu hồi phiên trước khi sửa nhật ký hết hạn, load:replicas chạy hai bản sao dùng Blob giả lập, 10 nhóm × 19 người ghi × 5 vòng. Đủ 950 phiếu sau 2.850 thao tác, 290 lần ghi bị từ chối có điều kiện, 280 lần thử lại nội bộ và 10 lần từ máy khách, không lỗi cuối. P90 toàn bộ 2.893,01 ms, riêng tạo phiếu 5.639,16 ms. Các công việc khác cùng chạy trên máy, không dùng các số này làm cam kết độ trễ hoặc so trực tiếp hai kiến trúc.

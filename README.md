@@ -12,6 +12,8 @@ Two modes share the same site. The public dashboard runs local simulations. Sign
 
 Trong **Hồ sơ của tôi**, xem lịch theo ngày và tải các chứng nhận được phép giữ. [Mở tệp đã lưu](https://curnul.vercel.app/#wallet) ngay trên thiết bị. Chữ ký bản demo giúp kiểm tra nội dung khi ngoại tuyến. Chưa xác minh nơi làm việc hoặc hiệu lực hiện tại.
 
+Trong bản mã hiện tại, chủ nhóm có thể vào **Thành viên → Buộc đăng xuất** để kết thúc phiên của một người trên mọi thiết bị trong nhóm đó. Người này vẫn có thể đăng nhập lại. Xem [hướng dẫn khi mất thiết bị](docs/HANDOFF.md#khi-thành-viên-mất-thiết-bị).
+
 ## Chạy cục bộ
 
 Node 24 + npm. Dùng một bản sao riêng cho mỗi thành viên.

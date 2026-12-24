@@ -313,3 +313,13 @@ Một nhà cung cấp OIDC có thể phục vụ nhiều nhóm. Cookie đăng nh
 Giao diện chỉ nhận cờ canSwitchWorkspace khi cấu hình có nhóm khác cho cùng danh tính OIDC. Không gửi danh sách nhóm đích. Nhật ký hai bên ghi thao tác ra hoặc vào, không kèm mã nhóm bên kia. Khi chuyển phiên, các thẻ cùng trình duyệt nhận tín hiệu và đọc lại quyền từ máy chủ. Yêu cầu cũ vẫn chịu kiểm tra ràng buộc phiên.
 
 Hai lần ghi dùng chung đồng hồ đơn điệu. Mỗi hàng đợi chờ tối đa 12 giây và không vượt phần còn lại trong 24 giây. Khi Blob từ chối vì phiên bản thay đổi, máy chủ mở lại đúng kho bị từ chối. Lỗi ở đích không chạy lại bước thu hồi nguồn. Không phát tín hiệu cho trình duyệt gửi lại toàn bộ yêu cầu. Hai kho vẫn có thể ở trạng thái đã ra khỏi nhóm cũ nhưng chưa vào nhóm mới.
+
+## Xác nhận buộc đăng xuất
+
+Chỉ phản hồi dành cho chủ nhóm có memberSessionGuards. Mỗi thành viên đang bật, kể cả người bị tạm dừng OIDC, có một dấu HMAC theo phiên chủ nhóm, mã nhóm, tài khoản, vai trò, phiên bản quyền và tập phiên còn hạn được sắp xếp ổn định. Tập rỗng cũng có dấu. Chủ nhóm không nhận cookie, mã quản lý, số phiên hay hạn từng phiên của người khác. So sánh hai lần đọc trong cùng phiên vẫn có thể cho biết tập phiên hoặc quyền đã thay đổi. Không diễn giải dấu này thành trạng thái trực tuyến.
+
+## Khi nào cần thử PostgreSQL quản lý sẵn
+
+Hiện tại mỗi nhóm dùng SQLite riêng. Một thao tác nhỏ có thể phải tải và ghi lại cả tệp. Tách theo nhóm giảm tranh chấp giữa các nhóm nhưng vẫn tuần tự hóa nhiều thao tác trong một nhóm. Hai lần ghi khi chuyển nhóm không tạo thành một giao dịch chung.
+
+Giữ mô hình hiện tại cho dữ liệu giả trong trần 4 MiB và 50 tài khoản. Trước khi nhận đơn vị vượt trần hoặc cần thu hồi đồng thời nhiều nhóm, thử trên cơ sở dữ liệu tách biệt được cấp phép. So cùng tải, kích thước gần trần, độ trễ P90, tỷ lệ xung đột, chi phí lưu và truyền, thời gian phục hồi và lượng dữ liệu mất sau sự cố. Tách khóa theo đơn vị, thử quyền chéo và khôi phục vào môi trường rỗng. Chỉ đề xuất chuyển sau khi đối chiếu đủ hồ sơ, phiên bản, nhật ký, quyền bị thu hồi và diễn tập quay lại bản cũ. Chưa cấp phát dịch vụ hoặc di chuyển dữ liệu.

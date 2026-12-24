@@ -41,7 +41,11 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
   const [role, setRole] = useState(member.role);
   const { name, id } = member;
   const expectedAccess = data.memberAccess?.[id];
-  const editable = member.role !== "owner" && data.actor.id !== id;
+  const guard = data.memberSessionGuards?.[id];
+  const editable =
+    data.actor.role === "owner" &&
+    member.role !== "owner" &&
+    data.actor.id !== id;
   const federated = data.federatedIds?.includes(id);
   const identity = data.suspendedReviewerIds?.includes(id)
     ? t("Organization sign-in suspended", "Đăng nhập qua tổ chức đã tạm dừng")
@@ -65,6 +69,27 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
         .length,
     ],
   ] as const;
+  function signOut() {
+    if (!editable || !guard || busy) return;
+    if (
+      window.confirm(
+        t(
+          `Sign ${name} out of this workspace on all devices?`,
+          `Buộc ${name} đăng xuất khỏi nhóm này trên mọi thiết bị?`,
+        ) +
+          "\n" +
+          t(
+            "They can sign in again. Their role, permissions and two-step verification settings stay the same.",
+            "Thành viên có thể đăng nhập lại. Vai trò, quyền truy cập và cài đặt xác thực hai bước vẫn giữ nguyên.",
+          ),
+      )
+    )
+      void send("revokeMemberSessions", {
+        id,
+        expectedRole: member.role,
+        expectedSessions: guard,
+      });
+  }
   function change(remove: boolean) {
     if (
       !expectedAccess ||
@@ -155,7 +180,7 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
               </div>
             ))}
           </dl>
-          {!expectedAccess && (
+          {(!expectedAccess || !guard) && (
             <p role="status">
               {t("Refresh to manage access.", "Tải lại để quản lý quyền.")}
             </p>
@@ -180,6 +205,15 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
               onClick={() => change(false)}
             >
               {t("Update role", "Đổi vai trò")}
+            </button>
+            <button
+              type="button"
+              className="btn member-sign-out"
+              aria-label={t("Force sign-out for ", "Buộc đăng xuất ") + name}
+              disabled={!guard || busy}
+              onClick={signOut}
+            >
+              {t("Force sign-out", "Buộc đăng xuất")}
             </button>
             <button
               type="button"

@@ -184,7 +184,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     setTotpSecret("");
   }, []);
   const [answer, setAnswer] = useState("");
-  const [feedback, setFeedback] = useState("");
+  const [feedback, setFeedback] = useState<string | { signedOut: string }>("");
   const lock = useRef(false);
   const refreshPending = useRef(false);
   const pilotEpoch = useRef(0);
@@ -197,6 +197,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    SIGN_OUT_CHANGED: t(
+      "Member details changed. Review the updated list before confirming again.",
+      "Thông tin thành viên đã thay đổi. Kiểm tra danh sách mới trước khi xác nhận lại.",
+    ),
+    SIGN_OUT_UNCONFIRMED: t(
+      "Sign-out unconfirmed. Check the audit log before deciding whether to try again.",
+      "Chưa xác nhận được kết quả đăng xuất. Kiểm tra nhật ký trước khi quyết định có thử lại hay không.",
+    ),
     MEMBER_UNCONFIRMED: t(
       "The response was lost. Check the refreshed member list before trying again.",
       "Chưa nhận được phản hồi. Kiểm tra danh sách thành viên vừa tải lại trước khi thử lại.",
@@ -408,7 +416,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const requestedPolicy = pilotEpoch.current;
       const pilotWrite = action === "setPilot" || action === "pilotDecision";
       const refreshing = action === "state";
-      const membershipWrite = action === "setRole" || action === "remove";
+      const memberSignOut = action === "revokeMemberSessions";
+      const membershipWrite =
+        action === "setRole" || action === "remove" || memberSignOut;
       const trialWrite = [
         "evaluateCase",
         "saveEvaluationInvoice",
@@ -556,6 +566,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         )
           throw Error("SWITCH_FAILED");
         if (workAction && res.status < 500) retry.current = null;
+        if (
+          memberSignOut &&
+          result.ok !== true &&
+          (result.ok !== false || !result.error)
+        )
+          throw Error("UNAVAILABLE");
         const sourceOutage = !result.ok && result.error === "FEED_UNAVAILABLE";
         if (
           action === "pullFeeds" &&
@@ -678,10 +694,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             current &&
             (result.error === "STALE_VERSION" ||
               result.error === "CONFLICT" ||
-              result.error === "FORBIDDEN")
+              result.error === "FORBIDDEN" ||
+              (memberSignOut && result.error === "NOT_FOUND"))
           ) {
             clear();
-            missingRecord = "MEMBER_CHANGED";
+            missingRecord = memberSignOut
+              ? "SIGN_OUT_CHANGED"
+              : "MEMBER_CHANGED";
             return false;
           }
           if (
@@ -740,6 +759,19 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         const next = result.workspace;
+        const signedOutMember = memberSignOut
+          ? next?.members.find((m) => m.id === input.id)
+          : undefined;
+        if (
+          memberSignOut &&
+          (!res.ok ||
+            !current ||
+            !signedOutMember ||
+            next?.sessionTag !== current.sessionTag ||
+            next.actor.id !== current.actorId ||
+            !next.memberSessionGuards?.[signedOutMember.id])
+        )
+          throw Error("UNAVAILABLE");
         trialStopped.current = !!next?.trial?.stopped;
         if (action === "stopTrials" && !trialStopped.current)
           throw Error("STOP_UNCONFIRMED");
@@ -842,6 +874,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "createProject",
             "setRole",
             "remove",
+            "revokeMemberSessions",
             "link",
             "unlink",
             "sync",
@@ -910,7 +943,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             encodeURIComponent(JSON.stringify(result.credential, null, 2));
           link.click();
         }
-        if (
+        if (signedOutMember) {
+          setFeedback({ signedOut: signedOutMember.name });
+        } else if (
           action !== "state" &&
           action !== "simulateSop" &&
           !next?.trial?.stopped
@@ -940,7 +975,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (membershipWrite && current) {
           clear();
           channel.current?.postMessage("records");
-          missingRecord = "MEMBER_UNCONFIRMED";
+          missingRecord = memberSignOut
+            ? "SIGN_OUT_UNCONFIRMED"
+            : "MEMBER_UNCONFIRMED";
           return false;
         }
         if (action === "issueStatus" && current) {
@@ -1054,7 +1091,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ) {
               if (
                 missingRecord === "MEMBER_CHANGED" ||
-                missingRecord === "MEMBER_UNCONFIRMED"
+                missingRecord === "MEMBER_UNCONFIRMED" ||
+                memberSignOut
               )
                 setPanel("members");
               setError(missingRecord);
@@ -2113,7 +2151,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         {error && (
           <div role="alert" className="ws-error" ref={notice} tabIndex={-1}>
             {errors[error] ?? errors.UNAVAILABLE}{" "}
-            {!error.startsWith("FEED_") && (
+            {!error.startsWith("FEED_") && !error.startsWith("SIGN_OUT_") && (
               <button
                 className="btn"
                 disabled={busy}
@@ -2153,9 +2191,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                             "Second review recorded",
                             "Đã ghi nhận lượt duyệt thứ hai",
                           )
-                        : feedback
-                          ? t("Done", "Đã xong")
-                          : ""}
+                        : typeof feedback === "object"
+                          ? t(
+                              `Sign-out request completed for ${feedback.signedOut}.`,
+                              `Đã xử lý yêu cầu đăng xuất cho ${feedback.signedOut}.`,
+                            )
+                          : feedback
+                            ? t("Done", "Đã xong")
+                            : ""}
         </div>
         {!loading && (
           <fieldset
@@ -2872,7 +2915,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                             ...entry,
                             ...(entry.action === "setDependency"
                               ? dependencyAudit(entry.target, vi, recordMap)
-                              : auditLabels(entry, vi)),
+                              : auditLabels(entry, vi, data.members)),
                           }))
                           .map((e, i) => (
                             <tr key={i}>

@@ -303,3 +303,7 @@ Bản demo cục bộ đã có hai dự án cá nhân, hai nhóm riêng và mộ
 Đã thử chuyển giữa hai nhóm cùng nhà cung cấp bằng dữ liệu giả lập trên Chromium. Cần thử trên kho riêng với chính sách của đơn vị, nhất là tình huống thu hồi khi nhân viên nghỉ việc và lỗi giữa hai lần ghi. Việc thu hồi một phiên không tự gỡ quyền ở các nhóm khác.
 
 Đã có ca cục bộ cho xung đột phiên bản và mất phản hồi ở từng bước chuyển nhóm. Mốc 2 còn cần thử trên hạ tầng được cấp, đối chiếu phiên khi đích đã ghi nhưng cookie thất lạc và kiểm chứng quy trình nghỉ việc ở mọi nhóm. Mốc 6 cần đo lại độ trễ và chi phí trên kho đích. Bài tải 10 nhóm dùng Blob giả lập chỉ kiểm tra tính toàn vẹn trong kịch bản đã chạy.
+
+## Thu hồi phiên và nghỉ việc
+
+Chủ nhóm có thể kết thúc các phiên hiện có của một người mà vẫn giữ phân công và quyền đăng nhập. Còn cần kiểm chứng với tổ chức cách ngừng cấp phiên mới ở nhà cung cấp, đối chiếu đủ các nhóm khi nghỉ việc, kiểm tra thời điểm thiết bị ngoại tuyến nhận biết thay đổi và chính sách xử lý dữ liệu đã tải. Không dùng thao tác đăng xuất đơn lẻ để xác nhận hoàn tất nghỉ việc.

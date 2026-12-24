@@ -196,6 +196,7 @@ export interface WorkspaceData extends WorkSnapshot {
   // Team-wide counts only. Never associate a blind review with a member.
   reviewImpact?: { unlockedVotes: number; activeClaims: number };
   memberAccess?: Record<string, string>; // owner-only snapshot for membership changes
+  memberSessionGuards?: Record<string, string>; // owner-only confirmation for forced sign-out
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only
   vnptReady: boolean;
   signing: boolean;

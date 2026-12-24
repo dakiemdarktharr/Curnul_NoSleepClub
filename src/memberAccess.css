@@ -37,6 +37,10 @@
 .member-access .ws-row b {
   overflow-wrap: anywhere;
 }
+.ws .ws-status {
+  max-width: calc(100vw - 40px);
+  overflow-wrap: anywhere;
+}
 @media (max-width: 590px) {
   .member-access dl {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -53,6 +57,9 @@
   }
   .member-access .ws-row select {
     flex: 1 1 100%;
+  }
+  .member-access .member-sign-out {
+    flex: 1 0 auto;
   }
 }
 

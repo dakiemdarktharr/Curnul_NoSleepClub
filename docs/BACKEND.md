@@ -560,3 +560,11 @@ Khi Blob xác nhận ETag đã thay đổi và từ chối ghi, máy chủ chỉ
 Nếu mất phản hồi sau khi Blob nhận bản ghi, kết quả có thể đã có hiệu lực. Không tự gửi lại lệnh. Phiên nguồn có thể đã bị thu hồi và phiên đích có thể tồn tại mà trình duyệt chưa nhận cookie. Khi đăng nhập lại, kiểm tra danh sách phiên và thu hồi phiên không cần giữ.
 
 Máy chủ đặt VERCEL_BLOB_RETRIES=0 một lần khi nạp server/drBlob.ts. Chính sách áp dụng cho toàn bộ SDK Blob trong tiến trình, gồm cả đọc và phục hồi. Lỗi mạng thoáng qua có thể trả về sớm hơn. Nếu SDK tự lặp PUT đã thành công nhưng mất phản hồi, chính lần ghi trước có thể làm ETag cũ nhận HTTP 412 và khiến ứng dụng chạy lại giao dịch. Khi nâng SDK, chạy lại tests/blobTransport.test.ts để đảm bảo một lần gửi cho tình huống này.
+
+## Thu hồi phiên của một thành viên
+
+Chủ nhóm gửi POST /api/workspace với action `revokeMemberSessions`, actorId, sessionTag, id của thành viên, expectedRole và expectedSessions lấy từ memberSessionGuards[id]. Máy chủ kiểm tra lại quyền chủ nhóm, tài khoản còn hoạt động, vai trò và dấu xác nhận trong cùng giao dịch. Không cho chọn chính mình, chủ nhóm hoặc tài khoản ở nhóm khác. Thiếu hoặc cũ dữ liệu xác nhận trả STALE_VERSION. Lỗi định dạng và trường thừa trả INVALID_INPUT.
+
+Xóa các phiên của tài khoản và thiết lập TOTP dở dang trong nhóm hiện tại. Chỉ ghi sự kiện khi đã xóa ít nhất một phiên còn hạn ở thời điểm đối chiếu. Dọn cả các dòng hết hạn để chúng không có hiệu lực trở lại nếu đồng hồ máy chủ lùi. Không đổi mật khẩu, mã khôi phục, TOTP đã bật, vai trò, dự án, quyền xuất hoặc ca duyệt. Thao tác được dùng phần dung lượng dự phòng cho lệnh an toàn và không tự phát lại. Khi mất phản hồi, đọc lại trạng thái và kiểm tra nhật ký. Không có sự kiện mới có thể do không còn phiên để xóa.
+
+Quyền đăng nhập vẫn còn. Phiên cấp sau giao dịch, phiên ở nhà cung cấp danh tính và phiên các nhóm khác nằm ngoài phạm vi lệnh. Thiết bị đang mở có thể còn hiển thị nội dung cũ đến khi làm mới. Máy chủ từ chối phiên đã thu hồi ở yêu cầu kế tiếp.

@@ -317,3 +317,7 @@ Mở #workspace và chọn đăng nhập tổ chức. Nếu có nhiều nhóm, n
 Trong #workspace chọn Chuyển nhóm cạnh mã không gian. Lưu các thay đổi ở mọi thẻ trước khi xác nhận. Dùng mã nhóm đích đã được cấp. Nếu hủy, bản nháp vẫn còn. Nếu xác nhận, kiểm tra tên nhóm và vai trò ở đầu trang trước khi tiếp tục. Khi gặp lỗi, kiểm tra lại nhóm hiện tại và đăng nhập lại nếu cần.
 
 Nếu người dùng bị đăng xuất trong lúc chuyển nhóm, hãy kiểm tra trạng thái hiện tại trước khi thao tác tiếp. Máy chủ đã xử lý xung đột phiên bản ở từng kho. Không tự động gửi lại lệnh khi mất phản hồi. Xem tests/switchStorage.test.ts để tái hiện lỗi trước và sau khi ghi bằng Blob giả lập.
+
+## Khi thành viên mất thiết bị
+
+Vào **Thành viên**, tìm đúng tên và chọn **Buộc đăng xuất**. Kiểm tra tên trước khi xác nhận. Nếu có phiên mới trong lúc chờ, ứng dụng yêu cầu xem lại danh sách. Nếu mất phản hồi, kiểm tra **Nhật ký** trước khi quyết định thao tác tiếp. Người này vẫn có thể đăng nhập lại. Khi nhân viên nghỉ việc, cần gỡ quyền trong từng nhóm liên quan và phối hợp với quản trị viên định danh của tổ chức.

@@ -49,7 +49,7 @@ import {
   recoveryState,
   revokeRecovery,
 } from "./accountRecovery.js";
-import { sessions, revokeSession } from "./sessions.js";
+import { memberSessionGuards, sessions, revokeSession } from "./sessions.js";
 import {
   cancelPairAuthority,
   cosign,
@@ -147,6 +147,23 @@ function membershipRole(value: unknown): string {
   if (value !== "member" && value !== "reviewer" && value !== "viewer")
     return fail("INVALID_INPUT");
   return value;
+}
+function memberTarget(db: DatabaseSync, id: unknown) {
+  if (
+    typeof id !== "string" ||
+    !id ||
+    id.length > 100 ||
+    id.trim() !== id ||
+    /[\p{Cc}\p{Cf}]/u.test(id)
+  )
+    return fail("INVALID_INPUT");
+  const target = db
+    .prepare(
+      "SELECT id,name,role FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
+    )
+    .get(id) as Actor | undefined;
+  if (!target) return fail("FORBIDDEN");
+  return target;
 }
 function field(x: unknown) {
   if (
@@ -412,6 +429,7 @@ function view(
   if (admin) {
     projectSopQueue(db, data, rules);
     Object.assign(data, memberAccess(db, data));
+    data.memberSessionGuards = memberSessionGuards(db, code, sid);
     if (rules && data.sopPlan)
       data.sopPlan.preview = planPreview(db, data, sid);
   }
@@ -948,6 +966,42 @@ export async function execute(
           log(db, user.name, a, String(removed));
         return { body: { ok: true, workspace: view(db, user, code, cookie) } };
       }
+      if (a === "revokeMemberSessions") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        const allowed = [
+          "action",
+          "actorId",
+          "sessionTag",
+          "id",
+          "expectedRole",
+          "expectedSessions",
+        ];
+        if (Object.keys(input).some((key) => !allowed.includes(key)))
+          return fail("INVALID_INPUT");
+        const { expectedRole, expectedSessions } = input;
+        const target = memberTarget(db, input.id);
+        if (expectedRole === undefined || expectedSessions === undefined)
+          return fail("STALE_VERSION");
+        if (
+          typeof expectedSessions !== "string" ||
+          !/^[a-f0-9]{64}$/.test(expectedSessions)
+        )
+          return fail("INVALID_INPUT");
+        const asOf = Date.now();
+        if (
+          membershipRole(expectedRole) !== target.role ||
+          memberSessionGuards(db, code, cookie, asOf)[target.id] !== expectedSessions
+        )
+          return fail("STALE_VERSION");
+        const removed = db
+          .prepare("DELETE FROM sessions WHERE uid=? AND expiry>?")
+          .run(target.id, asOf);
+        // Expired rows must not revive on clock rollback or count as sign-outs.
+        db.prepare("DELETE FROM sessions WHERE uid=?").run(target.id);
+        clearPending(db, target.id);
+        if (removed.changes) log(db, user.name, a, target.id);
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
       if (a === "revokeSession" || a === "revokeOthers") {
         let removed = true;
         if (a === "revokeSession")
@@ -1301,21 +1355,9 @@ export async function execute(
             fail("RATE_LIMITED");
           log(db, user.name, "analyze", "sample");
         } else {
-          const { id, expectedRole, expectedAccess } = input;
-          if (
-            typeof id !== "string" ||
-            !id ||
-            id.length > 100 ||
-            id.trim() !== id ||
-            /[\p{Cc}\p{Cf}]/u.test(id)
-          )
-            return fail("INVALID_INPUT");
-          const target = db
-            .prepare(
-              "SELECT name,role FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
-            )
-            .get(id);
-          if (!target) return fail("FORBIDDEN");
+          const { expectedRole, expectedAccess } = input;
+          const target = memberTarget(db, input.id);
+          const { id } = target;
           const role = a === "setRole" ? membershipRole(input.role) : "";
           if (expectedRole === undefined || expectedAccess === undefined)
             return fail("STALE_VERSION");
@@ -1455,6 +1497,7 @@ export async function execute(
       "revokeOthers",
       "revokeInvites",
       "revokeSession",
+      "revokeMemberSessions",
       "cancelNomination",
       "declineNomination",
       "unlink",
