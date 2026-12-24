@@ -362,3 +362,7 @@ Chạy tests/authority.test.ts và e2e/authority.spec.ts. Kiểm tra quyền xem
 ## T4 · Ca duyệt theo từng phương án SOP
 
 Kiểm tra authority.test.ts, scheduleSlot.test.ts và authority.spec.ts. Thử quyền hết đúng cuối ca và sớm hơn 1 ms, hai lịch không giao nhau, người chính tạm dừng, người bổ sung chưa khai báo, lịch bị chiếm ở dự án khác, giờ từ chối, ca đang diễn ra và điều kiện chặn. Đối chiếu mỗi thanh với tổng phiếu, lọc theo kết quả sau và kiểm tra không phát sinh lịch mới.
+
+## T4 · Lịch toàn nhóm
+
+Chạy planSop.test.ts, simulateSop.test.ts và authority.spec.ts. So 80 bộ nhỏ với thuật toán vét cạn, đảo thứ tự đầu vào, kiểm tra giới hạn tìm kiếm và lưu ứng viên, lịch ghim, không xếp trùng, quyền chủ nhóm, dữ liệu cũ, nội dung tệp SQLite trước và sau yêu cầu. Trên giao diện thử thay đổi ngưỡng, chuyển bộ lọc, kiểm tra phiếu thiếu số tiền và hai dự án dùng chung một cặp người.

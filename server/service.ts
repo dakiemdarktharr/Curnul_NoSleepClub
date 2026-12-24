@@ -57,7 +57,7 @@ import {
   setAmount,
   setDependency,
 } from "./scope.js";
-import { dependencyView } from "./dependencies.js";
+import { dependencyView, staleApprovals } from "./dependencies.js";
 import { advanceAccess, memberAccess } from "./memberAccess.js";
 import { issueStatus, checkStatus } from "./statusPass.js";
 import {
@@ -81,6 +81,7 @@ import {
 } from "./nominations.js";
 import { intake, inbox } from "./intake.js";
 import {
+  blockedHolds,
   reservations,
   replySlot,
   slotReplies,
@@ -115,7 +116,12 @@ import {
 } from "./evaluation.js";
 import { analyzeVnptCase, analyzeVnptSample, vnptConfigured } from "./vnpt.js";
 import type { Actor } from "../shared/work.js";
-import type { ResponseData, WorkspaceData } from "../shared/session.js";
+import type {
+  ResponseData,
+  SopRule,
+  SopRules,
+  WorkspaceData,
+} from "../shared/session.js";
 
 type Result = { body: ResponseData; cookie?: string };
 const random = (n = 24) => randomBytes(n).toString("hex");
@@ -265,11 +271,41 @@ function repairSchedule(db: DatabaseSync) {
   const reopened = reopenDependencies(db);
   return finish() || reopened;
 }
+function simulationRules(input: Record<string, unknown>): SopRules {
+  const fields = ["action", "actorId", "sessionTag", "before", "after"];
+  if (
+    Object.keys(input).length !== fields.length ||
+    !fields.every((k) => Object.hasOwn(input, k))
+  )
+    return fail("INVALID_INPUT");
+  function rule(raw: unknown): SopRule {
+    if (
+      !raw ||
+      typeof raw !== "object" ||
+      Array.isArray(raw) ||
+      Object.keys(raw).length !== 2 ||
+      !Object.hasOwn(raw, "op") ||
+      !Object.hasOwn(raw, "value")
+    )
+      return fail("INVALID_INPUT");
+    const { op, value } = raw as Record<string, unknown>;
+    if (
+      (op !== "≥" && op !== ">") ||
+      typeof value !== "number" ||
+      !Number.isSafeInteger(value) ||
+      value <= 0
+    )
+      return fail("INVALID_INPUT");
+    return { op, value };
+  }
+  return { before: rule(input.before), after: rule(input.after) };
+}
 function view(
   db: DatabaseSync,
   actor: Actor,
   code: string,
   sid: string,
+  rules?: SopRules,
 ): WorkspaceData {
   const admin = actor.role === "owner";
   const roster = admin ? federatedRoster(db, code) : undefined;
@@ -342,7 +378,7 @@ function view(
     ...visible,
   };
   if (admin) {
-    projectSopQueue(db, data);
+    projectSopQueue(db, data, rules);
     Object.assign(data, memberAccess(db, data));
   }
   return data;
@@ -543,6 +579,17 @@ export async function execute(
         return fail("UNAUTHORIZED");
       }
       if (a !== "state") checkBinding(user, cookie, input);
+      if (a === "simulateSop") {
+        if (user.role !== "owner") return fail("FORBIDDEN");
+        const rules = simulationRules(input);
+        // Simulations never write. Refresh through state if a legacy snapshot
+        // first needs a dependency repair to make its bookings trustworthy.
+        if (staleApprovals(db).size || blockedHolds(db).length)
+          return fail("STALE_VERSION");
+        return {
+          body: { ok: true, workspace: view(db, user, code, cookie, rules) },
+        };
+      }
       // Reconcile older approvals before any authenticated projection, status
       // check or export. Clean workspaces remain read-only on state requests.
       const repaired = repairSchedule(db);

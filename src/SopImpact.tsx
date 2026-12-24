@@ -14,6 +14,20 @@ function required(amount: number | null, rule: Rule) {
     ? 2
     : 1;
 }
+export function useSopExpiry(deadline: number, clockOffset: number) {
+  const [tick, update] = useState(0);
+  const stale = Date.now() + clockOffset >= deadline;
+  useEffect(() => {
+    const ms = deadline - Date.now() - clockOffset;
+    if (!Number.isFinite(ms) || stale) return;
+    const timer = window.setTimeout(
+      () => update((n) => n + 1),
+      Math.min(ms + 1, 2_000_000_000),
+    );
+    return () => window.clearTimeout(timer);
+  }, [deadline, clockOffset, tick, stale]);
+  return stale;
+}
 export function SopImpact({
   queue,
   authorities,
@@ -36,17 +50,7 @@ export function SopImpact({
     const end = effectiveEnd(a, now);
     return end > now ? Math.min(min, end) : min;
   }, refreshAt ?? Infinity);
-  const [tick, update] = useState(0);
-  const stale = Date.now() + clockOffset >= deadline;
-  useEffect(() => {
-    const ms = deadline - Date.now() - clockOffset;
-    if (!Number.isFinite(ms) || stale) return;
-    const timer = window.setTimeout(
-      () => update((n) => n + 1),
-      Math.min(ms + 1, 2_000_000_000),
-    );
-    return () => window.clearTimeout(timer);
-  }, [deadline, clockOffset, tick, stale]);
+  const stale = useSopExpiry(deadline, clockOffset);
   const [before, setBefore] = useState({ op: "≥", value: "50000000" });
   const [after, setAfter] = useState({ op: ">", value: "50000000" });
   const [calendar, showCalendar] = useState(false);

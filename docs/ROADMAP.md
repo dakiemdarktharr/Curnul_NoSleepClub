@@ -228,4 +228,8 @@ T4 đã có mô phỏng hai ngưỡng VND trên phiếu giả lập đang chờ.
 
 ## T4 · Ca duyệt theo từng phương án SOP
 
-Đã mô phỏng giờ sớm nhất cho một hoặc hai người theo từng phiếu, có tính lịch và điều kiện chặn. Cần kiểm chứng khả năng xếp nhiều phiếu cùng lúc và ảnh hưởng tới thời gian chờ thực tế trước khi đưa ra cam kết.
+Đã mô phỏng giờ sớm nhất cho một hoặc hai người theo từng phiếu, có tính lịch và điều kiện chặn. Xem mô phỏng liên dự án bên dưới để đánh giá nhiều phiếu cùng lúc.
+
+## T4 · Lịch toàn nhóm
+
+Đã có mô phỏng lịch chung liên dự án. Bước nghiệm thu tiếp theo cần so với lịch do điều phối viên lập, đo phiếu xếp được và độ trễ trên cùng tập ca. Mô phỏng chưa tạo đặt chỗ chung hay yêu cầu hai người ký duyệt. Chưa kết luận mức tiết kiệm thời gian thực tế.

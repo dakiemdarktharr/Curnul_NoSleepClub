@@ -3,6 +3,7 @@ import { PrivacyWarning } from "./Privacy";
 import { useId, useState } from "react";
 import type { WorkspaceData } from "../shared/session";
 import type { Actor } from "../shared/work";
+import { TeamSop } from "./TeamSop";
 import { SopImpact } from "./SopImpact";
 import { ReviewLimits } from "./ReviewLimits";
 
@@ -322,6 +323,16 @@ export default function Projects({
           <small className="ws-hint">{warning}</small>
         )}
       </section>
+      {data.projects.some((p) => p.sopQueue?.length) && (
+        <TeamSop
+          data={data}
+          vi={vi}
+          busy={busy}
+          send={send}
+          clockOffset={clockOffset}
+          now={now}
+        />
+      )}
       {data.projects.map((project) => (
         <article key={project.id} className="panel ws-box ws-stack ws-project">
           <div className="ws-row">

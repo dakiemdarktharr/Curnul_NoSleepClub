@@ -235,3 +235,9 @@ projectSopQueue dùng quyền theo dự án, trạng thái tài khoản, hạn m
 ## T4 · Ca duyệt theo từng phương án SOP
 
 Thẻ Lịch duyệt xét ca 30 phút trong 14 ngày tới. Giờ bắt đầu hiển thị theo UTC+7. Máy chủ lập chỉ mục lịch đã khai báo trong 24 giờ qua, lịch đã giữ và giờ đã từ chối. Người được phân công phải có mặt, kể cả khi có hai người khác cùng rảnh. Mọi người phải có quyền đến hết ca. Mỗi phiếu được mô phỏng độc lập nên hai kết quả có thể dùng chung một người.
+
+## T4 · Lịch toàn nhóm
+
+Mỗi phương án dùng một lịch riêng. Một người chỉ nhận một phiếu trong cùng ca 30 phút trên mọi dự án có hạn mức. Máy chủ tách các nhóm phiếu không dùng chung người và giờ, xếp thử các phiếu ít lựa chọn trước, rồi tìm phương án xếp được nhiều phiếu nhất. Khi bằng số phiếu, ưu tiên tổng giờ bắt đầu sớm hơn. Không dùng số lượt duyệt để đánh giá nhân viên.
+
+Với N phiếu, N−1 phiếu khác chỉ có thể chiếm N−1 thời điểm. Giữ N thời điểm khả thi sớm nhất cho mỗi loại nhu cầu một hoặc hai người là đủ. Khi chia mức 120.000 cặp người và giờ cho các phiếu, luôn giữ cơ hội đầu cho cả hai loại dù vượt phần được chia. Nếu phải loại thêm giờ, chỉ phương án cần số người tương ứng trên phiếu bị ảnh hưởng mới mất chứng nhận tối ưu. Mỗi lần giải còn có giới hạn 60.000 bước tìm kiếm và 256 phiếu mỗi nhóm khi cần đệ quy. Khi chạm giới hạn, chỉ hiển thị phương án khả thi đã tìm được.

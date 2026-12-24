@@ -31,7 +31,14 @@ export type Dependency = {
   requires?: string[];
   cycle?: string[];
 };
+export type SopRule = { value: number; op: "≥" | ">" };
+export type SopRules = { before: SopRule; after: SopRule };
+export type SopPlanResult = {
+  complete: boolean;
+  assignments: { id: string; start: number; reviewers: string[] }[];
+};
 export interface WorkspaceData extends WorkSnapshot {
+  sopPlan?: { rules: SopRules; before: SopPlanResult; after: SopPlanResult };
   dependencies?: Dependency[];
   pilot: { locked: boolean; revision: number };
   pilotReview?: {

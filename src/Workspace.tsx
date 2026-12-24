@@ -856,7 +856,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             encodeURIComponent(JSON.stringify(result.credential, null, 2));
           link.click();
         }
-        if (action !== "state" && !next?.trial?.stopped)
+        if (action !== "state" && action !== "simulateSop" && !next?.trial?.stopped)
           setFeedback(backupLogin ? "backupLogin" : action);
         return true;
       } catch {

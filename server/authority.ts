@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite'
-import type { WorkspaceData } from '../shared/session.js'
+import type { SopRule, SopRules, WorkspaceData } from '../shared/session.js'
+import { planSop, retainSopWindows, type SopTicket } from './planSop.js'
 import { sopScheduler, type ScheduleInput } from './sopSchedule.js'
 import type { Actor, Item, WorkRole } from '../shared/work.js'
 
@@ -245,20 +246,64 @@ export function projectSopQueue(
   db: DatabaseSync,
   data: Pick<
     WorkspaceData,
-    'actor' | 'members' | 'projects' | 'items' | 'suspendedReviewerIds'
+    | 'actor'
+    | 'members'
+    | 'projects'
+    | 'items'
+    | 'suspendedReviewerIds'
+    | 'sopPlan'
   > &
     ScheduleInput,
+  rules?: SopRules,
 ) {
   if (data.actor.role !== 'owner') return
+  const tickets: {
+    amount: number
+    ticket: Omit<SopTicket, 'demand'>
+    truncated: Record<1 | 2, boolean>
+  }[] = []
+  const solve = (rule: SopRule) => {
+    let limited = false
+    const result = planSop(
+      tickets.map(({ amount, ticket, truncated }): SopTicket => {
+        const demand = (
+          rule.op === '≥' ? amount >= rule.value : amount > rule.value
+        )
+          ? 2
+          : 1
+        limited ||= truncated[demand]
+        return { ...ticket, demand }
+      }),
+    )
+    if (limited) result.complete = false
+    return result
+  }
+  function publish() {
+    if (rules)
+      data.sopPlan = {
+        rules,
+        before: solve(rules.before),
+        after: solve(rules.after),
+      }
+  }
   const controlled = new Map(
     data.projects.filter((p) => p.controlled).map((p) => [p.id, p]),
   )
-  if (!controlled.size) return
+  if (!controlled.size) return publish()
   for (const project of controlled.values()) {
     project.sopQueue = []
     delete project.sopRefreshAt
   }
   const now = Date.now()
+  const ticketCount = rules
+    ? data.items.filter(
+        (i) =>
+          i.state === 'pending' &&
+          i.projectId &&
+          controlled.has(i.projectId) &&
+          i.amount,
+      ).length
+    : 0
   const schedule = sopScheduler(data, now)
   const active = new Set(data.members.map((m) => m.id))
   const suspended = new Set(data.suspendedReviewerIds)
@@ -313,11 +358,25 @@ export function projectSopQueue(
           eligible.set(uid, grant.deadline)
       }
     }
+    const windows: SopTicket['windows'] | undefined = rules ? [] : undefined
     project.sopQueue.push({
       id,
       amount,
       eligible: eligible.size,
-      schedule: schedule(project, item, eligible),
+      schedule: schedule(project, item, eligible, windows),
     })
+    if (windows) {
+      const reduced = retainSopWindows(windows, ticketCount)
+      tickets.push({
+        truncated: reduced.truncated,
+        amount,
+        ticket: {
+          id,
+          ...(item.assignedReviewer && { primary: item.assignedReviewer }),
+          windows: reduced.kept,
+        },
+      })
+    }
   }
+  publish()
 }

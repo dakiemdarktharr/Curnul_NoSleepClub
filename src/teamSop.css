@@ -1,0 +1,87 @@
+.ws .team-sop {
+  border: 1px solid #445350;
+}
+.ws .team-sop summary {
+  font-size: 16px;
+  padding: 20px;
+  color: #f5ecca;
+}
+.team-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.team-totals > div {
+  display: grid;
+  grid-template-rows: 1fr auto auto 1fr;
+  gap: 10px;
+  align-items: center;
+  background: #d4c5fc;
+  color: #191e26;
+  padding: 16px;
+  border-radius: 22px 22px 22px 2px;
+}
+.team-totals > div + div {
+  background: #b0efc6;
+}
+.team-totals b {
+  font-size: clamp(32px, 8cqw, 76px);
+  letter-spacing: -0.06em;
+  font-weight: 500;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+.team-totals b span {
+  font-size: 0.58em;
+}
+.team-meter {
+  height: 14px;
+  background: #19242925;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.team-meter i {
+  display: block;
+  background: repeating-linear-gradient(
+    115deg,
+    #172526 0 6px,
+    transparent 6px 8px
+  );
+  height: 100%;
+}
+.team-totals > div > span {
+  font-size: 13px;
+}
+.ws .team-sop .sop-head button[aria-pressed="true"],
+.ws .team-sop .sop-head button:not([aria-pressed]) {
+  background: #fcb285;
+  color: #122325;
+  border-color: transparent;
+  font-weight: 650;
+}
+.ws .team-sop .sop-head button:disabled {
+  opacity: 0.65;
+}
+.team-sop td span {
+  display: block;
+  margin-top: 4px;
+}
+.team-sop td time {
+  color: #b0efc6;
+  font-weight: 700;
+}
+.team-sop th:first-child {
+  width: 34%;
+}
+@container (max-width:490px) {
+  .team-totals > div {
+    padding: 10px;
+  }
+  .team-totals {
+    gap: 4px;
+  }
+  .team-sop td,
+  .team-sop th {
+    font-size: 12px;
+  }
+}

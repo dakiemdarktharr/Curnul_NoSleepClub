@@ -237,3 +237,7 @@ Khi thấy cảnh báo cài đặt khôi phục thay đổi, kiểm tra trạng 
 ## T4 · Ca duyệt theo từng phương án SOP
 
 Chọn Lịch duyệt trong Mô phỏng SOP. Cho hai người đủ hạn mức khai báo hai ca khác nhau và một ca chung. Phiếu đúng 50 triệu có thể bắt đầu sớm hơn khi đổi từ ≥ sang >. Bấm chú giải để lọc theo phương án sau. Khi số liệu hết hiệu lực, chọn Tải lại.
+
+## T4 · Lịch toàn nhóm
+
+Chọn Dự án → Lịch toàn nhóm → Mô phỏng lịch nhóm. Tạo hai dự án có hạn mức dùng chung hai người duyệt với lịch rảnh lệch nhau. Thử phiếu 50 triệu và 65 triệu ở hai dự án. So sánh ≥ và > tại 50 triệu. Bấm Thay đổi để lọc phiếu đổi người, giờ hoặc khả năng xếp. Tải lại lịch sau khi có thay đổi ở thiết bị khác. Phần Mô phỏng SOP trong từng dự án vẫn hữu ích để xem ca sớm nhất nếu chỉ xét một phiếu.

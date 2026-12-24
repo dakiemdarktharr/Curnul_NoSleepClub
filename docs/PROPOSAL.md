@@ -10,7 +10,7 @@ Trưởng vận hành ngân hàng quản lý thay đổi, kiểm soát viên rà
 1. Nhóm tạo dự án, nhiệm vụ và phiên bản. Trước khi gửi bất cứ nội dung nào ra dịch vụ ngoài, áp chính sách dữ liệu của tổ chức. Bản so sánh dẫn đúng đoạn và đưa ra ví dụ giao dịch chịu tác động.
 2. Gắn sự kiện vào mã nghiệm thu. Nếu thiếu mã, chủ việc xác nhận liên kết đề xuất. Mỗi kết quả giữ nhiều vai trò. Cho đề cử người bị bỏ sót và chuyển duyệt độc lập nếu xung đột.
 3. Sau nghiệm thu, gửi phiếu riêng để nhân viên xác nhận, từ chối hoặc hỏi lại. Từ chối gắn tên không xóa nhật ký nghiệp vụ. Tách xác minh vai trò, hiệu quả, quyền xuất và quyết định chia sẻ.
-4. Lịch riêng 2D/3D đếm mỗi kết quả một lần theo ngày, tháng và năm giờ Việt Nam. Biểu đồ 7, 30 hoặc 90 ngày tính mỗi phiếu được phép xem theo lần cập nhật cuối. Trưởng ca thử thiếu người. Chủ nhóm so giờ duyệt từng phiếu khi đổi ngưỡng SOP. Chủ nhóm xem vòng phụ thuộc và duyệt lại phiếu bị ảnh hưởng. Sau khi rời nhóm, có thể tách ngoại tuyến từng mục đã ký riêng. Với phiếu đã chia sẻ, tác giả có thể cấp thẻ 7 ngày để người có quyền xem tra cứu. Chưa xác thực danh tính hay nơi làm việc.
+4. Lịch riêng 2D/3D đếm mỗi kết quả một lần theo ngày, tháng và năm giờ Việt Nam. Biểu đồ 7, 30 hoặc 90 ngày tính mỗi phiếu được phép xem theo lần cập nhật cuối. Trưởng ca thử thiếu người. Chủ nhóm đổi ngưỡng SOP để so lịch duyệt liên dự án, tránh trùng ca. Chủ nhóm xem vòng phụ thuộc và duyệt lại phiếu bị ảnh hưởng. Sau khi rời nhóm, có thể tách ngoại tuyến từng mục đã ký riêng. Với phiếu đã chia sẻ, tác giả có thể cấp thẻ 7 ngày để người có quyền xem tra cứu. Chưa xác thực danh tính hay nơi làm việc.
 
 ## VI 02 · MVP và cách đánh giá
 ### Kiến trúc dự kiến
@@ -43,7 +43,7 @@ Operations leads manage revisions, controllers check exceptions and employees ne
 1. A team creates a project, tasks and versions. Apply the organization’s data policy before any external processing. Show the relevant clauses and an affected example.
 2. Link events to an accepted outcome. If an ID is missing, ask the owner to confirm the proposed link. Record each role, invite missing contributors and route conflicts to an independent reviewer.
 3. Send employees a private request to confirm, decline or ask for clarification. Declining attribution retains the operational record. Separate role verification, impact verification, export authorization and personal publication.
-4. Private 2D/3D calendars count outcomes once per day, month and year in Vietnam time. Charts group visible records by latest update over 7, 30 or 90 days. Leads simulate absences. Owners compare per-ticket slots across SOP thresholds. Teams trace cycles and recheck affected approvals. Individually signed entries can be saved offline after leaving. Authors may issue a 7-day pass for authorized viewers to check sharing. Identity and employment remain unverified.
+4. Private 2D/3D calendars count outcomes once per day, month and year in Vietnam time. Charts group visible records by latest update over 7, 30 or 90 days. Leads simulate absences. Owners compare SOP thresholds across projects without double-booking reviewers. Teams trace cycles and recheck affected approvals. Individually signed entries can be saved offline after leaving. Authors may issue a 7-day pass for authorized viewers to check sharing. Identity and employment remain unverified.
 
 ## EN 02 · MVP and evaluation
 ### Proposed architecture

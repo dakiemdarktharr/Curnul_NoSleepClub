@@ -451,3 +451,7 @@ Máy chủ chỉ trả projects[].sopQueue cho chủ nhóm trong dự án có h�
 ## T4 · Ca duyệt theo từng phương án SOP
 
 Với số tiền hợp lệ, schedule trả single và pair là giờ bắt đầu sớm nhất theo mili giây UTC cho một người và hai người khác nhau cùng ca. Giá trị null cần đọc cùng số người đủ quyền, trạng thái chặn, số lịch chưa rõ và tình trạng người đã phân công. Lịch thủ công, cũ hoặc thiếu chưa xác nhận ai rảnh. Danh sách rỗng còn mới là tạm dừng. Giữ chỗ hiện có cố định người và giờ, kể cả khi không còn lịch khai báo khớp. sopRefreshAt chặn hiển thị khi dữ liệu đến hạn. Không ghi lịch hoặc gửi thông báo.
+
+## T4 · Lịch toàn nhóm
+
+simulateSop chỉ dành cho phiên chủ nhóm. Gửi before và after gồm op là ≥ hoặc > và value là số nguyên dương VND nằm trong miền an toàn. Máy chủ tự lấy tất cả phiếu đang chờ ở dự án có hạn mức. Không nhận danh sách ứng viên từ trình duyệt. workspace.sopPlan trả hai phương án, quy tắc đã kiểm tra và cờ complete riêng. Phiếu thiếu số tiền không vào mẫu số. Không ghi quyết định hoặc giữ chỗ. Nếu cần sửa trạng thái phụ thuộc cũ, yêu cầu tải lại. Kết quả hết hiệu lực theo mốc cập nhật sớm nhất của các dự án tham gia.

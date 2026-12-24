@@ -6,6 +6,7 @@ import {
 } from '../shared/availability.js'
 import type { WorkspaceData } from '../shared/session.js'
 import type { Item } from '../shared/work.js'
+import type { SopTicket } from './planSop.js'
 
 export type ScheduleInput = Partial<
   Pick<
@@ -50,6 +51,7 @@ export function sopScheduler(data: ScheduleInput, now: number) {
     project: Project,
     item: Item,
     eligible: ReadonlyMap<string, number>,
+    windows?: SopTicket['windows'],
   ) => {
     function refresh(at: number) {
       if (
@@ -65,6 +67,7 @@ export function sopScheduler(data: ScheduleInput, now: number) {
     const blockedByDependency = blocked.has(item.id)
     if (hold) refresh(hold.start > now ? hold.start : hold.start + slotMs)
     const counts = new Map<number, number>()
+    const candidates = windows && new Map<number, string[]>()
     const primaryStarts = new Set<number>()
     let unknown = 0
     for (const [uid, deadline] of eligible) {
@@ -87,12 +90,19 @@ export function sopScheduler(data: ScheduleInput, now: number) {
         // separately so two alternatives can never substitute for it.
         if (uid === primary) primaryStarts.add(start)
         counts.set(start, (counts.get(start) ?? 0) + 1)
+        if (candidates) {
+          const reviewers = candidates.get(start) ?? []
+          reviewers.push(uid)
+          candidates.set(start, reviewers)
+        }
       }
     }
     let single: number | null = null
     let pair: number | null = null
     for (const [start, count] of counts) {
       if (primary && !primaryStarts.has(start)) continue
+      if (windows && candidates)
+        windows.push({ start, reviewers: candidates.get(start)! })
       if (single === null || start < single) single = start
       if (count >= 2 && (pair === null || start < pair)) pair = start
     }
