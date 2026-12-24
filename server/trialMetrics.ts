@@ -2,7 +2,7 @@ import { cases } from './cases.js'
 import type { Label } from '../shared/assessment.js'
 import type { TrialMethod, TrialScore } from '../shared/trials.js'
 
-type Observation = {
+export type Observation = {
   id: string
   method: TrialMethod
   label: Label
@@ -57,6 +57,8 @@ export function trialScores(
   for (const row of rows) {
     const key = row.id + '/' + row.method
     if (
+      typeof row.id !== 'string' ||
+      !methods.includes(row.method) ||
       keyed.has(key) ||
       !duration(row.elapsedMs) ||
       (row.queueMs === null) !== (rows[0].queueMs === null) ||

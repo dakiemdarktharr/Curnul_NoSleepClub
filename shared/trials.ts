@@ -76,7 +76,21 @@ export type AutomationRow = {
   unsafe: number
   matrix: number[][]
 }
+export const trialThresholds = { detection: 90, citation: 95, time: 25 } as const
+export type TargetMetric = {
+  met: boolean | null
+  changedOnOmission: number
+  unknownOnOmission: number
+}
+export type TrialTarget = {
+  method: 'text' | 'rules'
+  total: number
+  detection: TargetMetric
+  citation: TargetMetric
+  time: TargetMetric
+}
 export type TrialReport = {
+  targets?: TrialTarget[]
   automation?: AutomationRow[]
   evaluation?: {
     timing?: EvaluationTiming[]

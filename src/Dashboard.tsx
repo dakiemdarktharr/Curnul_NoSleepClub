@@ -168,7 +168,8 @@ export function Volume({ rows, vi }: Props) {
   const [monthly, setMonthly] = useState(false);
   const [hover, show] = useState(-1);
   const [pinned, pin] = useState(-1);
-  const current = hover < 0 ? pinned : hover;
+  const [focused, focusBar] = useState(-1);
+  const current = hover >= 0 ? hover : focused >= 0 ? focused : pinned;
   const series = Array.from({ length: monthly ? 12 : 53 }, () =>
     streams.map(() => 0),
   );
@@ -206,6 +207,7 @@ export function Volume({ rows, vi }: Props) {
               aria-pressed={monthly === m}
               onClick={() => {
                 show(-1);
+                focusBar(-1);
                 pin(-1);
                 setMonthly(m);
               }}
@@ -250,9 +252,14 @@ export function Volume({ rows, vi }: Props) {
             aria-label={range(i) + " · " + sum(ns)}
             aria-pressed={i === pinned}
             onClick={() => pin(pinned === i ? -1 : i)}
-            onFocus={() => show(i)}
-            onBlur={() => show(-1)}
-            onMouseEnter={() => show(i)}
+            onFocus={() => {
+              show(-1);
+              focusBar(i);
+            }}
+            onBlur={() => focusBar(-1)}
+            // Scrolling a focused bar into view can move a different bar
+            // under a stationary pointer. Only actual motion takes over.
+            onMouseMove={() => show(i)}
             onMouseLeave={() => show(-1)}
             tabIndex={i === (pinned < 0 ? 0 : pinned) ? 0 : -1}
             onKeyDown={(e) => {

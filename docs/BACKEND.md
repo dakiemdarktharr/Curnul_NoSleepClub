@@ -435,3 +435,7 @@ Máy chủ chỉ trả tổng hợp automation cho chủ tổ chức khi hoàn t
 ## Mốc 3 · Đối chiếu từng mã nguồn
 
 Chỉ chủ nhóm nhận feedSync.rows cho lần pullFeeds thành công gần nhất. Mỗi dòng có source, id, version, withdrawn, outcome, storedVersion và storedWithdrawn. Hai trường cuối phản ánh thời điểm nhập. Khi nhận bản cũ, trạng thái rút ở nguồn có thể khác bản lưu. Không cộng số đã rút như kết quả thứ năm vì đây là thuộc tính của phiên bản. Nếu chi tiết thiếu hoặc sai, không suy ra từng dòng từ bảng tổng.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+trial.targets chỉ trả tổng hợp cho chủ nhóm sau đủ 90 quyết định hợp lệ, không trả khi đã dừng. Mỗi phương pháp hỗ trợ có detection, citation và time. Trường met nhận true, false hoặc null khi thiếu dữ liệu. changedOnOmission đếm số lượt đổi trạng thái, kể cả chuyển sang hoặc từ null. unknownOnOmission đếm mọi lượt cho kết quả null. Không trả mã hồ sơ hoặc nhãn gốc.

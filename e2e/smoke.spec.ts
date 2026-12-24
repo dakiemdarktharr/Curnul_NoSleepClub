@@ -283,7 +283,15 @@ test('Dashboard reconciles visible chart totals and lets readers inspect time, g
   await bars.first().focus()
   await page.keyboard.press('ArrowRight')
   await expect(bars.nth(1)).toBeFocused()
-  await expect(charts.locator('.volume-plot output')).toContainText('Feb')
+  const tooltip = charts.locator('.volume-plot output')
+  await expect(tooltip).toContainText('Feb')
+  // Focus scroll can dispatch mouseover without user pointer motion.
+  await bars.last().dispatchEvent('mouseover')
+  await expect(tooltip).toContainText('Feb')
+  await bars.last().hover()
+  await expect(tooltip).toContainText('Dec')
+  await page.mouse.move(0, 0)
+  await expect(tooltip).toContainText('Feb')
   await expect(charts.locator('.recent-table tbody tr')).toHaveCount(5)
   for (const width of [1440, 1024, 768, 375, 320]) {
     await page.setViewportSize({ width, height: 780 })

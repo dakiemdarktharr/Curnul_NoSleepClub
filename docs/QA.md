@@ -342,3 +342,7 @@ Bài smoke kiểm tra tổng luồng, từng ô hàng đầu, lọc thành viên
 ## Mốc 3 · Đối chiếu từng mã nguồn
 
 Chạy tests/feedSync.test.ts và e2e/feeds.spec.ts. So sánh từng mã trước và sau phát lại với tổng bốn nhóm. Kiểm tra lọc rỗng, bỏ lọc, tải lại, bản 4 đủ 48 mã, lỗi trang cuối giữ nguyên lần lấy trước và nhập JSON sau đó không sửa kết quả cũ. Kiểm tra quyền khi đổi vai trò, khôi phục và bản dữ liệu cũ chưa có chi tiết.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+Chạy tests/pairedTrial.test.ts, tests/trials.test.ts và e2e/trials.spec.ts. Kiểm tra mẫu đảo thứ tự, đúng sát ngưỡng, chênh nửa mili giây, thiếu hàng đợi, trung vị thủ công bằng 0 và trường hợp chỉ có một ca thay đổi. Đổi vai trò, bộ dữ liệu và dừng lô để kiểm tra bảng chỉ hiện cho chủ nhóm ở bộ đánh giá khi đủ điều kiện.

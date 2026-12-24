@@ -81,3 +81,7 @@ Chỉ chủ nhóm xem số đo và nhập tổng phí khi đủ 30 lượt đã 
 ## Đối chiếu kết quả theo hồ sơ
 
 Bảng đối chiếu dùng chung 30 hồ sơ giả lập đã khóa nhãn. So văn bản và luật chạy độc lập. Chỉ thêm VNPT và phương án đồng thuận với luật khi hoàn tất cả lô với cấu hình khớp. Mô phỏng kiểm tra cách tính. Chưa có hợp đồng API của đội hay kết quả đo chất lượng dịch vụ thật.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+Ngưỡng 90%, 95% và 25% trong bảng duyệt có hỗ trợ áp dụng cho quyết định cuối của con người dùng so văn bản hoặc luật. Kết quả tự động có bảng riêng. Không quy thời gian người duyệt cho bot. Thử bỏ từng ca chỉ cho thấy mức phụ thuộc vào mẫu hiện tại, không ước lượng độ tin cậy trên dữ liệu mới.

@@ -303,6 +303,40 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     const sendCase = btn(sibling, 'Send next synthetic case · 1/min')
     await expect(sendCase).toHaveCount(0)
     const simulated = await owner('trialState')
+    const targets = sibling.locator('.trial-targets')
+    await expect(mobile.locator('.trial-targets')).toHaveCount(0)
+    await expect(targets).toBeVisible()
+    await targets.locator('summary').click()
+    expect(simulated.trial!.targets).toHaveLength(2)
+    for (const target of simulated.trial!.targets!) {
+      const choice = targets.getByRole('button', {
+        name: target.method === 'text' ? 'Text' : 'Rules',
+        exact: true,
+      })
+      await choice.press('Enter')
+      await expect(choice).toHaveAttribute('aria-pressed', 'true')
+      const score = simulated.trial!.scores.find(
+        (r) => r.method === target.method && r.split === 'evaluation',
+      )!
+      await expect(
+        targets.locator('[data-target=detection] strong'),
+      ).toHaveText(score.detected + '/' + score.important)
+      await expect(targets.locator('[data-target=citation] strong')).toHaveText(
+        '20/20',
+      )
+      const metrics = [target.detection, target.citation, target.time]
+      await expect(targets.locator('article b')).toHaveText(
+        metrics.map((m) =>
+          m.met === null ? 'Unknown' : m.met ? 'Met' : 'Below target',
+        ),
+      )
+      await expect(targets.locator('td')).toHaveText(
+        metrics.flatMap((m) => [
+          m.changedOnOmission + '/20',
+          m.unknownOnOmission + '/20',
+        ]),
+      )
+    }
     const chart = sibling.locator('.auto-compare')
     await expect(mobile.locator('.auto-compare')).toHaveCount(0)
     await expect(chart.locator('[data-auto]')).toHaveCount(2)
@@ -430,6 +464,13 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     for (const width of [320, 375, 1220]) {
       await sibling.setViewportSize({ width, height: 850 })
       expect(
+        await targets.evaluate(
+          (el) =>
+            el.scrollWidth <= el.clientWidth &&
+            el.getBoundingClientRect().right <= innerWidth,
+        ),
+      ).toBe(true)
+      expect(
         await chart.evaluate(
           (el) =>
             el.scrollWidth <= el.clientWidth &&
@@ -474,6 +515,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       true,
     )
     await btn(sibling, 'Development cases').click()
+    await expect(targets).toHaveCount(0)
     for (const row of complete.filter((r) => r.split === 'dev')) {
       expect(row.important).toBe(0)
       await checkRow(row)
@@ -513,6 +555,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     await expect(
       sibling.getByRole('heading', { name: 'Comparison summary' }),
     ).toHaveCount(0)
+    await expect(targets).toHaveCount(0)
     const ended = await owner('stopTrials', {
       trialRevision,
       releasedAt,

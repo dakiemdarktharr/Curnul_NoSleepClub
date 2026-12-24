@@ -215,3 +215,7 @@ Mỗi hồ sơ đóng góp một ô cho từng cặp luật và phương pháp. 
 ## Mốc 3 · Đối chiếu từng mã nguồn
 
 Ghi kết quả so phiên bản ngay khi xử lý từng dòng trong cùng giao dịch với cả hai nguồn, xử lý liên kết và nhật ký thành công. Chỉ lưu một bảng đối chiếu gần nhất, gắn với dòng nhật ký thay vì dựa vào thời gian. Không ghi tiêu đề vào bảng đối chiếu hoặc danh sách mã vào nhật ký lấy mẫu. Không kế thừa bảng đối chiếu khi khôi phục.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+server/trialTargets.ts ghép theo mã trong bộ 20 ca đánh giá. Tính phát hiện trên số thay đổi quan trọng, trích dẫn trên mọi quyết định cuối, cả ca chưa đủ căn cứ. Trung vị tổng thời gian gồm chờ ban đầu và thời gian từ lúc nhận đến khi chốt. So với thủ công bằng phép nhân chéo trên hai lần trung vị để giữ nửa mili giây. Nếu thiếu mốc mở hàng đợi hoặc trung vị chuẩn bằng 0, không kết luận về thời gian. Tính lại từng chỉ số trên 19 cặp còn lại sau khi bỏ lần lượt từng mã.

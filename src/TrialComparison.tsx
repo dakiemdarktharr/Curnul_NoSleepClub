@@ -1,3 +1,4 @@
+import { TrialTargets, formatReduction } from "./TrialTargets";
 import { AutomationComparison } from "./AutomationComparison";
 import { EvaluationMetrics } from "./EvaluationMetrics";
 import { useState } from "react";
@@ -58,6 +59,7 @@ function Summary({ vi, report, busy, send }: Props) {
           </button>
         ))}
       </div>
+      {split === "evaluation" && <TrialTargets vi={vi} report={report} />}
       <AutomationComparison vi={vi} report={report} split={split} />
       <div className="ws-row trial-toolbar">
         <div className="trial-key">
@@ -239,9 +241,14 @@ function Summary({ vi, report, busy, send }: Props) {
                       )}
                     </dt>
                     <dd>
-                      {p.medianReduction == null
-                        ? "—"
-                        : number.format(100 * p.medianReduction) + "%"}
+                      {formatReduction(
+                        vi,
+                        p.medianReduction,
+                        split === "evaluation"
+                          ? report.targets?.find((t) => t.method === method)
+                              ?.time.met
+                          : undefined,
+                      )}
                     </dd>
                     <dt>
                       {t(

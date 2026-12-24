@@ -12,6 +12,7 @@ import { lockedLabels } from './assessment.js'
 import { cases, caseRevision } from './cases.js'
 import { predict } from './scoring.js'
 import { trialScores } from './trialMetrics.js'
+import { trialTargets } from './trialTargets.js'
 import { automationScores } from './evaluationScores.js'
 
 const arms: TrialMethod[] = ['manual', 'text', 'rules']
@@ -525,13 +526,11 @@ function execute(
     now,
   )
   const done = slots.filter((r) => r.state === 'closed')
-  const scores =
+  const observations =
     done.length === total
-      ? trialScores(
-          done.map((r) => observation(r, rows, releasedAt)),
-          labels,
-        )
+      ? done.map((r) => observation(r, rows, releasedAt))
       : []
+  const scores = trialScores(observations, labels)
   return {
     revision,
     sequence,
@@ -554,6 +553,7 @@ function execute(
     ...(actor.role === 'owner' &&
       scores.length > 0 && {
         automation: automationScores(labels),
+        targets: trialTargets(observations, labels),
       }),
   }
 }

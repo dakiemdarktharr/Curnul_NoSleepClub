@@ -209,3 +209,7 @@ Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tả
 ## Mốc 3 · Đối chiếu từng mã nguồn
 
 Mốc 3 có thể đối chiếu từng mã của hai nguồn mẫu sau lần lấy thành công gần nhất. Thử rút nguồn rồi phát lại bản cũ và ngắt ở trang cuối. Vẫn cần đơn vị xác nhận số liệu với hai hệ thống thử riêng, quy trình khôi phục và người chịu trách nhiệm khi có sai lệch.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+Sau 90 quyết định, chủ nhóm xem riêng 20 ca đánh giá. Hai phương pháp hỗ trợ người duyệt được đối chiếu với ba ngưỡng ở trên. Mỗi lượt bỏ một hồ sơ ở cả ba phương pháp và tính lại. Nếu kết luận thay đổi, cần xem mức phụ thuộc vào mẫu trước khi thử thêm. Còn phải kiểm chứng riêng việc giữ kín dữ liệu, chống ghi trùng và xử lý sự cố. Chưa có kết quả pilot thực địa.

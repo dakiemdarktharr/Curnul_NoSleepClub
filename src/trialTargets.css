@@ -1,0 +1,138 @@
+.ws .trial-targets {
+  container-type: inline-size;
+  background: #1b1a1f;
+  color: #faf8f2;
+  border-radius: 20px;
+  padding: clamp(12px, 2vw, 22px);
+  font-variant-numeric: tabular-nums;
+}
+.tt-head,
+.tt-cards article div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.ws .tt-head h3 {
+  margin: 0;
+  font-size: 17px;
+  color: inherit;
+}
+.tt-cards {
+  display: grid;
+  gap: 7px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 16px 0;
+}
+.tt-cards article {
+  background: #c4b2fb;
+  color: #19151c;
+  padding: 14px;
+  border-radius: 17px;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  min-width: 0;
+  gap: 12px;
+}
+.tt-cards [data-result="true"] {
+  background: #d6eb9e;
+}
+.tt-cards [data-result="false"] {
+  background: #ff905f;
+}
+.ws .tt-cards h4 {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 560;
+  line-height: 1.25;
+  margin: 0;
+  color: inherit;
+  letter-spacing: -0.02em;
+  text-transform: none;
+}
+.tt-cards strong {
+  font-size: clamp(27px, 4.5cqw, 54px);
+  letter-spacing: -0.06em;
+  font-weight: 500;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.tt-cards article div {
+  font-size: 13px;
+}
+.tt-cards b {
+  font-weight: 600;
+}
+.ws .trial-targets details summary {
+  color: #efebfc;
+  font-size: 14px;
+}
+.trial-targets table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  color: inherit;
+}
+.trial-targets :is(th, td) {
+  text-align: right;
+  padding: 9px 4px;
+  border-bottom: 1px solid #45434b;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.trial-targets th {
+  font-weight: 450;
+  color: #dfdce5;
+}
+.trial-targets th:first-child {
+  width: 42%;
+  text-align: left;
+}
+.trial-targets td span,
+.trial-targets td i {
+  display: block;
+  height: 5px;
+  border-radius: 3px;
+  background: #44424c;
+}
+.trial-targets td span {
+  margin-top: 6px;
+}
+.trial-targets td i {
+  background: #ff905f;
+}
+.trial-targets td:last-child i {
+  background: #c4b2fb;
+}
+.ws .trial-targets details p {
+  color: #dfdce5;
+  font-size: 13px;
+  line-height: 1.5;
+  margin: 12px 0 0;
+}
+@container (max-width:570px) {
+  .tt-cards {
+    grid-template-columns: 1fr;
+  }
+  .tt-cards article {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 6px;
+    padding: 12px;
+  }
+  .tt-cards strong {
+    grid-column: 2;
+    grid-row: 1/3;
+    align-self: center;
+    text-align: right;
+    font-size: clamp(20px, 8cqw, 36px);
+  }
+  .tt-cards article div {
+    justify-content: start;
+    font-size: 12px;
+  }
+  .trial-targets :is(th, td) {
+    font-size: 12px;
+  }
+}

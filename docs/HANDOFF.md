@@ -217,3 +217,7 @@ Mở Thành viên trong demo để chọn nghiệp vụ, vai trò hoặc lọc m
 ## Mốc 3 · Đối chiếu từng mã nguồn
 
 Trong Nhập dữ liệu mẫu, lấy bản 3 rồi bản 2. Mở Phiên bản lúc nhập, chọn Đã rút khi lưu. DEMO-T-801 và DEMO-S-802 nhận v2 nhưng giữ v3 đã rút. Tìm theo một phần mã hoặc lọc riêng SOP. Kết quả phản ánh lúc lấy mẫu. Những lần nhập tệp sau đó có thể làm trạng thái hiện tại thay đổi.
+
+## Mốc 4 · Độ nhạy của kết quả duyệt có hỗ trợ
+
+Đánh giá SOP → So sánh có tính giờ → Bộ đánh giá. Sau khi hoàn tất, chủ nhóm chọn Văn bản hoặc Luật rồi mở Thử bỏ từng hồ sơ. Ví dụ giả định, 19/20 trích dẫn đúng vừa đủ 95%. Bỏ một ca đúng thì còn 18/19, dưới ngưỡng. Vì vậy 19 trong 20 lượt đổi trạng thái. Cột thiếu dữ liệu có thể trùng với cột đổi trạng thái. Không cộng hai cột.
