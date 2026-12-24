@@ -1,3 +1,4 @@
+import { memberGuard } from "./memberGuard";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -124,9 +125,10 @@ it.each(["setRole", "remove"])(
     const owner = await register();
     const reviewer = await invite(owner, "reviewer");
     const item = await assign(owner, reviewer, owner, "Revoked");
+    const guard = memberGuard(await owner.read(), reviewer.actor.id);
     const [updated] = await Promise.all([
       owner.read(action, {
-        id: reviewer.actor.id,
+        ...guard,
         ...(action === "setRole" ? { role: "member" } : {}),
       }),
       expect(reviewer.call("verify", cursor(item))).rejects.toThrow(

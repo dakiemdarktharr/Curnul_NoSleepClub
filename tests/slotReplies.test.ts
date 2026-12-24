@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -764,7 +765,10 @@ it('expires a cancellation at the original end even if the reviewer was demoted 
   const { owner, reviewer, book } = await team()
   await book('Demotion')
   vi.mocked(Date.now).mockReturnValue(start)
-  await owner.call('setRole', { id: reviewer.id, role: 'viewer' })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), reviewer.id),
+    role: 'viewer',
+  })
   const viewer = await reviewer.login()
   const state = await viewer.state()
   expect(state.actor.role).toBe('viewer')
@@ -807,7 +811,7 @@ it('retains the newest 48 notices per reviewer and clears them permanently on re
         .prepare('SELECT count(*) n FROM review_notices WHERE uid=?')
         .get(reviewer.id)!.n
     expect(count()).toBe(48)
-    await owner.call('remove', { id: reviewer.id })
+    await owner.call('remove', memberGuard(await owner.state(), reviewer.id))
     expect(count()).toBe(0)
     expect((await peer.state()).slotNotices).toEqual([peerNotice])
   } finally {

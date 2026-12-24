@@ -1,3 +1,4 @@
+import { memberGuard } from "./memberGuard";
 import { randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -320,13 +321,16 @@ it("keeps active MFA after a role change and deletes the sealed credential on ac
   const { secret } = await user.enable();
   expect((await owner.state())?.totpEnabled).toBe(false);
   const id = user.actor.id;
-  await owner.call("setRole", { id, role: "member" });
+  await owner.call("setRole", {
+    ...memberGuard((await owner.state())!, id),
+    role: "member",
+  });
   expect(await user.state()).toBeNull();
   expect(await user.login()).toEqual(denied);
   now += period;
   const fresh = client(await user.login({ otp: token(secret) }));
   expect((await fresh.state())?.totpEnabled).toBe(true);
-  await owner.call("remove", { id });
+  await owner.call("remove", memberGuard((await owner.state())!, id));
   expect(await fresh.state()).toBeNull();
   await access(
     owner.code,

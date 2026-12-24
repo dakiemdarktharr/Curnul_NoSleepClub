@@ -227,16 +227,44 @@ it('rejects stale and malformed role expectations without mutating sessions, cre
   for (const action of ['setRole', 'remove']) {
     const fields = action === 'remove' ? { id } : { id, role: 'viewer' }
     const expectedAccess = before.memberAccess![id]
+    await expect(owner.call(action, fields)).rejects.toThrow('STALE_VERSION')
     await expect(
       owner.call(action, { ...fields, expectedAccess }),
-    ).rejects.toThrow('INVALID_INPUT')
+    ).rejects.toThrow('STALE_VERSION')
     await expect(
       owner.call(action, { ...fields, expectedRole: 'member' }),
     ).rejects.toThrow('STALE_VERSION')
-    for (const expectedAccess of [null, 1, 'invalid', 'f'.repeat(64)])
+    for (const expectedAccess of [
+      null,
+      1,
+      'invalid',
+      'F'.repeat(64),
+      [before.memberAccess![id]],
+    ])
       await expect(
-        owner.call(action, { ...fields, expectedRole: 'member', expectedAccess }),
-      ).rejects.toThrow('STALE_VERSION')
+        owner.call(action, {
+          ...fields,
+          expectedRole: 'member',
+          expectedAccess,
+        }),
+      ).rejects.toThrow('INVALID_INPUT')
+    const guard = { ...fields, expectedRole: 'member', expectedAccess }
+    for (const id of [null, 1, '', [fields.id], ' ' + fields.id])
+      await expect(owner.call(action, { ...guard, id })).rejects.toThrow(
+        'INVALID_INPUT',
+      )
+    if (action === 'setRole')
+      for (const role of [null, 'owner', ['viewer'], 1])
+        await expect(owner.call(action, { ...guard, role })).rejects.toThrow(
+          'INVALID_INPUT',
+        )
+    await expect(
+      owner.call(action, { ...guard, expectedAccess: 'f'.repeat(64) }),
+    ).rejects.toThrow('STALE_VERSION')
+    await expect(author.call(action, fields)).rejects.toThrow('FORBIDDEN')
+    await expect(
+      owner.call(action, { ...fields, id: owner.actor.id }),
+    ).rejects.toThrow('FORBIDDEN')
     await expect(
       owner.call(action, {
         ...fields,
@@ -244,7 +272,7 @@ it('rejects stale and malformed role expectations without mutating sessions, cre
         expectedAccess,
       }),
     ).rejects.toThrow('STALE_VERSION')
-    for (const expectedRole of ['owner', 'unknown', null, 1])
+    for (const expectedRole of ['owner', 'unknown', null, 1, ['member']])
       await expect(
         owner.call(action, { ...fields, expectedRole, expectedAccess }),
       ).rejects.toThrow('INVALID_INPUT')
@@ -252,9 +280,15 @@ it('rejects stale and malformed role expectations without mutating sessions, cre
   const after = await owner.state()
   expect(after.items).toEqual(before.items)
   expect(after.audit).toEqual(before.audit)
+  expect(after.memberAccess).toEqual(before.memberAccess)
   expect(after.availability).toEqual(before.availability)
   expect(item(await author.state(), key).granted).toBe(true)
-  const promoted = await owner.call('setRole', { id, role: 'reviewer' })
+  const promoted = await owner.call('setRole', {
+    id,
+    role: 'reviewer',
+    expectedRole: 'member',
+    expectedAccess: before.memberAccess![id],
+  })
   expect(promoted.items).toEqual(before.items)
   await expect(
     owner.call('remove', {
@@ -291,14 +325,22 @@ it('removes publication rights atomically with membership, sessions and declared
       WHEN json_extract(NEW.event,'$.action')='workspaceAccess'
         AND EXISTS(SELECT 1 FROM work_history WHERE json_extract(event,'$.action')='workspaceAccess')
       BEGIN SELECT RAISE(ABORT,'offboarding history failure'); END`)
-    await expect(owner.call('remove', { id })).rejects.toThrow()
+    const guard = {
+      id,
+      expectedRole: 'reviewer',
+      expectedAccess: before.memberAccess![id],
+    }
+    await expect(owner.call('remove', guard)).rejects.toThrow(
+      'offboarding history failure',
+    )
     const same = await owner.state()
+    expect(same.memberAccess).toEqual(before.memberAccess)
     expect(same.items).toEqual(before.items)
     expect(same.members).toEqual(before.members)
     expect(same.audit).toEqual(before.audit)
     expect((await author.state()).availability).toEqual(before.availability)
     db.exec('DROP TRIGGER fail_offboarding')
-    const removed = await owner.call('remove', { id })
+    const removed = await owner.call('remove', guard)
     expectCleared(before, removed, shared)
     expectCleared(before, removed, confirmed)
     expect(
@@ -382,6 +424,28 @@ it('keeps membership guards private and rejects stale commands after a role roun
   ).rejects.toThrow('STALE_VERSION')
   expect((await author.login()).actor.role).toBe('member')
   expect((await owner.state()).memberAccess).toEqual(restored.memberAccess)
+  // Simulate an identity correction after the owner reviewed this name.
+  const db = new DatabaseSync(join(dir, restored.code + '.sqlite'))
+  try {
+    db.prepare('UPDATE accounts SET name=?,normalized=? WHERE id=?').run(
+      'Updated name',
+      'updated name',
+      id,
+    )
+  } finally {
+    db.close()
+  }
+  await expect(
+    owner.call('remove', {
+      ...original,
+      expectedAccess: restored.memberAccess![id],
+    }),
+  ).rejects.toThrow('STALE_VERSION')
+  const corrected = await owner.state()
+  expect(corrected.memberAccess![id]).not.toBe(restored.memberAccess![id])
+  expect(corrected.memberAccess![observer.actor.id]).toBe(
+    access[observer.actor.id],
+  )
 }, 15000)
 
 it('invalidates an owner preview on work, assignment, booking, availability and project changes at the same role', async () => {

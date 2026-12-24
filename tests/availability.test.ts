@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { DatabaseSync } from 'node:sqlite'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -112,7 +113,7 @@ it('K06 restricts declarations to the signed-in account and hides other schedule
   expect(all.availability).toHaveLength(2)
   expect(all.availability).toEqual(expect.arrayContaining([first, second]))
   expect(JSON.stringify(all.audit)).not.toContain(String(start))
-  await owner.call('remove', { id: reviewer.id })
+  await owner.call('remove', memberGuard(await owner.state(), reviewer.id))
   expect((await owner.state()).availability).toEqual([second])
   await expect(reviewer.set(1, [])).rejects.toThrow('UNAUTHORIZED')
 })
@@ -405,7 +406,10 @@ it.each(['declared', 'manual'])(
     if (manual) await reviewer.manual(1)
     const revision = manual ? 2 : 1
     const id = reviewer.id
-    const downgraded = await owner.call('setRole', { id, role: 'viewer' })
+    const downgraded = await owner.call('setRole', {
+      ...memberGuard(await owner.state(), id),
+      role: 'viewer',
+    })
     expect(downgraded.availability).toEqual(peerSchedule.availability)
     const paused = { uid: id, revision: revision + 1, checkedAt: 0, starts: [] }
     const db = new DatabaseSync(join(dir, downgraded.code + '.sqlite'), {
@@ -427,7 +431,10 @@ it.each(['declared', 'manual'])(
     await expect(reviewer.set(revision, [start])).rejects.toThrow(
       'UNAUTHORIZED',
     )
-    const promoted = await owner.call('setRole', { id, role: 'reviewer' })
+    const promoted = await owner.call('setRole', {
+      ...memberGuard(await owner.state(), id),
+      role: 'reviewer',
+    })
     expect(promoted.availability).toContainEqual(paused)
     const returned = await reviewer.login()
     expect((await returned.state()).availability).toEqual([paused])
@@ -452,8 +459,14 @@ it('does not enroll a never-declared reviewer during a viewer round trip', async
   const peer = await add('Peer', 'member')
   await peer.set(0, [start])
   const id = reviewer.id
-  await owner.call('setRole', { id, role: 'viewer' })
-  await owner.call('setRole', { id, role: 'reviewer' })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), id),
+    role: 'viewer',
+  })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), id),
+    role: 'reviewer',
+  })
   expect((await (await reviewer.login()).state()).availability ?? []).toEqual(
     [],
   )

@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -103,7 +104,10 @@ it(
     const a = await staff(first.sub),
       b = await staff(second.sub)
     for (const person of [a, b])
-      await manage('setRole', { id: person.id, role: 'reviewer' })
+      await manage('setRole', {
+        ...memberGuard(await view(sid), person.id),
+        role: 'reviewer',
+      })
     const reviewerSid = await federatedLogin(
       issuer,
       clientId,
@@ -168,9 +172,8 @@ it(
     expect(live.items.find((i) => i.id === open.id)?.assignedReviewer).toBe(
       b.id,
     )
-    expect((await manage('remove', { id: a.id })).suspendedReviewerIds).toEqual(
-      [],
-    )
+    const removed = await manage('remove', memberGuard(await view(sid), a.id))
+    expect(removed.suspendedReviewerIds).toEqual([])
   },
 )
 

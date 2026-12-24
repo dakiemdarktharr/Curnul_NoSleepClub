@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { readFileSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
@@ -498,7 +499,7 @@ it.each(['remove', 'setRole'])(
     })
     expect((await peer.state()).items).toHaveLength(1)
     await owner.call(action, {
-      id: author.actor.id,
+      ...memberGuard(await owner.state(), author.actor.id),
       ...(action === 'setRole' ? { role: 'viewer' } : {}),
     })
     const report = (await owner.call('reviewReport')).workspace

@@ -193,6 +193,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    MEMBER_UNCONFIRMED: t(
+      "The response was lost. Check the refreshed member list before trying again.",
+      "Chưa nhận được phản hồi. Kiểm tra danh sách thành viên vừa tải lại trước khi thử lại.",
+    ),
     MEMBER_CHANGED: t(
       "Access changed. Check the updated member before trying again.",
       "Quyền đã thay đổi. Kiểm tra lại thành viên trước khi thử lại.",
@@ -384,6 +388,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       const requestedPolicy = pilotEpoch.current;
       const pilotWrite = action === "setPilot" || action === "pilotDecision";
       const refreshing = action === "state";
+      const membershipWrite = action === "setRole" || action === "remove";
       const trialWrite = [
         "evaluateCase",
         "saveEvaluationInvoice",
@@ -483,6 +488,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         );
         if (
           (accountMutation ||
+            membershipWrite ||
             pilotWrite ||
             action === "issueStatus" ||
             action === "replySlot" ||
@@ -611,9 +617,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             return false;
           }
           if (
-            (action === "setRole" || action === "remove") &&
+            membershipWrite &&
             current &&
-            result.error === "STALE_VERSION"
+            (result.error === "STALE_VERSION" ||
+              result.error === "CONFLICT" ||
+              result.error === "FORBIDDEN")
           ) {
             clear();
             missingRecord = "MEMBER_CHANGED";
@@ -837,6 +845,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (membershipWrite && current) {
+          clear();
+          channel.current?.postMessage("records");
+          missingRecord = "MEMBER_UNCONFIRMED";
+          return false;
+        }
         if (action === "issueStatus" && current) {
           missingRecord = "PASS_UNCONFIRMED";
           channel.current?.postMessage("records");
@@ -937,7 +951,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               mounted.current &&
               current?.sessionTag === identity.current?.sessionTag
             ) {
-              if (missingRecord === "MEMBER_CHANGED") setPanel("members");
+              if (
+                missingRecord === "MEMBER_CHANGED" ||
+                missingRecord === "MEMBER_UNCONFIRMED"
+              )
+                setPanel("members");
               setError(missingRecord);
             }
           });
@@ -977,6 +995,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   "items",
                   "profile",
                   "planner",
+                  "members",
                   "reviewReport",
                   "availability",
                 ].includes(activePanel.current)

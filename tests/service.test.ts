@@ -1,3 +1,4 @@
+import { memberGuard } from "./memberGuard";
 import { DatabaseSync } from "node:sqlite";
 import { archive, recover } from "../server/recovery";
 import { it, expect, afterEach, vi } from "vitest";
@@ -33,7 +34,12 @@ async function auth(path: string, fields: Record<string, unknown>) {
   const { code, sessionTag, actor } = r.body.workspace;
   const call = (action: string, args: Record<string, unknown> = {}) =>
     execute({ action, ...args, actorId: actor.id, sessionTag }, r.cookie, path);
-  return { code, call, cookie: r.cookie, actor, sessionTag };
+  const guard = async (id: string) => {
+    const { body } = await call("state");
+    if (!body.ok || !body.workspace) throw Error("Missing owner state");
+    return memberGuard(body.workspace, id);
+  };
+  return { code, call, cookie: r.cookie, actor, sessionTag, guard };
 }
 const register = (dir: string) =>
   auth(dir, { action: "register", organization: "Demo Org", name: "Owner" });
@@ -116,7 +122,10 @@ it("consumes invites once, rejects owner grants and removes all sessions when ro
   );
   await expect(member.call("analyze")).rejects.toThrow("FORBIDDEN");
   await expect(admin.call("analyze")).rejects.toThrow("NOT_CONFIGURED");
-  await admin.call("setRole", { id: member.actor.id, role: "reviewer" });
+  await admin.call("setRole", {
+    ...(await admin.guard(member.actor.id)),
+    role: "reviewer",
+  });
   await expect(member.call("create")).rejects.toThrow("UNAUTHORIZED");
   const reviewer = await auth(dir, {
     action: "login",
@@ -124,7 +133,7 @@ it("consumes invites once, rejects owner grants and removes all sessions when ro
     code: admin.code,
   });
   expect(reviewer.actor.role).toBe("reviewer");
-  await admin.call("remove", { id: reviewer.actor.id });
+  await admin.call("remove", await admin.guard(reviewer.actor.id));
   expect((await reviewer.call("state")).body).toEqual({
     ok: true,
     workspace: null,
@@ -268,7 +277,7 @@ it("rejects stale publication after permission is revoked then re-granted", asyn
   expect(backup.toString()).not.toContain(m.cookie);
   expect(backup.toString()).not.toContain("Demo member");
   await act(admin, "revoke");
-  await admin.call("remove", { id: m.actor.id });
+  await admin.call("remove", await admin.guard(m.actor.id));
   const active = join(dir, admin.code + ".sqlite");
   const before = await readFile(active);
   const output = join(dir, "quarantine.sqlite");
@@ -435,7 +444,7 @@ it("rechecks access across assignments, personal activity, session rotation and 
   await assertHidden(a);
   await assign(a.actor.id, 7);
   for (const role of ["member", "reviewer"])
-    await admin.call("setRole", { id: a.actor.id, role });
+    await admin.call("setRole", { ...(await admin.guard(a.actor.id)), role });
   await expect(a.call("profile")).rejects.toThrow("UNAUTHORIZED");
   const back = await auth(dir, {
     action: "login",

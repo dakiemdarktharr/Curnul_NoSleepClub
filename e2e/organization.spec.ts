@@ -1,3 +1,4 @@
+import { memberGuard } from '../tests/memberGuard'
 import { test, expect, type Page } from '@playwright/test'
 import { createServer } from 'node:http'
 import { randomUUID, randomBytes, createHash } from 'node:crypto'
@@ -222,7 +223,7 @@ test('Organization login requires a signed, bound identity and honors removal', 
     await call(page, {
       ...owner,
       action: 'setRole',
-      id: staff.actor.id,
+      ...memberGuard(await call(page, state), staff.actor.id),
       role: 'reviewer',
     })
     await peer.goto('about:blank')
@@ -258,7 +259,7 @@ test('Organization login requires a signed, bound identity and honors removal', 
     await expect(audit).not.toContainText('demo-user')
     await call(page, {
       action: 'remove',
-      id: staff.actor.id,
+      ...memberGuard(await call(page, state), staff.actor.id),
       actorId: w.actor.id,
       sessionTag: w.sessionTag,
     })

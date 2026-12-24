@@ -1,3 +1,4 @@
+import { memberGuard } from "./memberGuard";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -264,8 +265,9 @@ it("keeps expiry private across roles and invalidates a code on every account ro
     expect(await owner.state()).not.toHaveProperty("recoveryExpires");
     await expect(owner.recover(token)).rejects.toThrow("INVALID_RECOVERY");
     const id = client.actor.id;
-    if (role === "remove") await owner.call("remove", { id });
-    else await owner.call("setRole", { id, role });
+    const guard = memberGuard((await owner.state())!, id);
+    if (role === "remove") await owner.call("remove", guard);
+    else await owner.call("setRole", { ...guard, role });
     await expect(client.recover(token)).rejects.toThrow("INVALID_RECOVERY");
     await access(
       owner.code,

@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { expect, it } from 'vitest'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -184,7 +185,11 @@ it('keeps projects separate across same-source work, sharing, wallet, assignment
       confirmed: false,
       shared: false,
     })
-    await admin.call('setRole', { id: member.id, role: 'reviewer' })
+    await admin.call('state')
+    await admin.call('setRole', {
+      ...memberGuard(admin.w, member.id),
+      role: 'reviewer',
+    })
     expect(
       admin.w.projects.every((p) => !p.memberIds?.includes(member.id)),
     ).toBe(true)

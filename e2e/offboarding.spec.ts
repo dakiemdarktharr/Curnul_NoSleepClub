@@ -1,3 +1,4 @@
+import { memberGuard } from '../tests/memberGuard'
 import { randomUUID } from 'node:crypto'
 import { test, expect, type Page } from '@playwright/test'
 
@@ -91,14 +92,20 @@ test('Viewer downgrade ends sessions and rejoining cannot revive previous grants
       confirmed: false,
       shared: false,
     })
+    const changeRole = async (role: string) =>
+      call(page, 'setRole', {
+        ...owner,
+        role,
+        ...memberGuard((await call(page, 'state')).workspace, w.actor.id),
+      })
     // A concurrent role change must invalidate the first owner's remove dialog.
-    await call(page, 'setRole', { ...owner, id: w.actor.id, role: 'reviewer' })
+    await changeRole('reviewer')
     page.once('dialog', (d) => d.accept())
     await row.getByRole('button', { name: 'Remove', exact: true }).click()
     await expect(role).toHaveValue('reviewer')
     await expect(page.getByText(/Access changed. Check/)).toBeVisible()
-    await call(page, 'setRole', { ...owner, id: w.actor.id, role: 'member' })
-    await call(page, 'setRole', { ...owner, id: w.actor.id, role: 'reviewer' })
+    await changeRole('member')
+    await changeRole('reviewer')
     const response = page.waitForResponse(
       (r) =>
         r.url().endsWith('/api/workspace') &&
@@ -107,7 +114,25 @@ test('Viewer downgrade ends sessions and rejoining cannot revive previous grants
     page.once('dialog', (d) => d.accept())
     await row.getByRole('button', { name: 'Remove', exact: true }).click()
     expect((await response).status()).toBe(409)
+    await expect(page.getByText(/Access changed. Check/)).toBeVisible()
     await expect(role).toHaveValue('reviewer')
+    let writes = 0
+    await page.route('**/api/workspace', async (route) => {
+      if (route.request().postDataJSON()?.action !== 'setRole')
+        return route.continue()
+      writes++
+      const res = await route.fetch()
+      expect(res.ok()).toBe(true)
+      await route.abort('failed')
+    })
+    await role.selectOption('member')
+    page.once('dialog', (d) => d.accept())
+    await update.click()
+    await expect(
+      page.getByText(/Check the refreshed member list/),
+    ).toBeVisible()
+    await expect(role).toHaveValue('member')
+    expect(writes).toBe(1)
   } finally {
     await author.close()
   }

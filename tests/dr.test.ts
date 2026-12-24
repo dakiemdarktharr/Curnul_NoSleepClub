@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { expect, it, afterEach, vi } from 'vitest'
 import {
   createCipheriv,
@@ -1024,7 +1025,7 @@ it('retains organization-only approval across recovery without carrying over ide
     await admin.call('state')
     expect(admin.w.federatedIds).toHaveLength(1)
     await admin.call('setRole', {
-      id: admin.w.federatedIds![0],
+      ...memberGuard(admin.w, admin.w.federatedIds![0]),
       role: 'reviewer',
     })
     return federatedLogin(issuer, clientId, sub, dir)

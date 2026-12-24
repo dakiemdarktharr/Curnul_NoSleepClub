@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { DatabaseSync } from 'node:sqlite'
 import { beforeEach, afterEach, expect, it, vi } from 'vitest'
 import type { Actor } from '../shared/work'
@@ -497,7 +498,10 @@ it('records grant terms and amount changes in the owner audit log', async () => 
     const changed = await call('setAmount', value)
     expect(JSON.parse(changed.workspace.audit[0].target)).toEqual(value)
     await call('assignReviewer', { id, reviewer: uid, version: 1, revision: 2 })
-    const removed = await call('setRole', { id: uid, role: 'member' })
+    const removed = await call('setRole', {
+      ...memberGuard((await call('state')).workspace, uid),
+      role: 'member',
+    })
     expect(removed.workspace.projects[0].authorities).toEqual([])
     expect(removed.workspace.items[0].assignedReviewer).toBeUndefined()
   } finally {

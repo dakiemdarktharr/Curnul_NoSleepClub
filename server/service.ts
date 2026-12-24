@@ -120,6 +120,11 @@ const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const fail = (s: string): never => {
   throw new Error(s);
 };
+function membershipRole(value: unknown): string {
+  if (value !== "member" && value !== "reviewer" && value !== "viewer")
+    return fail("INVALID_INPUT");
+  return value;
+}
 function field(x: unknown) {
   if (
     typeof x !== "string" ||
@@ -1017,13 +1022,8 @@ export async function execute(
         }
       } else if (["invite", "remove", "setRole", "analyze"].includes(a)) {
         if (user.role !== "owner") fail("FORBIDDEN");
-        const role = String(input.role);
-        if (
-          ["invite", "setRole"].includes(a) &&
-          !["member", "reviewer", "viewer"].includes(role)
-        )
-          fail("INVALID_INPUT");
         if (a === "invite") {
+          const role = membershipRole(input.role);
           invite = code + "." + random();
           db.prepare("DELETE FROM invites WHERE expiry<=?").run(now);
           db.prepare("INSERT INTO invites VALUES(?,?,?)").run(
@@ -1042,27 +1042,34 @@ export async function execute(
             fail("RATE_LIMITED");
           log(db, user.name, "analyze", "sample");
         } else {
-          const id = String(input.id);
+          const { id, expectedRole, expectedAccess } = input;
+          if (
+            typeof id !== "string" ||
+            !id ||
+            id.length > 100 ||
+            id.trim() !== id ||
+            /[\p{Cc}\p{Cf}]/u.test(id)
+          )
+            return fail("INVALID_INPUT");
           const target = db
             .prepare(
               "SELECT name,role FROM accounts WHERE id=? AND enabled=1 AND role!='owner'",
             )
             .get(id);
           if (!target) return fail("FORBIDDEN");
-          if (input.expectedRole !== undefined) {
-            if (
-              typeof input.expectedRole !== "string" ||
-              !["member", "reviewer", "viewer"].includes(input.expectedRole)
-            )
-              fail("INVALID_INPUT");
-            if (target.role !== input.expectedRole) fail("STALE_VERSION");
-            if (
-              typeof input.expectedAccess !== "string" ||
-              input.expectedAccess !==
-                view(db, user, code, cookie).memberAccess?.[id]
-            )
-              fail("STALE_VERSION");
-          } else if (input.expectedAccess !== undefined) fail("INVALID_INPUT");
+          const role = a === "setRole" ? membershipRole(input.role) : "";
+          if (expectedRole === undefined || expectedAccess === undefined)
+            return fail("STALE_VERSION");
+          if (
+            typeof expectedAccess !== "string" ||
+            !/^[a-f0-9]{64}$/.test(expectedAccess)
+          )
+            return fail("INVALID_INPUT");
+          if (
+            membershipRole(expectedRole) !== target.role ||
+            expectedAccess !== view(db, user, code, cookie).memberAccess?.[id]
+          )
+            fail("STALE_VERSION");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
           advanceAccess(db, id);
           demotion =

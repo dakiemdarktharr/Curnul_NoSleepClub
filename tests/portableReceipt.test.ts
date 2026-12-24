@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -323,7 +324,10 @@ it('retains a verified singleton after exit without reauthorizing the departed a
     await expect(member.call('wallet', fields)).rejects.toThrow('STALE_VERSION')
     await admin.call('setPilot', { revision: 0, locked: true })
     await expect(member.call('wallet', fields)).rejects.toThrow('PILOT_LOCKED')
-    await admin.call('remove', { id: member.id })
+    await admin.call(
+      'remove',
+      memberGuard((await admin.call('state')).workspace!, member.id),
+    )
     await expect(member.call('wallet', fields)).rejects.toThrow('UNAUTHORIZED')
     const opened = await openReceipt(JSON.stringify(file), keys)
     expect(opened.singles).toHaveLength(2)

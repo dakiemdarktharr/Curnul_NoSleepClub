@@ -15,7 +15,7 @@ export function advanceAccess(db: DatabaseSync, uid: string) {
 }
 
 // Use the same ordered, server-built snapshot for the owner confirmation and
-// its precondition check. Exclude names, evidence, sessions and audit history.
+// its precondition check. Exclude evidence, sessions and audit history.
 export function memberAccess(db: DatabaseSync, data: WorkspaceData) {
   if (data.actor.role !== 'owner') throw Error('FORBIDDEN')
   const revisions = new Map<string, number>()
@@ -31,7 +31,7 @@ export function memberAccess(db: DatabaseSync, data: WorkspaceData) {
       .iterate())
       revisions.set(String(row.uid), Number(row.revision))
   const fingerprints: Record<string, string> = {}
-  for (const { id, role } of data.members) {
+  for (const { id, name, role } of data.members) {
     if (role === 'owner') continue
     const items = data.items.filter(
       (item) => item.authorId === id || item.assignedReviewer === id,
@@ -40,6 +40,7 @@ export function memberAccess(db: DatabaseSync, data: WorkspaceData) {
     const snapshot = [
       data.code,
       id,
+      name,
       role,
       revisions.get(id) ?? 0,
       data.federatedIds?.includes(id),

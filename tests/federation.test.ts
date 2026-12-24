@@ -1,3 +1,4 @@
+import { memberGuard } from "./memberGuard";
 import { randomBytes, randomUUID } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -212,18 +213,24 @@ it("keeps the local role on sign-in, revokes sessions on role changes and never 
     staff: [{ ...first, role: "viewer", name: "Updated display name" }],
   });
   expect((await active(await login())).actor).toEqual(w.actor);
-  await manage("setRole", { id, role: "reviewer" });
+  await manage("setRole", {
+    ...memberGuard(await active(ownerSid), id),
+    role: "reviewer",
+  });
   expect(await state(sid)).toBeNull();
   const promoted = await login();
   expect((await active(promoted)).actor).toMatchObject({
     id,
     role: "reviewer",
   });
-  await manage("setRole", { id, role: "viewer" });
+  await manage("setRole", {
+    ...memberGuard(await active(ownerSid), id),
+    role: "viewer",
+  });
   expect(await state(promoted)).toBeNull();
   const downgraded = await login();
   expect((await active(downgraded)).actor.role).toBe("viewer");
-  await manage("remove", { id });
+  await manage("remove", memberGuard(await active(ownerSid), id));
   expect(await state(downgraded)).toBeNull();
   config();
   await expect(login()).rejects.toThrow("FORBIDDEN");
@@ -472,7 +479,10 @@ it("budgets existing staff sessions separately from new identities and emergency
   expect((await active(await login())).actor.id).toBe(member.actor.id);
   await expect(login(second.sub)).rejects.toThrow("CAPACITY");
   await expect(
-    manage("setRole", { id: member.actor.id, role: "reviewer" }),
+    manage("setRole", {
+      ...memberGuard(await active(ownerSid), member.actor.id),
+      role: "reviewer",
+    }),
   ).rejects.toThrow("CAPACITY");
   expect((await active(sid)).actor.role).toBe("member");
   await pad(3920);
@@ -482,7 +492,10 @@ it("budgets existing staff sessions separately from new identities and emergency
   expect((await active(ownerSid)).sessions).toEqual(before.sessions);
   expect((await active(sid)).sessions).toHaveLength(2);
   await manage("revokeOthers", {});
-  await manage("setRole", { id: member.actor.id, role: "viewer" });
+  await manage("setRole", {
+    ...memberGuard(await active(ownerSid), member.actor.id),
+    role: "viewer",
+  });
   const after = await active(ownerSid);
   expect(after.sessions).toHaveLength(1);
   expect(after.members.find((m) => m.id === member.actor.id)?.role).toBe(
@@ -507,7 +520,10 @@ const pilotCommand = (decision: string, revision: number) =>
 
 async function promoteStaff(sub: string) {
   const initial = await active(await login(sub));
-  await manage("setRole", { id: initial.actor.id, role: "reviewer" });
+  await manage("setRole", {
+    ...memberGuard(await active(ownerSid), initial.actor.id),
+    role: "reviewer",
+  });
   return login(sub);
 }
 

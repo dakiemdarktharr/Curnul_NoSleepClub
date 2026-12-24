@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -188,13 +189,16 @@ it('freezes the roster through repeat locks, removes lost reviewers and requires
   const later = await add('Later', 'member')
   await lock()
   await owner.decide('request', 1)
-  await owner.call('setRole', { id: later.id, role: 'reviewer' })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), later.id),
+    role: 'reviewer',
+  })
   const promoted = await later.login()
   const repeated = await lock(2)
   expect(repeated.pilotReview).toEqual({ eligible: 2, pendingUntil: now + day })
   expect((await promoted.state()).pilotReview).toBeUndefined()
   await expect(promoted.decide('approve', 2)).rejects.toThrow('FORBIDDEN')
-  await owner.call('remove', { id: first.id })
+  await owner.call('remove', memberGuard(await owner.state(), first.id))
   await expect(first.decide('approve', 2)).rejects.toThrow('UNAUTHORIZED')
   const reduced = await owner.state()
   expect(reduced.pilot).toEqual({ locked: true, revision: 3 })
@@ -202,8 +206,14 @@ it('freezes the roster through repeat locks, removes lost reviewers and requires
   await expect(second.decide('approve', 2)).rejects.toThrow('STALE_VERSION')
   await expect(owner.decide('replace', 3)).rejects.toThrow('INVALID_STATE')
   await owner.decide('request', 3)
-  await owner.call('setRole', { id: second.id, role: 'member' })
-  await owner.call('setRole', { id: second.id, role: 'reviewer' })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), second.id),
+    role: 'member',
+  })
+  await owner.call('setRole', {
+    ...memberGuard(await owner.state(), second.id),
+    role: 'reviewer',
+  })
   const returned = await second.login()
   expect((await returned.state()).pilotReview).toBeUndefined()
   const empty = await lock(5)

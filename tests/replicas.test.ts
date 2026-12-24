@@ -1,3 +1,4 @@
+import { memberGuard } from './memberGuard'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomUUID } from 'node:crypto'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
@@ -283,9 +284,10 @@ it(
   async () => {
     const owner = await client()
     const author = await member(owner)
+    const guard = memberGuard(await owner.state(), author.id)
     const start = generation
     const result = await compete(
-      () => owner.call(first, { action: 'remove', id: author.id }),
+      () => owner.call(first, { action: 'remove', ...guard }),
       () => author.call(second, create('Discarded')),
       true,
     )
@@ -297,6 +299,39 @@ it(
     expect(state.audit.filter((e) => e.action === 'remove')).toHaveLength(1)
     expect(generation).toBe(start + 1)
   },
+)
+
+it.each(['remove', 'setRole'])(
+  'rejects a stale %s after another replica commits new work',
+  async (action) => {
+    const owner = await client()
+    const author = await member(owner)
+    const guard = memberGuard(await owner.state(), author.id)
+    const command = {
+      action,
+      ...guard,
+      ...(action === 'setRole' ? { role: 'viewer' } : {}),
+    }
+    const before = generation
+    const result = await compete(
+      () => author.call(first, create('New work')),
+      () => owner.call(second, command),
+      false,
+    )
+    expect(result.status).toBe('rejected')
+    if (result.status === 'rejected')
+      expect(result.reason.message).toBe('CONFLICT')
+    await expect(owner.call(second, command)).rejects.toThrow('STALE_VERSION')
+    const state = await owner.state()
+    expect(memberGuard(state, author.id).expectedAccess).not.toBe(
+      guard.expectedAccess,
+    )
+    expect(state.items).toHaveLength(1)
+    expect(state.audit.some((event) => event.action === action)).toBe(false)
+    expect((await author.state()).actor.role).toBe('member')
+    expect(generation).toBe(before + 1)
+  },
+  20000,
 )
 
 const lock = { action: 'setPilot', locked: true, revision: 0 }

@@ -413,3 +413,17 @@ Khi một lượt giữ chỗ bị hủy trước lúc kết thúc, slotNotices 
 ## J05 · Thu hồi quyền khi rời nhóm
 
 Thành viên hiển thị số dự án, phiếu đã được cấp quyền xuất, phiếu đang chia sẻ và ca đang giữ theo dữ liệu chủ nhóm vừa tải. Khi chuyển sang người xem hoặc xóa tài khoản, máy chủ kết thúc phiên, gỡ quyền dự án, xóa quyền xuất và xác nhận trên cả phiếu chưa công khai. Trạng thái xác minh và lịch sử vẫn còn. Cấp lại vai trò không khôi phục quyền cũ. Người từng khai báo lịch cần mở lại giờ rảnh hoặc chọn xác nhận thủ công. Tài khoản chưa khai báo vẫn dùng quy trình thủ công mặc định.
+
+## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
+
+Đây là thay đổi bắt buộc với ứng dụng gọi trực tiếp API. Sau khi tải state bằng phiên chủ nhóm, tìm thành viên trong members. Khi chủ nhóm xác nhận, gửi cùng actorId và sessionTag của phiên đang mở.
+
+| Trường | Giá trị |
+|---|---|
+| action | setRole hoặc remove |
+| id | Mã của thành viên đã chọn |
+| expectedRole | Vai trò trước thay đổi từ members |
+| expectedAccess | Giá trị memberAccess[id] từ cùng lần tải |
+| role | Vai trò mới, chỉ gửi với setRole |
+
+Khi chủ nhóm thao tác trên thành viên hợp lệ, thiếu một hoặc cả hai trường đối chiếu hoặc dùng dữ liệu cũ trả HTTP 409 STALE_VERSION. Sai kiểu hoặc sai định dạng mã trả HTTP 400 INVALID_INPUT. Phiên và quyền chủ nhóm vẫn được kiểm tra riêng. Nếu mất phản hồi, tải lại state, kiểm tra kết quả rồi yêu cầu chủ nhóm quyết định lại nếu cần. Không tự thay mã rồi gửi lại lệnh cũ.

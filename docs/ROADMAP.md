@@ -197,3 +197,7 @@ Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tả
 ## J05 · Thu hồi quyền khi rời nhóm
 
 Đã thử thu hồi quyền trên phiếu ngoài dự án, kể cả khi chuyển người xem về vai trò ban đầu. Còn cần kiểm chứng quy trình nghỉ việc của đơn vị, vòng đời tài khoản tổ chức và cách trợ giúp nhân viên chưa kịp tải chứng nhận trước khi quyền bị thu hồi.
+
+## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
+
+Đã bắt buộc đối chiếu trạng thái thành viên cho cả giao diện và API. Thử mất phản hồi trên trình duyệt và xung đột hai bản máy chủ với kho mô phỏng. Còn cần đối chiếu ứng dụng tích hợp của đơn vị trước khi dùng quy trình này với nhân sự thật.

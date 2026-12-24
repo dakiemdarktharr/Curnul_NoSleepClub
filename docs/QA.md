@@ -330,3 +330,7 @@ Chạy tests/slotReplies.test.ts, tests/dr.test.ts và e2e/scope.spec.ts. Kiểm
 ## J05 · Thu hồi quyền khi rời nhóm
 
 Chạy tests/offboarding.test.ts, tests/availability.test.ts và e2e/offboarding.spec.ts. Kiểm tra phiếu đã chia sẻ, chỉ cấp quyền xuất, chỉ xác nhận, tệp đã tải và lịch rảnh. Thử hạ quyền, vào lại và đổi vai trò hai lần từ tab khác trước khi xóa. Kiểm tra người xem không còn thấy chứng nhận sau khi tác giả mất quyền.
+
+## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
+
+Kiểm tra e2e/api.spec.ts với cả sáu tổ hợp thiếu dữ liệu đối chiếu khi xóa và đổi vai trò. Trong e2e/offboarding.spec.ts, cắt phản hồi sau khi máy chủ ghi thành công, kiểm tra danh sách tải lại và đếm đúng một lệnh ghi. Trong tests/replicas.test.ts, thử thêm phiếu đồng thời với thay đổi thành viên. Kiểm tra xung đột lưu trữ và từ chối lệnh cũ khi gửi lại.

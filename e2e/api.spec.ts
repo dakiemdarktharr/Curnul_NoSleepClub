@@ -1,3 +1,4 @@
+import { memberGuard } from '../tests/memberGuard'
 import {
   expect,
   test,
@@ -585,9 +586,26 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     expect(booked.workspace.slots).toMatchObject([
       { item: initial.id, reviewer: checker.actorId, start },
     ])
+    const guard = memberGuard(booked.workspace, checker.actorId)
+    for (const op of [
+      { action: 'remove' },
+      { action: 'setRole', role: 'viewer' },
+    ]) {
+      for (const partial of [
+        {},
+        { expectedRole: guard.expectedRole },
+        { expectedAccess: guard.expectedAccess },
+      ])
+        await refused(
+          request,
+          { ...owner, ...op, id: checker.actorId, ...partial },
+          409,
+          'STALE_VERSION',
+        )
+    }
     await refused(
       request,
-      { ...owner, action: 'setRole', id: checker.actorId, role: 'reviewer' },
+      { ...owner, action: 'setRole', ...guard, role: 'reviewer' },
       409,
       'INVALID_STATE',
     )
@@ -604,7 +622,7 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     const removed = await success(request, {
       ...owner,
       action: 'remove',
-      id: checker.actorId,
+      ...guard,
     })
     expect(removed.workspace.slots).toEqual([])
     expect(
@@ -684,7 +702,10 @@ test('Evidence stays in one workspace. Export, sharing and role revocation are i
     await success(request, {
       ...owner,
       action: 'setRole',
-      id: author.actorId,
+      ...memberGuard(
+        (await success(request, { action: 'state' })).workspace,
+        author.actorId,
+      ),
       role: 'viewer',
     })
     await refused(

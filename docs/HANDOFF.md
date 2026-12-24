@@ -205,3 +205,7 @@ Thử bằng hai phiên độc lập. Chủ nhóm đặt và hủy ca. Người 
 ## J05 · Thu hồi quyền khi rời nhóm
 
 Trước khi thu hồi quyền, nếu chính sách cho phép, nhân viên có thể tải chứng nhận đã cấp từ Hồ sơ của tôi. Trong Thành viên, kiểm tra đúng tài khoản và phạm vi ảnh hưởng, sau đó chọn Người xem hoặc Xóa. Phiếu đã xác minh vẫn có lịch sử. Bản tải xuống từ trước không thể thu hồi từ thiết bị. Sau khi cấp lại quyền, cần xác nhận mới của tác giả và cấp quyền xuất mới. Kiểm tra lại lịch và quyền dự án.
+
+## Mốc 2 · Kiểm tra trước khi đổi quyền hoặc xóa thành viên
+
+Trước khi triển khai, cập nhật các ứng dụng gọi setRole và remove theo [hợp đồng API](BACKEND.md). Bản cũ không gửi đủ expectedRole và expectedAccess sẽ nhận HTTP 409. Khi hai tab quản trị thay đổi cùng thành viên, kiểm tra lại trạng thái thực tế trước khi xác nhận. Không dùng thao tác tải lại để tự động phát lại yêu cầu.
