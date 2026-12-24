@@ -61,6 +61,9 @@ import {
 import { intake, inbox } from "./intake.js";
 import {
   reservations,
+  replySlot,
+  slotReplies,
+  declinedSlots,
   reserve,
   cancelReservations,
   assignedSlots,
@@ -220,6 +223,7 @@ function view(
   sid: string,
 ): WorkspaceData {
   const admin = actor.role === "owner";
+  const roster = admin ? federatedRoster(db, code) : undefined;
   const visible = snapshot(db, actor);
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
@@ -228,8 +232,8 @@ function view(
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
     pilot: pilot(db),
-    ...(admin
-      ? { ...federatedRoster(db, code), storage: storageUsage(db) }
+    ...(roster
+      ? { ...roster, storage: storageUsage(db) }
       : isFederated(db, actor.id)
         ? { federated: true }
         : {}),
@@ -254,6 +258,20 @@ function view(
     inbox: admin ? inbox(db, actor) : null,
     nominations: nominations(db, actor),
     slots: admin ? reservations(db, actor) : [],
+    ...(roster && {
+      declinedSlots: declinedSlots(
+        db,
+        actor,
+        visible.items,
+        roster.suspendedReviewerIds,
+      ),
+    }),
+    slotReplies: slotReplies(
+      db,
+      actor,
+      visible.items,
+      roster?.suspendedReviewerIds,
+    ),
     availability: availability(db, actor),
     members: admin
       ? (db
@@ -824,6 +842,14 @@ export async function execute(
             ? String(input.id) + " → " + String(input.reviewer)
             : String(input.id),
         );
+      } else if (a === "replySlot") {
+        replySlot(db, user, input);
+        log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ id: input.id, response: input.response }),
+        );
       } else if (a === "setAvailability") {
         const revision = setAvailability(db, user, input);
         log(
@@ -1023,6 +1049,9 @@ export async function execute(
         if (a === "login") return outcome.body.ok ? "session" : true;
         return (
           demotion ||
+          (a === "replySlot" &&
+            input.response === "declined" &&
+            outcome.body.ok) ||
           (outcome.body.ok && !!outcome.body.workspace?.trial?.stopped)
         );
       }),

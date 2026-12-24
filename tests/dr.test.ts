@@ -188,6 +188,37 @@ it('restores an isolated operational workspace, preserving history and retiring 
     reviewer: reviewer.w.actor.id,
     start: (Math.ceil(Date.now() / 1800000) + 1) * 1800000,
   })
+  await reviewer.call('state')
+  const hold = reviewer.w.slotReplies?.find((r) => r.item === item.id)
+  expect(hold?.status).toBe('pending')
+  await reviewer.call('replySlot', {
+    id: item.id,
+    booking: hold!.booking,
+    expected: 'pending',
+    response: 'accepted',
+  })
+  expect(reviewer.w.slotReplies?.[0]?.status).toBe('accepted')
+  await reviewer.call('replySlot', {
+    id: item.id,
+    booking: hold!.booking,
+    expected: 'accepted',
+    response: 'declined',
+  })
+  await owner.call('reserve', {
+    id: item.id,
+    revision: 2,
+    version: 1,
+    reviewer: reviewer.w.actor.id,
+    start: hold!.start + 1800000,
+  })
+  await reviewer.call('state')
+  await reviewer.call('replySlot', {
+    id: item.id,
+    booking: reviewer.w.slotReplies![0].booking,
+    expected: 'pending',
+    response: 'accepted',
+  })
+  expect(owner.w.declinedSlots).toEqual([{ item: item.id, start: hold!.start }])
   for (const source of ['ticket', 'sop']) await owner.call('sync', { source })
   await owner.call('link', { ticket: 'T-01', sop: 'SOP-01' })
   const linkId = owner.w.inbox!.links[0].linkId
@@ -221,7 +252,10 @@ it('restores an isolated operational workspace, preserving history and retiring 
   } finally {
     vi.unstubAllEnvs()
   }
-  await reviewer.call('setAvailability', { revision: 0, starts: [(Math.floor(Date.now()/1800000)+3)*1800000] })
+  await reviewer.call('setAvailability', {
+    revision: 0,
+    starts: [(Math.floor(Date.now() / 1800000) + 3) * 1800000],
+  })
   expect(reviewer.w.availability?.[0]?.starts).toHaveLength(1)
   const before = readFileSync(file())
   backup()
@@ -238,6 +272,8 @@ it('restores an isolated operational workspace, preserving history and retiring 
       'work_retries',
       'review_slots',
       'review_availability',
+      'review_responses',
+      'review_declines',
       'assessment_votes',
     ])
       expect(db.prepare('SELECT * FROM ' + table).all()).toEqual([])

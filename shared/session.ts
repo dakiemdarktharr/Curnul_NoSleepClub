@@ -1,5 +1,11 @@
 import type { ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential, WorkRole } from "./work";
+export type SlotReply = {
+  item: string;
+  booking: string;
+  start: number;
+  status: "pending" | "accepted" | "declined";
+};
 export type ReviewAvailability = {
   uid: string;
   revision: number;
@@ -106,6 +112,8 @@ export interface WorkspaceData extends WorkSnapshot {
   activeInviteCount?: number;
   sessions: { id: string; current: boolean; expires: number }[];
   assignedSlots?: { item: string; start: number }[];
+  slotReplies?: SlotReply[];
+  declinedSlots?: { item: string; start: number }[]; // owner only
   availability?: ReviewAvailability[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only

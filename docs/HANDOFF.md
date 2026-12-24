@@ -147,3 +147,7 @@ Dùng hai phiên độc lập. Thành viên mở Giờ rảnh, chọn ngày và 
 ### K06 · Quay lại xác nhận thủ công
 
 Để ngừng chia sẻ giờ và cho phép đặt sau khi trao đổi, vào Giờ rảnh rồi chọn Chuyển sang xác nhận thủ công. Muốn từ chối mọi lịch mới thì chọn Chặn lịch mới. Cả hai đều giữ lịch đã đặt. Nếu nhân viên đổi chế độ sau khi chủ nhóm xem trước, tải lại và kiểm tra lựa chọn với người duyệt trước khi đặt.
+
+### K05 và K06 · Người duyệt trả lời lịch hẹn
+
+Mở Đóng góp rồi mở Phản hồi lịch duyệt. Chọn một dòng để đi tới phiếu. Chỉ người nhận được trả lời cho chính mình. Nếu từ chối hoặc rút xác nhận, chủ nhóm tải lại rồi chọn giờ khác. Phiếu vẫn được giao cho người đó. Khi thay người cần dùng chức năng đổi phân công. Ca cũ thiếu mã riêng không có nút phản hồi, chủ nhóm có thể hủy và đặt lại.

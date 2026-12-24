@@ -330,3 +330,7 @@ setAvailability chỉ cho tài khoản member hoặc reviewer tự thay toàn b�
 ### K06 · Quay lại xác nhận thủ công
 
 Sau khi đã khai báo, chính người dùng gửi setAvailability với revision hiện hành và manual bằng true, không kèm starts. Để chia sẻ lại, gửi revision mới và starts, bỏ manual. Khi người dùng đã chủ động chuyển sang thủ công, lệnh reserve và từng phần tử của planReviews phải có manualRevision khớp bản hiện tại. Nếu đang chia sẻ, đang tạm dừng hoặc chưa từng khai báo, không gửi trường này. Sai phiên bản khi đặt làm hủy cả lô. Hộp thoại yêu cầu chủ nhóm xác nhận đã hỏi trực tiếp. Máy chủ kiểm tra phiên bản, không có bằng chứng độc lập về cuộc trao đổi.
+
+### K05 và K06 · Người duyệt trả lời lịch hẹn
+
+replySlot nhận id, booking, expected và response cùng phiên đã xác thực. Chỉ người được giao còn quyền mới được phản hồi trước giờ bắt đầu. Từ pending có thể chuyển sang accepted hoặc declined. Từ accepted chỉ được chuyển sang declined. Mã ca cũ và trạng thái cũ không thay đổi được lịch mới. Không nhận lý do hay nhận xét. Trả slotReplies cho chủ nhóm và người được giao trong phạm vi quyền xem. Chủ nhóm nhận thêm declinedSlots để loại giờ đã bị từ chối. Từ chối được dùng phần dung lượng dự phòng như thao tác hủy lịch, đồng ý dùng ngân sách ghi thông thường.

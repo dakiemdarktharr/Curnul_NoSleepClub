@@ -149,3 +149,7 @@ K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. K
 ### K06 · Quay lại xác nhận thủ công
 
 Đã cho phép quay lại đặt thủ công sau khi ngừng chia sẻ ca. Cần thử với người dùng để kiểm tra họ phân biệt được tạm dừng với xác nhận thủ công và có thể từ chối lịch mà không chịu áp lực. Hộp thoại của chủ nhóm không thay thế việc lấy ý kiến của nhân viên.
+
+### K05 và K06 · Người duyệt trả lời lịch hẹn
+
+Đã có phản hồi trong ứng dụng cho ca có mã riêng. Phân công và giữ chỗ xảy ra ngay khi chủ nhóm đặt. Đang chờ trả lời không có nghĩa là đồng ý. Chưa có thông báo đẩy, quy tắc tự giải phóng ca không phản hồi hay xác minh danh tính thật. Cần kiểm nghiệm khả năng từ chối tự nguyện và cách xử lý khi chưa có phản hồi trong thí điểm.

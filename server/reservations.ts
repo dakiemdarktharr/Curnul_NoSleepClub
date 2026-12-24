@@ -7,6 +7,7 @@ import {
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work'
+import type { SlotReply } from '../shared/session'
 
 export type Slot = {
   booking: string
@@ -37,7 +38,11 @@ function initialized(db: DatabaseSync) {
 
 // Use the same predicate for availability and cleanup. A decision can change
 // history without changing the document version, so both counters matter.
-function active(db: DatabaseSync) {
+function active(
+  db: DatabaseSync,
+  source:
+    'review_slots' | 'review_responses' | 'review_declines' = 'review_slots',
+) {
   const columns = db
     .prepare("SELECT name FROM pragma_table_info('project_members')")
     .all()
@@ -48,7 +53,7 @@ function active(db: DatabaseSync) {
     ? `EXISTS (SELECT 1 FROM project_members pm WHERE pm.uid=a.id AND pm.project_id=json_extract(w.data,'$.projectId') AND ${override}='reviewer')`
     : '0'
   return `
-  SELECT s.rowid FROM review_slots s
+  SELECT s.rowid FROM ${source} s
   JOIN work_items w ON w.id=s.item
   JOIN accounts a ON a.id=s.reviewer
   WHERE s.start > ? AND a.enabled=1 AND a.role IN ('member','reviewer')
@@ -84,7 +89,7 @@ export function reservations(db: DatabaseSync, actor: Actor): Slot[] {
     }))
 }
 
-// Keep booking identifiers and other reviewers' schedules owner-only.
+// Keep this legacy projection independent of reply capabilities.
 export function assignedSlots(
   db: DatabaseSync,
   actor: Actor,
@@ -111,6 +116,223 @@ export function assignedSlots(
 export function cancelReservations(db: DatabaseSync, userId: string): void {
   if (initialized(db))
     db.prepare('DELETE FROM review_slots WHERE reviewer=?').run(userId)
+  if (hasResponses(db))
+    db.prepare('DELETE FROM review_responses WHERE reviewer=?').run(userId)
+  if (hasDeclines(db))
+    db.prepare('DELETE FROM review_declines WHERE reviewer=?').run(userId)
+}
+
+function hasResponses(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_responses'",
+    )
+    .get()
+}
+
+function clearResponse(db: DatabaseSync, id: string) {
+  if (hasResponses(db))
+    db.prepare('DELETE FROM review_responses WHERE item=?').run(id)
+}
+
+function hasDeclines(db: DatabaseSync) {
+  return !!db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'",
+    )
+    .get()
+}
+
+// A new hold replaces the latest reply, but must not revive an earlier
+// declined time. Retain only future times under the same assignment.
+function pruneDeclines(db: DatabaseSync, now: number) {
+  if (!hasDeclines(db)) {
+    if (!hasResponses(db)) return false
+    db.exec(`CREATE TABLE review_declines (
+      item TEXT NOT NULL, reviewer TEXT NOT NULL, start INTEGER NOT NULL,
+      version INTEGER NOT NULL, revision INTEGER NOT NULL,
+      PRIMARY KEY(item,start)
+    ) STRICT;
+    INSERT INTO review_declines(item,reviewer,start,version,revision)
+    SELECT item,reviewer,start,version,revision FROM review_responses WHERE status='declined'`)
+  }
+  db.prepare(
+    `DELETE FROM review_declines WHERE rowid NOT IN (${active(db, 'review_declines')})`,
+  ).run(now)
+  return true
+}
+
+export function declinedSlots(
+  db: DatabaseSync,
+  actor: Actor,
+  items: readonly Item[],
+  suspended: readonly string[],
+): { item: string; start: number }[] {
+  if (!owner(db, actor)) return []
+  const source = hasDeclines(db) ? 'review_declines' : 'review_responses'
+  if (source === 'review_responses' && !hasResponses(db)) return []
+  const visible = new Set(
+    items
+      .filter(
+        (item) =>
+          item.assignedReviewer && !suspended.includes(item.assignedReviewer),
+      )
+      .map((item) => item.id),
+  )
+  return db
+    .prepare(
+      `
+    SELECT item,start FROM ${source} WHERE rowid IN (${active(db, source)})
+    ${source === 'review_responses' ? "AND status='declined'" : ''}
+    ORDER BY start,item`,
+    )
+    .all(Date.now())
+    .filter((row) => visible.has(String(row.item)))
+    .map((row) => ({ item: String(row.item), start: Number(row.start) }))
+}
+
+// Declines outlive the released hold, but use the same assignment, history
+// and authority checks. Pending is implicit on older and newly booked holds.
+export function slotReplies(
+  db: DatabaseSync,
+  actor: Actor,
+  items: readonly Item[],
+  suspended: readonly string[] = [],
+): SlotReply[] {
+  if (actor.role === 'viewer' || !hasBooking(db)) return []
+  const admin = owner(db, actor)
+  const visible = new Set(
+    items
+      .filter(
+        (item) =>
+          (admin || item.assignedReviewer === actor.id) &&
+          item.assignedReviewer &&
+          !suspended.includes(item.assignedReviewer),
+      )
+      .map((item) => item.id),
+  )
+  if (!visible.size) return []
+  const responses = hasResponses(db)
+  const accepted = responses
+    ? `EXISTS(
+    SELECT 1 FROM review_responses r WHERE r.item=b.item AND r.booking=b.booking
+    AND r.status='accepted')`
+    : '0'
+  const declined = responses
+    ? `UNION ALL
+    SELECT item, booking, start, status FROM review_responses
+    WHERE status='declined' AND rowid IN (${active(db, 'review_responses')})`
+    : ''
+  const now = Date.now()
+  return db
+    .prepare(
+      `
+    SELECT item, booking, start, CASE WHEN ${accepted} THEN 'accepted' ELSE 'pending' END AS status
+    FROM review_slots b WHERE booking<>'legacy' AND rowid IN (${active(db)})
+    ${declined} ORDER BY start, item
+  `,
+    )
+    .all(...(responses ? [now, now] : [now]))
+    .filter((row) => visible.has(String(row.item)))
+    .map((row) => ({
+      item: String(row.item),
+      booking: String(row.booking),
+      start: Number(row.start),
+      status: row.status as SlotReply['status'],
+    }))
+}
+
+const replyFields = new Set([
+  'action',
+  'actorId',
+  'sessionTag',
+  'id',
+  'booking',
+  'response',
+  'expected',
+])
+
+// Called under the authenticated workspace write transaction. The generated
+// booking id separates identical holds across release and rebooking.
+export function replySlot(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  if (actor.role !== 'member' && actor.role !== 'reviewer')
+    throw Error('FORBIDDEN')
+  const { id, booking, response, expected } = input
+  if (
+    input.action !== 'replySlot' ||
+    Object.keys(input).some((key) => !replyFields.has(key)) ||
+    typeof id !== 'string' ||
+    !id ||
+    typeof booking !== 'string' ||
+    !booking ||
+    (response !== 'accepted' && response !== 'declined') ||
+    (expected !== 'pending' && expected !== 'accepted')
+  )
+    throw Error('INVALID_INPUT')
+  const current = db
+    .prepare(
+      `
+    SELECT data, author FROM work_items WHERE id=? AND author<>?
+      AND json_extract(data,'$.assignedReviewer')=?`,
+    )
+    .get(id, actor.id, actor.id)
+  if (!current) throw Error('FORBIDDEN')
+  const item: Omit<Item, 'history'> = JSON.parse(String(current.data))
+  requireReviewer(db, actor.id, item.projectId)
+  requireMember(db, String(current.author), item.projectId)
+  const hold =
+    hasBooking(db) && booking !== 'legacy'
+      ? db
+          .prepare(
+            'SELECT start FROM review_slots WHERE item=? AND reviewer=? AND booking=?',
+          )
+          .get(id, actor.id, booking)
+      : undefined
+  // Check authority before distinguishing a missing booking from a live one.
+  requireAuthority(db, actor.id, item, hold ? Number(hold.start) + halfHour : 0)
+  if (!hold) throw Error('STALE_VERSION')
+  if (Number(hold.start) <= Date.now()) throw Error('INVALID_STATE')
+  const accepted =
+    hasResponses(db) &&
+    db
+      .prepare(
+        "SELECT 1 FROM review_responses WHERE item=? AND booking=? AND status='accepted'",
+      )
+      .get(id, booking)
+  if (expected !== (accepted ? 'accepted' : 'pending'))
+    throw Error('STALE_VERSION')
+  if (response === expected) throw Error('INVALID_STATE')
+
+  db.exec(`CREATE TABLE IF NOT EXISTS review_responses (
+    item TEXT PRIMARY KEY, booking TEXT NOT NULL, reviewer TEXT NOT NULL,
+    start INTEGER NOT NULL, version INTEGER NOT NULL, revision INTEGER NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('accepted','declined'))
+  ) STRICT`)
+  pruneDeclines(db, Date.now())
+  const saved = db
+    .prepare(
+      `
+    INSERT OR REPLACE INTO review_responses(item,booking,reviewer,start,version,revision,status)
+    SELECT item,booking,reviewer,start,version,revision,? FROM review_slots
+    WHERE item=? AND booking=? AND rowid IN (${active(db)})
+  `,
+    )
+    .run(response, id, booking, Date.now())
+  if (!saved.changes) throw Error('STALE_VERSION')
+  if (response === 'declined') {
+    db.prepare(
+      `INSERT INTO review_declines(item,reviewer,start,version,revision)
+      SELECT item,reviewer,start,version,revision FROM review_responses WHERE item=?`,
+    ).run(id)
+    db.prepare('DELETE FROM review_slots WHERE item=? AND booking=?').run(
+      id,
+      booking,
+    )
+  }
 }
 
 // Called inside access()'s write transaction, after validating the session.
@@ -166,6 +388,7 @@ export function reserve(
       start + halfHour,
     )
   requireMember(db, String(item.author), project)
+  const declines = pruneDeclines(db, now)
 
   if (initialized(db) && !hasBooking(db))
     db.exec(
@@ -180,12 +403,16 @@ export function reserve(
         .get(id, input.booking)
     )
       throw Error('STALE_VERSION')
-    if (initialized(db))
-      db.prepare(
-        `
+    if (initialized(db)) {
+      const released = db
+        .prepare(
+          `
       DELETE FROM review_slots WHERE item=? AND reviewer=? AND start=? AND version=? AND revision=?
     `,
-      ).run(id, reviewer, start, version, revision)
+        )
+        .run(id, reviewer, start, version, revision)
+      if (released.changes) clearResponse(db, id)
+    }
     return
   }
 
@@ -215,6 +442,17 @@ export function reserve(
   )
     return
   requireAvailability(db, reviewer, start, now, input.manualRevision)
+  // A delayed retry of the original reservation must not undo a decline.
+  if (
+    declines &&
+    db
+      .prepare(
+        `SELECT 1 FROM review_declines
+      WHERE item=? AND reviewer=? AND start=? AND version=? AND revision=?`,
+      )
+      .get(id, reviewer, start, version, revision)
+  )
+    throw Error('CONFLICT')
   const inserted = db
     .prepare(
       `
@@ -224,4 +462,5 @@ export function reserve(
     )
     .run(id, reviewer, start, version, revision)
   if (!inserted.changes) throw Error('CONFLICT')
+  clearResponse(db, id)
 }

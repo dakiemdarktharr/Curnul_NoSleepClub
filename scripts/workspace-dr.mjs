@@ -152,6 +152,10 @@ async function run(stage) {
     try {
       counts = check(db, code)
       db.exec('PRAGMA secure_delete=ON')
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_declines'").get())
+        db.exec('DELETE FROM review_declines')
+      if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_responses'").get())
+        db.exec('DELETE FROM review_responses')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='review_availability'").get())
         db.exec('DELETE FROM review_availability')
       if (db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='status_passes'").get())

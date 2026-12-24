@@ -264,3 +264,7 @@ Trong availability.test.ts thử sửa lịch hộ, nhập lý do, vượt số 
 ### K06 · Quay lại xác nhận thủ công
 
 Thử chuyển từ đang chia sẻ và từ tạm dừng. Kiểm tra đóng hộp thoại không ghi dữ liệu, xóa các ca cũ khi đồng ý, giữ lịch đã đặt và có thể đăng lại ca rảnh. Thử một phiếu và cả lô với phiên bản cũ, đổi chế độ sau khi xem trước, thử hủy và phát lại đúng lịch. Tệp kiểm thử gồm tests/availability.test.ts và e2e/scope.spec.ts.
+
+### K05 và K06 · Người duyệt trả lời lịch hẹn
+
+Thử trong slotReplies.test.ts, dr.test.ts và scope.spec.ts. Phân biệt người giao, người nhận, tác giả và tài khoản khác. Thử trả lời từ tab cũ sau khi nhận ca, hủy rồi đặt lại cùng giờ, hết quyền, sát giờ bắt đầu, kho vượt hạn mức ghi thông thường. Sau khi từ chối A, đặt rồi hủy hoặc từ chối B và gửi lại A. Không được tạo lại A trong lượt phân công đó. Kiểm tra không còn phản hồi hoạt động sau phục hồi.

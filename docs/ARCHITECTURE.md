@@ -169,3 +169,7 @@ Một hàng review_availability cho mỗi tài khoản đã tự khai báo, vớ
 ### K06 · Quay lại xác nhận thủ công
 
 Cột manual được thêm khi ghi. Mặc định 0 để không tự đổi cách đặt ca của tài khoản cũ. Danh sách trống kèm manual bằng 0 chặn lịch mới. Khi người dùng chuyển sang thủ công, hệ thống xóa các ca đã chia sẻ, giữ hàng và tăng phiên bản. Nhờ đó phiên cũ không thể mở lại lịch chỉ bằng lệnh tạo lần đầu. Việc đặt lại lịch giống hệt và hủy lịch đã có không phụ thuộc chế độ mới.
+
+### K05 và K06 · Người duyệt trả lời lịch hẹn
+
+Mỗi ca có mã riêng. Trạng thái mặc định là chờ trả lời. Bảng review_responses lưu phản hồi gần nhất cho phiếu. Từ chối hoặc rút xác nhận giải phóng chỗ trong cùng giao dịch, giữ nguyên phân công, quyền xem và lịch sử nội dung. Bảng review_declines giữ mốc giờ bị từ chối cho lượt phân công hiện tại, tránh phát lại yêu cầu cũ sau khi đặt rồi hủy một ca khác. Bản sao lưu và phục hồi xóa hai bảng phản hồi. Nhật ký nghiệp vụ vẫn có thể lưu quyết định.

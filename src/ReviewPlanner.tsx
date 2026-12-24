@@ -287,8 +287,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
       "Chưa xác nhận được lịch. Hãy tải lại và kiểm tra lịch trước khi thử lại.",
     ),
     saved: t(
-      "Assignments and bookings saved. See Contributions for details.",
-      "Đã phân công và giữ lịch. Xem chi tiết ở mục Đóng góp.",
+      "Slots held. Check Contributions for reviewer replies.",
+      "Đã giữ ca. Xem phản hồi của người duyệt ở mục Đóng góp.",
     ),
   };
   return (

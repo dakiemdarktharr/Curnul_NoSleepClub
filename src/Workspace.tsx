@@ -43,6 +43,7 @@ import { StorageUsage } from "./StorageUsage";
 import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
+import { ReplySummary, SlotReply } from "./SlotReplies";
 import ReviewPlanner from "./ReviewPlanner";
 import Availability, {
   confirmManual,
@@ -465,6 +466,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           (accountMutation ||
             action === "setPilot" ||
             action === "issueStatus" ||
+            action === "replySlot" ||
             action === "setAvailability" ||
             action === "reserve" ||
             action === "planReviews" ||
@@ -587,6 +589,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           if (
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
+              action === "replySlot" ||
               action === "planReviews" ||
               (action === "setAvailability" &&
                 result.error === "STALE_VERSION") ||
@@ -704,6 +707,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "acceptNomination",
             "assignReviewer",
             "planReviews",
+            "replySlot",
             "setAvailability",
             "wallet",
             "setAuthority",
@@ -828,6 +832,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (
           [
             "planReviews",
+            "replySlot",
             "reserve",
             "setAuthority",
             "setAmount",
@@ -1112,6 +1117,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         : data?.actor.role,
     ),
   );
+  const replies =
+    data?.slotReplies?.filter((reply) => reply.start > calendarNow) ?? [];
   const visibleIds = new Set(visibleItems.map((item) => item.id));
   const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
     <option key={r} value={r}>
@@ -1198,6 +1205,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const pending = item.state === "pending";
     const appeal = pending ? item.appeal : undefined;
     const slot = data?.slots?.find((row) => row.item === item.id);
+    const reply = replies.find((r) => r.item === item.id);
     const appointment = data?.assignedSlots?.find(
       (row) => row.item === item.id,
     );
@@ -1228,6 +1236,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           ).filter(
             (start) =>
               start >= firstStart &&
+              !(reply?.status === "declined" && reply.start === start) &&
+              !data?.declinedSlots?.some(
+                (s) => s.item === item.id && s.start === start,
+              ) &&
               permits(declared, start, calendarNow) &&
               !data?.slots.some(
                 (s) => s.reviewer === assigned.id && s.start === start,
@@ -1319,15 +1331,29 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             </small>
           </p>
         )}
-        {!owner && reviewer && pending && appointment && (
-          <p className="ws-hint">
-            {t("Your review slot", "Lịch duyệt của bạn")} ·{" "}
-            <time dateTime={new Date(appointment.start).toISOString()}>
-              {time(new Date(appointment.start).toISOString())}
-            </time>{" "}
-            · {t("30 minutes, local time", "30 phút, giờ trên thiết bị")}
-          </p>
+        {reply && pending && (owner || reviewer) && (
+          <SlotReply
+            vi={vi}
+            row={reply}
+            owner={owner}
+            busy={busy}
+            send={request}
+          />
         )}
+        {!reply &&
+          !owner &&
+          reviewer &&
+          pending &&
+          appointment &&
+          appointment.start + 1800000 > calendarNow && (
+            <p className="ws-hint">
+              {t("Your review slot", "Lịch duyệt của bạn")} ·{" "}
+              <time dateTime={new Date(appointment.start).toISOString()}>
+                {time(new Date(appointment.start).toISOString())}
+              </time>{" "}
+              · {t("30 minutes, local time", "30 phút, giờ trên thiết bị")}
+            </p>
+          )}
         {item.linked && (
           <p className="ws-hint">
             {canAppeal
@@ -2122,6 +2148,12 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <>
                     {data.actor.role !== "viewer" && (
                       <>
+                        <ReplySummary
+                          rows={replies}
+                          records={records}
+                          vi={vi}
+                          open={openRecord}
+                        />
                         <WorkspaceStats
                           vi={vi}
                           items={records}

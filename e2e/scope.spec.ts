@@ -282,6 +282,39 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
     await button(page, 'Preview assignments').click()
     await expect(page.getByText(/Confirmed by reviewer/)).toHaveCount(0)
     await submitManual('Confirm and book', 'planReviews')
+    await button(peer, 'Refresh').click()
+    const reviewCard = (p: Page) =>
+      p.getByRole('article').filter({ hasText: 'Manual review' })
+    const reply = (name: string) =>
+      reviewCard(peer).getByRole('button', { name, exact: true })
+    await expect(reply('Accept slot')).toBeVisible()
+    peer.once('dialog', (d) => d.dismiss())
+    await reply('Decline slot').click()
+    await expect(reply('Accept slot')).toBeVisible()
+    await reply('Accept slot').click()
+    await expect(reply('Withdraw acceptance')).toBeVisible()
+    await button(page, 'Refresh').click()
+    await button(page, 'Contributions').click()
+    await expect(reviewCard(page)).toContainText('Slot accepted')
+    await expect(button(page, 'Withdraw acceptance')).toHaveCount(0)
+    await peer.locator('.slot-summary summary').click()
+    await expect(
+      peer.locator('.slot-counts [data-phase=accepted] b'),
+    ).toHaveText('1')
+    expect(
+      await peer.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true)
+    peer.once('dialog', (d) => d.accept())
+    await reply('Withdraw acceptance').click()
+    await expect(reviewCard(peer)).toContainText('Slot declined')
+    await expect(reply('Accept slot')).toHaveCount(0)
+    await button(page, 'Refresh').click()
+    await expect(reviewCard(page)).toContainText('Choose another time')
+    expect(
+      (await call(page, { action: 'state' })).workspace.slots,
+    ).toHaveLength(2)
   } finally {
     await peer.close()
   }
