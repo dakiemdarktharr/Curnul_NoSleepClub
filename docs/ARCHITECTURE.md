@@ -333,3 +333,9 @@ Lệnh không khóa đồng thời nguồn, sổ và đích. Người vận hàn
 ## K06 · Ranh giới dữ liệu dự án
 
 Hàm `projects()` vẫn đọc phiên bản để kiểm tra đồng thời trong máy chủ. Trước khi trả dữ liệu, `view()` loại trường này với mọi vai trò ngoài chủ nhóm. Số phiên bản có thể tiết lộ thời điểm chỉnh hạn mức dù phản hồi đã ẩn số tiền và danh sách người được ủy quyền.
+
+## T10 · Tìm phiếu đang chờ ở cuối chuỗi
+
+Khi chủ nhóm xem danh sách, `dependencyIndex` đi ngược từ các phiếu đang chờ có đủ điều kiện phụ thuộc. Mỗi phiếu lưu bước kế tiếp, đích và khoảng cách. Chi phí lập chỉ mục tăng tuyến tính theo tổng số phiếu và liên kết. Nếu có nhiều đường ngắn nhất, chọn bước kế tiếp có mã nhỏ nhất để giữ thứ tự ổn định. Một chuỗi chỉ giải thích một nhánh.
+
+Giao diện dùng dữ liệu chủ nhóm đã nhận. Chuỗi dài hơn ba liên kết chỉ hiện hai đầu và số phiếu giữa cho đến khi mở rộng. Cạnh thiếu thông tin không được dùng để kết luận đã đủ điều kiện. Máy chủ vẫn kiểm tra quyền, phiên bản và điều kiện khi xác minh.

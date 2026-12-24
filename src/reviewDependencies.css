@@ -74,6 +74,28 @@
   outline: 2px solid #d8efa0;
   outline-offset: 2px;
 }
+.dep-path {
+  padding: 12px 14px;
+  background: #fff2e9;
+  color: #532309;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.dep-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+  margin: 8px 0 12px;
+  padding: 0;
+}
+.dep-path li:last-child {
+  font-weight: 600;
+}
+.dep-path button {
+  max-width: 100%;
+  white-space: normal;
+}
 .dep-body {
   padding: 0 14px 12px;
 }

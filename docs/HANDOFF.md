@@ -340,3 +340,7 @@ Nếu máy chủ không phản hồi, dừng thao tác ghi, kiểm tra nhật k�
 ## Khi chỉ còn bản sao và sổ đối chiếu
 
 Dừng ghi và dùng [quy trình phục hồi có đối chiếu](BACKEND.md#phục-hồi-có-đối-chiếu-sổ). Chỉ mở nhóm đích khi `restore-checked local` trả mã 0, `relation: match` và mã nhóm mới. Nếu nhận mã 2, kiểm tra cả lịch sử truy cập. Số phiếu vẫn có thể khớp dù bản sao thiếu lần gỡ nhân viên. Không dùng lệnh này với Vercel.
+
+## T10 · Từ phiếu đang chờ đến phiếu cần xem
+
+Trong **Đóng góp**, chủ nhóm tìm mục **Chuỗi điều kiện đang chờ** ở phiếu phụ thuộc nhiều bước. Chọn **Xem phiếu cần duyệt** để chuyển đến phiếu cuối. Với chuỗi dài, mở **Điều kiện duyệt** để xem đủ các bước. Sau khi xử lý một phiếu, quay lại kiểm tra các điều kiện còn lại. Nếu thấy vòng phụ thuộc, kiểm tra lại liên kết với người phụ trách trước khi gỡ.

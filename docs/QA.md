@@ -526,3 +526,9 @@ Ngày 24/12, chạy riêng năm ca mới trên 0278ceb cho bốn lỗi. Ca từ 
 `tests/projectPrivacy.test.ts` cố định thời gian, dùng sáu tài khoản giả và giữ nguyên phân công. Khi chủ nhóm đổi hạn mức một người duyệt từ 300 lên 400, bản b65a4fe để lộ phiên bản từ 7 lên 8 trong sáu phản hồi. So sánh toàn bộ phản hồi trạng thái, hồ sơ và yêu cầu xuất phát lại trước và sau khi đổi hạn mức, rồi đổi lịch riêng. Giữ cả thông báo hủy lịch trong dữ liệu so sánh. Chủ nhóm và người được chỉnh phải thấy thay đổi, lệnh cũ của chủ nhóm phải bị từ chối.
 
 `e2e/projects.spec.ts` kiểm tra phản hồi HTTP khi đổi vai trò. Người xem, thành viên và người duyệt không nhận phiên bản quản trị hoặc danh sách thành viên dự án. Chỉ dùng phiên bản của chủ nhóm khi hạ quyền.
+
+## T10 và T11 · Đối chứng có và không có phiếu
+
+- `tests/dependencyPath.test.ts` kiểm tra thứ tự, nhánh bằng nhau, dữ liệu thiếu, vòng và chuỗi 12.000 phiếu. Đây là thử thuật toán, chưa đo tốc độ dựng 12.000 thẻ trên trình duyệt.
+- `e2e/dependencies.spec.ts` tạo A cần B và C, B cần D. Xác minh C và sửa E ngoài chuỗi. Tác giả A không nhận mã hay tên B và D. Chủ nhóm dùng Enter đến D, xác minh D chỉ mở B, xác minh B mới mở A. Kiểm tra thêm thu gọn và mở rộng năm phiếu.
+- `tests/competitionMatrix.test.ts` đảo thứ tự các phiếu ở bài E và chạy bài F với danh sách phiếu trống. Thử khôi phục bước duyệt bằng người dự phòng, rồi đảo thứ tự hai bước đồng thời và kiểm tra số suất thiếu bằng 0, 1 và 2.

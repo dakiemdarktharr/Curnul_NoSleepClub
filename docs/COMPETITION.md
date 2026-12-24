@@ -98,7 +98,13 @@ Chạy `npx vitest run tests/engine.test.ts` trên dữ liệu giả. Các kiể
 | B | T5 đảo và lặp tám sự kiện, kiểm tra bốn vai trò và mã trùng khác đơn vị | Cần kiểm tra dữ liệu thiếu mã từ hai hệ thống độc lập. |
 | C | T6 mở lại phụ thuộc khi khôi phục nội dung và kiểm tra phiên bản quyền | Thử kèm liên kết chia sẻ đã phát hành. |
 | D | T9 chỉ cho Hà nhận OPS-44, tăng một đồng thì không ai đủ quyền | Khóa trước thành phần nhóm vì mẫu còn có người vắng. |
-| E | T10 truy OPS-43 → OPS-42 → OPS-41, kiểm tra sau từng bước | Chạy thêm đúng đồ thị A–E đã đăng ký. |
-| F | T9–11 kiểm tra vắng người và thiếu một suất khi hai bước cùng giờ | Chứng minh dự báo hoạt động độc lập với phiếu hiện tại. |
+| E | T10 truy OPS-43 → OPS-42 → OPS-41 và thử đồ thị A–E trên workspace | D là phiếu cần duyệt. Chưa tự nhận biết thiếu chứng từ. |
+| F | T11 chạy khi danh sách phiếu trống, thử thêm người và đảo thứ tự hai bước | Chưa thử lịch doanh nghiệp. |
 
 [VERYFY Pricing](https://www.veryfy.io/pricing) còn nêu chương trình thử ba tháng miễn phí có xét duyệt. Với 100 người, so riêng trường hợp được nhận (£0 phí gói trong kỳ thử), thuê không cam kết (£1.200 cho ba tháng) và cam kết năm (£600 cho ba tháng đầu, £1.800 còn lại). Chưa gồm tích hợp và công vận hành. So với mức miễn phí giúp kiểm tra liệu lợi ích xử lý SOP có đủ để khách hàng đổi công cụ.
+
+### Đối chứng E và F trên dữ liệu giả
+
+Trong `tests/competitionMatrix.test.ts`, bài E giữ nguyên đường A → B → D sau khi xử lý E. Số ngày trễ chỉ mô tả bối cảnh. Bài F bỏ hết phiếu hiện tại trước khi dự báo. Khi Bình nghỉ, riêng bước duyệt 50 triệu thiếu người. Hà có thể bù bước đó. Ở 49.999.999 đồng, Duy làm được từng bước nhưng không thể làm cả hai cùng giờ. Mô hình chỉ xét hai bước kiểm soát cố định.
+
+Trong `e2e/dependencies.spec.ts`, chủ nhóm mở D từ A trên workspace rồi xác minh từng bước. Người dùng khai báo quan hệ và tự kiểm tra chứng từ. Cả hai bài chưa có kết quả đối đầu VERYFY. Giữ nguyên số nhiệm vụ đã xác nhận khác biệt.

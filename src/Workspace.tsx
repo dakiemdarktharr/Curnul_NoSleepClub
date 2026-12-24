@@ -1,4 +1,5 @@
 import { MemberAccess, TeamReviewActivity } from "./MemberAccess";
+import { dependencyIndex } from "./dependencyPath";
 import {
   ReviewDependencies,
   DependencySummary,
@@ -1345,6 +1346,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     data?.slotReplies?.filter((reply) => reply.start > calendarNow) ?? [];
   const dependencies = new Map(data?.dependencies?.map((d) => [d.id, d]));
   const recordMap = new Map(records.map((item) => [item.id, item]));
+  const paths =
+    owner && dependencies.size
+      ? dependencyIndex(dependencies, recordMap)
+      : undefined;
   const visibleIds = new Set(visibleItems.map((item) => item.id));
   const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
     <option key={r} value={r}>
@@ -1592,7 +1597,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             reveal={openRecord}
             item={item}
             owner={owner}
-            info={dependencies.get(item.id)}
+            dependencies={dependencies}
+            paths={paths}
             items={recordMap}
             projects={projects}
             booking={slot?.booking}

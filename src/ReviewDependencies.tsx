@@ -8,13 +8,15 @@ import {
 } from "lucide-react";
 import type { Dependency, WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
+import { dependencyPath, type dependencyIndex } from "./dependencyPath";
 import "./reviewDependencies.css";
 
 type Props = {
   vi: boolean;
   owner: boolean;
   item: Item;
-  info?: Dependency;
+  dependencies: ReadonlyMap<string, Dependency>;
+  paths?: ReturnType<typeof dependencyIndex>;
   items: Map<string, Item>;
   projects: WorkspaceData["projects"];
   booking?: string;
@@ -27,7 +29,8 @@ export function ReviewDependencies({
   vi,
   owner,
   item,
-  info,
+  dependencies,
+  paths,
   items,
   reveal,
   projects,
@@ -47,6 +50,7 @@ export function ReviewDependencies({
     </div>
   );
   if (!owner) return restricted;
+  const info = dependencies.get(item.id);
   if (info?.missing) {
     const notice = t(
       "Remove only links to missing contributions?",
@@ -92,6 +96,15 @@ export function ReviewDependencies({
   const links = info?.requires ?? [];
   const cycle = info?.cycle ?? [];
   if ([...links, ...cycle].some((id) => !items.has(id))) return restricted;
+  const step = info?.blocked && !cycle.length && paths?.get(item.id);
+  // Keep the list compact. Only expand long paths on the selected card.
+  const compact = step && step.distance > 3 && !open;
+  const path =
+    step && step.distance > 1
+      ? compact
+        ? [item.id, step.terminal]
+        : dependencyPath(item.id, dependencies, items, paths)
+      : undefined;
   const complete = links.filter(
     (id) => items.get(id)?.state === "verified",
   ).length;
@@ -167,6 +180,34 @@ export function ReviewDependencies({
               </span>
             ))}
           </div>
+        </div>
+      )}
+      {path && (
+        <div className="dep-path">
+          <b>{t("Blocking path", "Chuỗi điều kiện đang chờ")}</b>
+          <ol>
+            {path.map((id, index) => (
+              <li key={id}>
+                {index > 0 && compact && (
+                  <span>
+                    {t(
+                      `via ${step.distance - 1} other contributions`,
+                      `qua ${step.distance - 1} phiếu khác`,
+                    )}{" "}
+                  </span>
+                )}
+                {index > 0 && <span aria-hidden="true">→ </span>}
+                {items.get(id)!.title} · {id.slice(-6)}
+              </li>
+            ))}
+          </ol>
+          <button
+            className="btn"
+            type="button"
+            onClick={() => reveal(path[path.length - 1])}
+          >
+            {t("Review prerequisite", "Xem phiếu cần duyệt")}
+          </button>
         </div>
       )}
       {open && (

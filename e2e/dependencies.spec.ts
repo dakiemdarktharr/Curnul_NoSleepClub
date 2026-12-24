@@ -239,3 +239,157 @@ test('Owner can trace and clear a cycle without revealing the second contributio
     await member.close()
   }
 })
+
+test('E · the owner can follow A to D and release B before A without exposing the path to its author', async ({
+  page,
+  browser,
+}) => {
+  const { origin, member, call, ownerFields, user, create } = await setup(
+    page,
+    browser,
+  )
+  const colleague = await browser.newPage()
+  try {
+    const { invite } = await call(page, {
+      action: 'invite',
+      role: 'member',
+      ...ownerFields,
+    })
+    const { workspace: other } = await call(colleague, {
+      action: 'join',
+      invite,
+      name: 'Demo analyst',
+      password: randomUUID(),
+    })
+    const submit = (title: string) =>
+      create(colleague, other.actor.id, other.sessionTag, title)
+    const e = await submit('E · Old backlog')
+    const d = await submit('D · Receipt')
+    const c = await submit('C · Approval')
+    const b = await submit('B · Reconciliation')
+    const a = await create(member, user.actor.id, user.sessionTag, 'A · Ledger')
+    const edge = (id: string, requires: string, revision = 1) =>
+      call(page, {
+        ...ownerFields,
+        action: 'setDependency',
+        id,
+        requires,
+        enabled: true,
+        version: 1,
+        revision,
+      })
+    await edge(a, b)
+    await edge(a, c, 2)
+    await edge(b, d)
+    await call(page, {
+      ...ownerFields,
+      action: 'verify',
+      id: c,
+      version: 1,
+      revision: 1,
+    })
+    await page.goto(origin + '/#workspace')
+    const card = (id: string) => page.locator('#record-' + id)
+    const verify = (id: string) =>
+      card(id).getByRole('button', { name: 'Verify role' })
+    const path = card(a).locator('.dep-path')
+    const labels = [/A · Ledger/, /B · Reconciliation/, /D · Receipt/]
+    await expect(path.locator('li')).toHaveText(labels)
+    await page.setViewportSize({ width: 375, height: 900 })
+    await page.getByRole('button', { name: 'VI', exact: true }).click()
+    await expect(path.getByText('Chuỗi điều kiện đang chờ')).toBeVisible()
+    await path
+      .getByRole('button', { name: 'Xem phiếu cần duyệt' })
+      .press('Enter')
+    await expect(card(d)).toBeFocused()
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBe(375)
+    await page.getByRole('button', { name: 'EN', exact: true }).click()
+    await expect(card(a).locator('.dep-header')).toContainText('1/2 · Blocked')
+    await expect(verify(a)).toBeDisabled()
+    await expect(verify(b)).toBeDisabled()
+    for (const width of [375, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 })
+      await expect(path).toBeVisible()
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+    }
+
+    const { workspace } = await call(member, {
+      action: 'state',
+      actorId: user.actor.id,
+      sessionTag: user.sessionTag,
+    })
+    expect(workspace.dependencies).toEqual([{ id: a, blocked: true }])
+    for (const hidden of [b, d, 'Reconciliation', 'Receipt'])
+      expect(JSON.stringify(workspace)).not.toContain(hidden)
+    await member.goto(origin + '/#workspace')
+    await expect(member.locator('.dep-warning')).toBeVisible()
+    await expect(member.locator('.dep-path')).toHaveCount(0)
+
+    await call(page, {
+      ...ownerFields,
+      action: 'changes',
+      id: e,
+      version: 1,
+      revision: 1,
+      note: 'Update memo',
+    })
+    await call(colleague, {
+      actorId: other.actor.id,
+      sessionTag: other.sessionTag,
+      action: 'revise',
+      id: e,
+      version: 1,
+      revision: 2,
+      title: 'E · Updated backlog',
+      role: 'write',
+      source: 'Sample',
+      evidence: 'Updated memo',
+    })
+    await page.reload()
+    await expect(card(e)).toContainText('Updated backlog')
+    await expect(path.locator('li')).toHaveText(labels)
+    await expect(verify(a)).toBeDisabled()
+    await path
+      .getByRole('button', { name: 'Review prerequisite' })
+      .press('Enter')
+    await expect(card(d)).toBeFocused()
+    await verify(d).click()
+    await expect(verify(b)).toBeEnabled()
+    await expect(verify(a)).toBeDisabled()
+    await expect(path).toHaveCount(0)
+    await expect(card(a).locator('.dep-header')).toContainText('1/2 · Blocked')
+    await verify(b).click()
+    await expect(card(a).locator('.dep-header')).toContainText('2/2 · Ready')
+    await expect(verify(a)).toBeEnabled()
+
+    const chain = [a]
+    for (const title of ['File', 'Batch', 'Report', 'Release']) {
+      const id = await submit(title)
+      await edge(id, chain[0])
+      chain.unshift(id)
+    }
+    await page.reload()
+    const longPath = card(chain[0]).locator('.dep-path')
+    await expect(longPath.locator('li')).toHaveCount(2)
+    await expect(longPath).toContainText('via 3 other contributions')
+    await card(chain[0]).locator('.dep-header').click()
+    await expect(longPath.locator('li')).toHaveText([
+      /Release/,
+      /Report/,
+      /Batch/,
+      /File/,
+      /A · Ledger/,
+    ])
+    await longPath.getByRole('button', { name: 'Review prerequisite' }).click()
+    await expect(card(a)).toBeFocused()
+  } finally {
+    await colleague.close()
+    await member.close()
+  }
+})
