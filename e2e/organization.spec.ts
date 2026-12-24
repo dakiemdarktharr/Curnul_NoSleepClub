@@ -5,6 +5,83 @@ import { randomUUID, randomBytes, createHash } from 'node:crypto'
 import { preview } from 'vite'
 import { generateKeyPair, exportJWK, SignJWT } from 'jose'
 
+function expectOrganizationSignOut(message: string, vi: boolean) {
+  expect(message).toContain(
+    vi
+      ? 'Chỉ có thể đăng nhập lại khi tổ chức cho phép.'
+      : 'Signing in again requires the organization’s permission.',
+  )
+  expect(message).not.toContain(
+    vi ? 'Thành viên có thể đăng nhập lại' : 'They can sign in again',
+  )
+}
+
+async function checkSuspendedAccess(page: Page) {
+  const viewport = page.viewportSize()
+  const row = page.locator('.member-access').filter({ hasText: 'Demo Staff' })
+  for (const [width, height] of [
+    [375, 667],
+    [768, 1024],
+    [1280, 900],
+  ]) {
+    await page.setViewportSize({ width, height })
+    for (const vi of [true, false]) {
+      await page
+        .getByRole('button', { name: vi ? 'VI' : 'EN', exact: true })
+        .press('Enter')
+      const note = row.locator('.member-suspension-note')
+      await expect(note).toContainText(
+        vi
+          ? 'Khôi phục cấu hình có thể kích hoạt lại các phiên chưa hết hạn.'
+          : 'Restoring the configuration may reactivate unexpired sessions.',
+      )
+      await expect(note).toBeVisible()
+      expect(
+        await row.evaluate(
+          (el) =>
+            document.documentElement.scrollWidth <= innerWidth &&
+            el.scrollWidth <= el.clientWidth,
+        ),
+      ).toBe(true)
+      const role = row.getByRole('combobox')
+      await role.press('End')
+      await expect(role).toHaveValue('viewer')
+      const actions = [
+        vi ? 'Đổi vai trò' : 'Update role',
+        vi ? 'Buộc đăng xuất Demo Staff' : 'Force sign-out for Demo Staff',
+        vi ? 'Xóa' : 'Remove',
+      ]
+      for (const name of actions) {
+        await page.keyboard.press('Tab')
+        await expect(
+          row.getByRole('button', { name, exact: true }),
+        ).toBeFocused()
+        let message = ''
+        page.once('dialog', async (dialog) => {
+          message = dialog.message()
+          await dialog.dismiss()
+        })
+        await page.keyboard.press(name === actions[1] ? 'Space' : 'Enter')
+        expect(message).toContain(
+          vi
+            ? 'Các nhóm khác và nhà cung cấp danh tính không bị ảnh hưởng.'
+            : 'Other workspaces and the identity provider are unaffected.',
+        )
+        if (name === actions[1]) {
+          expectOrganizationSignOut(message, vi)
+        } else {
+          expect(message).toContain(
+            vi
+              ? 'Chỉ các phiên và quyền truy cập dự án trong nhóm này bị thu hồi.'
+              : 'Their sessions end and project access is removed only in this workspace.',
+          )
+        }
+      }
+    }
+  }
+  if (viewport) await page.setViewportSize(viewport)
+}
+
 test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 test('Organization login requires a signed, bound identity and honors removal', async ({
   page,
@@ -234,11 +311,29 @@ test('Organization login requires a signed, bound identity and honors removal', 
     })
     await peer.goto('about:blank')
     await peer.context().clearCookies()
+    // Suspend only this test server's roster while the peer is away.
+    const activeConfig = process.env.CURNUL_OIDC_CONFIG
+    delete process.env.CURNUL_OIDC_CONFIG
+    try {
+      await page.reload()
+      await button(page, 'Members').press('Enter')
+      await checkSuspendedAccess(page)
+    } finally {
+      process.env.CURNUL_OIDC_CONFIG = activeConfig
+    }
     await login()
     await expect(button(peer, 'Account')).toBeVisible()
     await page.reload()
     await button(page, 'Members').click()
     await expect(controls).toContainText('Available · 1')
+    await expect(page.locator('.member-suspension-note')).toHaveCount(0)
+    let activeSignOut = ''
+    page.once('dialog', async (dialog) => {
+      activeSignOut = dialog.message()
+      await dialog.dismiss()
+    })
+    await button(page, 'Force sign-out for Demo Staff').press('Space')
+    expectOrganizationSignOut(activeSignOut, false)
     await accept(page, 'Assign current reviewers')
     await accept(page, 'Request unlock')
     await expect(button(page, 'Cancel request')).toBeVisible()

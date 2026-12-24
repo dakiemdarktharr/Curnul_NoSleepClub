@@ -537,3 +537,13 @@ Ngày 24/12, chạy riêng năm ca mới trên 0278ceb cho bốn lỗi. Ca từ 
 
 - `tests/dr.test.ts` tạo một lịch đang giữ, một thông báo hủy và một hạn mức. Đọc bản SQLite trong bản sao giả lập bằng khóa của ca thử, trước khi gọi phục hồi. Bản 0de0829 còn một dòng ở mỗi bảng. Yêu cầu cả ba bảng rỗng, toàn bộ lịch sử phiếu và nhật ký khớp, tệp nguồn không đổi. Thử phục hồi cả định dạng cũ có đủ ba loại dữ liệu.
 - `tests/watchLoop.test.ts` thay tệp hoặc làm tệp biến mất trong lần đọc cuối, làm chậm bước đọc nguồn và kiểm tra tệp, thử đồng hồ lùi và đúng ngưỡng tuổi. Bảo đảm không chụp thêm để che lỗi, đóng nguồn đúng một lần. `tests/sourceLoss.test.ts` chạy tiến trình theo dõi thật với SQLite giả lập.
+
+## Nghỉ việc · Một định danh trong 10 nhóm
+
+`tests/organizationExit.test.ts` tạo mười kho SQLite, mỗi kho có chủ nhóm cục bộ, một người sắp rời nhóm với hai phiên và một người đối chứng. Dùng cùng định danh OIDC ở cả mười nơi, tên và quyền theo từng nhóm. Tạm dừng rồi khôi phục cấu hình để so sánh phiên đã bị buộc đăng xuất và phiên còn hiệu lực. Từ chối yêu cầu dùng dấu xác nhận cũ hoặc lấy từ nhóm khác.
+
+Sau khi xóa tài khoản ở nhóm đầu, kiểm tra cả chín nhóm kia. Thử chuyển từ một phiên còn hiệu lực vào nhóm đã xóa. Lần chuyển bị từ chối, phiên nguồn dùng cho thao tác đó kết thúc và phiên khác không bị đổi. Từng chủ nhóm còn lại xóa đúng tài khoản trong thời gian tạm dừng. Sau khi cấp lại cấu hình, kiểm tra từng kho không có phiên của người bị xóa, liên kết đã nghỉ vẫn được ghi nhận, có đúng một sự kiện xóa, người đối chứng và chủ nhóm vẫn truy cập được.
+
+Đây là phép thử dịch vụ dùng danh tính giả đã qua bước xác nhận. Phần chuyển hướng và xác nhận của nhà cung cấp được thử riêng trong `e2e/organization.spec.ts` với nhà cung cấp cục bộ.
+
+Ngày 24/12/2026, ca Chromium này đạt 10/10 lượt liên tiếp với `--workers=1 --retries=0`. Khi tạm dừng đăng nhập, dùng bàn phím mở và hủy ba hộp thoại đổi vai trò, buộc đăng xuất và xóa ở 375, 768 và 1280 px trong hai ngôn ngữ. Khi cấu hình hoạt động trở lại, cảnh báo tạm dừng biến mất. Cả hai trạng thái đều nêu điều kiện đăng nhập lại vì cấu hình có thể thay đổi sau lần tải trang. Máy chủ giả lập chỉ lắng nghe trên máy thử.

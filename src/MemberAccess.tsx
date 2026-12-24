@@ -47,11 +47,18 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
     member.role !== "owner" &&
     data.actor.id !== id;
   const federated = data.federatedIds?.includes(id);
-  const identity = data.suspendedReviewerIds?.includes(id)
+  const suspended = federated && data.suspendedReviewerIds?.includes(id);
+  const identity = suspended
     ? t("Organization sign-in suspended", "Đăng nhập qua tổ chức đã tạm dừng")
     : federated
       ? t("Organization sign-in", "Đăng nhập qua tổ chức")
       : null;
+  const scope = federated
+    ? t(
+        "Other workspaces and the identity provider are unaffected.",
+        "Các nhóm khác và nhà cung cấp danh tính không bị ảnh hưởng.",
+      )
+    : "";
   const owned = data.items.filter((item) => item.authorId === id);
   const metrics = [
     [
@@ -71,19 +78,24 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
   ] as const;
   function signOut() {
     if (!editable || !guard || busy) return;
-    if (
-      window.confirm(
-        t(
-          `Sign ${name} out of this workspace on all devices?`,
-          `Buộc ${name} đăng xuất khỏi nhóm này trên mọi thiết bị?`,
-        ) +
-          "\n" +
-          t(
-            "They can sign in again. Their role, permissions and two-step verification settings stay the same.",
-            "Thành viên có thể đăng nhập lại. Vai trò, quyền truy cập và cài đặt xác thực hai bước vẫn giữ nguyên.",
-          ),
-      )
-    )
+    const lines = [
+      t(
+        `Sign ${name} out of this workspace on all devices?`,
+        `Buộc ${name} đăng xuất khỏi nhóm này trên mọi thiết bị?`,
+      ),
+      scope,
+      federated
+        ? t(
+            "Signing in again requires the organization’s permission.",
+            "Chỉ có thể đăng nhập lại khi tổ chức cho phép.",
+          )
+        : t("They can sign in again.", "Thành viên có thể đăng nhập lại."),
+      t(
+        "Their role, permissions and two-step verification settings stay the same.",
+        "Vai trò, quyền truy cập và cài đặt xác thực hai bước vẫn giữ nguyên.",
+      ),
+    ];
+    if (window.confirm(lines.filter(Boolean).join("\n")))
       void send("revokeMemberSessions", {
         id,
         expectedRole: member.role,
@@ -101,14 +113,15 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
     const lines = [
       remove
         ? t(
-            "Permanently remove " + name + "?",
-            "Xóa vĩnh viễn " + name + " khỏi nhóm?",
+            `Permanently remove ${name} from this workspace?`,
+            `Xóa vĩnh viễn ${name} khỏi nhóm này?`,
           )
         : name + " · " + roles[member.role] + " → " + roles[role],
       t(
-        "All sessions end and project access is removed.",
-        "Mọi phiên sẽ kết thúc và quyền dự án sẽ bị gỡ.",
+        "Their sessions end and project access is removed only in this workspace.",
+        "Chỉ các phiên và quyền truy cập dự án trong nhóm này bị thu hồi.",
       ),
+      scope,
       remove
         ? t(
             "Local sign-in data is cleared. The name and work history stay on file. This account still counts toward the 50-account limit.",
@@ -172,6 +185,14 @@ export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
       </div>
       {editable && (
         <>
+          {suspended && (
+            <p className="member-suspension-note">
+              {t(
+                "Restoring the configuration may reactivate unexpired sessions. Force sign-out before restoring it, or remove this member to permanently revoke access to this workspace.",
+                "Khôi phục cấu hình có thể kích hoạt lại các phiên chưa hết hạn. Hãy buộc đăng xuất trước khi khôi phục, hoặc xóa thành viên để thu hồi vĩnh viễn quyền truy cập nhóm này.",
+              )}
+            </p>
+          )}
           <dl>
             {metrics.map(([label, count]) => (
               <div key={label}>

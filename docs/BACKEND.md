@@ -602,3 +602,14 @@ Chỉ chủ nhóm nhận `workspace.projects[].revision` qua API. Khi đổi vai
 Trước khi mã hóa, lệnh `backup` xóa các dòng trong `review_slots`, `review_notices` và `project_authorities` trên bản SQLite tạm. Cả đường sao chép cục bộ và tải từ Blob đều đi qua bước này. Lịch sử phiếu và nhật ký truy cập vẫn được giữ để đối chiếu. Nhật ký `setAuthority` có thể chứa người được cấp quyền, hạn mức và thời hạn tại thời điểm ghi. Hạn chế người được đọc bản sao và giữ khóa tách biệt. Không coi bản sao là dữ liệu ẩn danh. Bản sao cũ không tự thay đổi.
 
 Khi chạy `watch` với số vòng hữu hạn, sau lần đọc phiên bản nguồn cuối, công cụ kiểm tra lại dấu nhận dạng tệp đã công bố và tuổi tính từ lúc bắt đầu chụp. Thiếu tệp, dấu nhận dạng khác, lỗi đọc thuộc tính, đồng hồ lùi về trước giờ chụp hoặc vượt ngưỡng tuổi đều khiến lệnh báo lỗi. Đúng bằng ngưỡng vẫn được chấp nhận. Đây là kiểm tra thuộc tính tệp tại thời điểm kết thúc. Dùng `inspect` để mở và thử phục hồi nội dung.
+
+## Phạm vi thu hồi khi dùng chung nhà cung cấp OIDC
+
+| Thao tác | Phiên đã cấp trong nhóm | Đăng nhập lại trong nhóm |
+| --- | --- | --- |
+| Bỏ định danh khỏi cấu hình | Yêu cầu mới bị chặn khi cấu hình có hiệu lực. Phiên chưa bị xóa có thể dùng lại nếu khôi phục cấu hình trước khi hết hạn. | Bị chặn trong thời gian tạm dừng. |
+| Buộc đăng xuất | Xóa các phiên của tài khoản trong nhóm kể cả khi đang tạm dừng. | Có thể cấp phiên mới khi vẫn đủ quyền. |
+| Đổi vai trò | Kết thúc phiên và gỡ quyền dự án. | Dùng vai trò mới nếu vẫn được phép đăng nhập. |
+| Xóa thành viên | Vô hiệu hóa tài khoản, giữ liên kết cũ để từ chối cấp lại. | Cùng định danh của cùng issuer và client bị chặn kể cả khi có tên trở lại trong cấu hình. |
+
+Ba thao tác của chủ nhóm không sửa nhà cung cấp hoặc kho nhóm khác. Bảng chỉ áp dụng cho liên kết đã tạo. Nếu một người chưa từng vào nhóm và chưa được cấp tài khoản cục bộ liên kết, phải gỡ mục cho phép trong cấu hình. Khi đổi issuer, client hoặc định danh, kiểm tra lại ánh xạ với tổ chức.

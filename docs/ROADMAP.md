@@ -311,3 +311,7 @@ Chủ nhóm có thể kết thúc các phiên hiện có của một người m�
 ## Mốc 6 · Kiểm tra trước khi phục hồi
 
 Đã bổ sung `restore-checked local` để ngăn tạo nhóm từ bản sao có lịch sử khác sổ. Cần diễn tập với người vận hành độc lập, bản sao lưu sổ ngoài máy và điểm đối chiếu từ nguồn nghiệp vụ. Ghi giờ giao dịch cuối được xác nhận, giờ bản sao gần nhất, giờ bắt đầu sự cố và giờ cấp lại quyền an toàn. Chưa có cam kết mức mất dữ liệu hoặc thời gian khôi phục trên hạ tầng doanh nghiệp.
+
+## Mốc 2 · Diễn tập nghỉ việc trên 10 nhóm
+
+Đã kiểm tra dịch vụ trên mười kho SQLite giả lập, gồm trường hợp khôi phục cấu hình trước khi hết hạn phiên. Việc gỡ một người vẫn cần chủ nhóm xác nhận riêng ở từng nơi. Không có danh sách nhóm toàn tổ chức dành cho một chủ nhóm. Trước pilot, cần quản trị viên định danh đối chiếu danh sách cấp quyền với nhóm thực tế, gồm người chưa từng đăng nhập, kiểm tra thời gian áp dụng cấu hình và xác nhận ngừng cấp phiên tại nhà cung cấp.

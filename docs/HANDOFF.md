@@ -348,3 +348,11 @@ Trong **Đóng góp**, chủ nhóm tìm mục **Chuỗi điều kiện đang ch�
 ## Khi tác vụ theo dõi kết thúc lỗi dù đã in kết quả thành công
 
 Mỗi dòng `verified: true` ghi nhận một lần chụp đã qua kiểm tra tại thời điểm công bố. Chờ mã thoát của cả tác vụ. Nếu mã khác 0, giữ lại các thế hệ, kiểm tra đường dẫn, đồng hồ, dung lượng và chạy `inspect`. Đối chiếu nguồn và sổ trước khi chọn bản phục hồi. Khi chủ động ngắt theo dõi, kiểm tra riêng giao dịch cuối vì có thể còn thay đổi chưa sao lưu.
+
+## Nghỉ việc khi một danh tính có mặt ở nhiều nhóm
+
+1. Quản trị viên định danh xác định phạm vi theo nhà cung cấp, ứng dụng và mã định danh đã cấp. Đối chiếu danh sách nhóm trước khi thay đổi cấu hình. Tên hiển thị có thể khác nhau giữa các nhóm. Không gửi mã định danh hay cookie vào nhật ký bàn giao chung.
+2. Ngừng cấp phiên ở nhà cung cấp theo quy trình của đơn vị. Phiên đã cấp trong Curnul có thời hạn riêng. Nếu chỉ tạm dừng đăng nhập, chủ nhóm chọn **Buộc đăng xuất** để đóng các phiên cũ trước khi cho phép đăng nhập trở lại.
+3. Với người đã nghỉ việc, từng chủ nhóm mở **Thành viên**, kiểm tra đúng tài khoản, dự án, ca duyệt và quyền chia sẻ. Chuyển giao trách nhiệm cần thiết rồi chọn **Xóa**. Thao tác này có hiệu lực vĩnh viễn cho liên kết hiện tại trong nhóm. Kiểm tra danh sách và sự kiện xóa trong **Nhật ký** ngay sau đó. Nếu danh sách thay đổi hoặc mất phản hồi, đọc lại trạng thái trước khi quyết định bước tiếp theo.
+4. Gỡ quyền trong cấu hình kể cả ở nhóm người đó chưa đăng nhập lần nào. Không để danh sách nhân viên rỗng trong cấu hình một nhóm. Nếu vừa gỡ người cuối cùng, quản trị viên cần điều chỉnh cấu hình nhóm và rà chính sách duyệt mở khóa trước khi áp dụng. Một cấu hình sai có thể dừng đăng nhập ở cả các nhóm khác.
+5. Đối chiếu từng nhóm với danh sách ban đầu. Ghi xác nhận của chủ nhóm, thời gian, kết quả kiểm tra và các ca còn chờ người tiếp nhận. Nhóm chưa xác nhận vẫn là việc còn mở. Kiểm tra riêng việc xử lý bản đã tải và hệ thống ngoài Curnul.
