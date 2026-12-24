@@ -10,6 +10,7 @@ import {
   requireMember,
 } from './projectPolicy.js'
 import { projectRole } from './projects.js'
+import { sessionAllowed } from './federation.js'
 import { createHash, randomUUID } from 'node:crypto'
 import type { DatabaseSync } from 'node:sqlite'
 import type {
@@ -136,20 +137,41 @@ export function snapshot(db: DatabaseSync, actor: Actor): WorkSnapshot {
     const rows = db
       .prepare(
         `
-      SELECT json_extract(data,'$.author') AS name, contribution_role AS role,
+      SELECT w.author AS uid, a.role AS account_role, json_extract(data,'$.projectId') AS project,
+             json_extract(data,'$.author') AS name, contribution_role AS role,
              json_extract(data,'$.version') AS version
-      FROM work_items WHERE coalesce(json_extract(data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
+      FROM work_items w JOIN accounts a ON a.id=w.author
+      WHERE coalesce(json_extract(data,'$.projectId'),'') IN (SELECT value FROM json_each(?))
+        AND a.enabled=1 AND a.role IN ('member','reviewer','owner')
         AND json_extract(data,'$.state')='verified'
         AND json_extract(data,'$.confirmed')=1 AND json_extract(data,'$.granted')=1
         AND json_extract(data,'$.shared')=1 ORDER BY name, role, version
     `,
       )
       .all(allowed.view)
+    // A stale shared flag must not outlive author access. Cache within this
+    // projection only so a later membership or organization change takes effect.
+    const enabled = new Map<string, boolean>()
+    const rights = new Map<string, boolean>()
     result.credentials = rows
-      .filter(
-        (row) =>
-          typeof row.name === 'string' && !privacyFindings(row.name).length,
-      )
+      .filter((row) => {
+        if (typeof row.name !== 'string' || privacyFindings(row.name).length)
+          return false
+        const author: Actor = {
+          id: String(row.uid),
+          role: row.account_role as Actor['role'],
+          name: row.name,
+        }
+        if (!enabled.has(author.id))
+          enabled.set(author.id, sessionAllowed(db, author))
+        if (!enabled.get(author.id)) return false
+        const key = JSON.stringify([author.id, row.project])
+        if (!rights.has(key)) {
+          const role = projectRole(db, author, row.project)
+          rights.set(key, !!role && role !== 'viewer')
+        }
+        return rights.get(key)
+      })
       .map((row) => ({
         name: String(row.name),
         role: row.role as WorkRole,
@@ -603,8 +625,46 @@ export function persistEvent(
   ).run(item.id, actor.id, actor.role, JSON.stringify(event), revision)
 }
 
-// Called by the membership service inside its write transaction. A savepoint
-// keeps publication and history inseparable even when the caller handles errors.
+// Called inside the owner's membership transaction, after project detachment.
+// A reset changes permissions and history, never the verified evidence.
+export function resetWorkspaceAccess(
+  db: DatabaseSync,
+  admin: Actor,
+  accountId: string,
+) {
+  if (admin.role !== 'owner' || admin.id === accountId || !active(db, admin))
+    fail('FORBIDDEN')
+  const rows = db
+    .prepare(
+      `SELECT data FROM work_items WHERE author=? AND (
+      json_extract(data,'$.shared')=1 OR json_extract(data,'$.granted')=1
+      OR json_extract(data,'$.confirmed')=1)`,
+    )
+    .all(accountId)
+  const at = new Date().toISOString()
+  for (const row of rows) {
+    const item: RecordData = JSON.parse(String(row.data))
+    resetPermissions(item)
+    item.updated = at
+    persistEvent(db, item, admin, 'workspaceAccess', '')
+  }
+  // Keep consumed request IDs unusable, even after fresh authorization.
+  db.prepare(
+    "UPDATE work_retries SET fingerprint='revoked' WHERE actor=? AND fingerprint<>'revoked'",
+  ).run(accountId)
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='status_passes'",
+      )
+      .get()
+  )
+    db.prepare(
+      'DELETE FROM status_passes WHERE item IN (SELECT id FROM work_items WHERE author=?)',
+    ).run(accountId)
+}
+
+// A narrower publication-only operation preserves private credential rights.
 export function unpublishDeparting(
   db: DatabaseSync,
   admin: Actor,

@@ -998,7 +998,7 @@ it('preserves guarded publication on recovery but retires the pending request an
 }, 45000)
 
 it('retains organization-only approval across recovery without carrying over identities or a pending request', async () => {
-  const { owner, dir, code, auth, backup, restore, replacement } = await setup()
+  const { owner, dir, code, auth, backup, restore, replacement, file } = await setup()
   const issuer = 'https://issuer.example.invalid'
   const clientId = 'synthetic-client'
   const configure = (workspace: string, sub: string, name: string) => {
@@ -1054,6 +1054,13 @@ it('retains organization-only approval across recovery without carrying over ide
     })
     expect(copy.w.pilot).toEqual({ locked: true, revision: 3 })
     expect(copy.w.pilotOrganization).toBe(true)
+    expect(copy.w.memberAccess).toEqual({})
+    const restored = new DatabaseSync(file(fresh), { readOnly: true })
+    try {
+      expect(restored.prepare('SELECT * FROM workspace_access').all()).toEqual([])
+    } finally {
+      restored.close()
+    }
     expect(copy.w.pilotReview).toEqual({
       eligible: 0,
       pendingUntil: null,

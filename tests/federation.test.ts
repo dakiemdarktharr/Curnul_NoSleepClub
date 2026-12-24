@@ -783,3 +783,29 @@ it("does not overwrite conflicting scope metadata or permit a local unlock", asy
     dir,
   );
 });
+
+it("hides an otherwise valid publication while its federated author is suspended", async () => {
+  const sid = await login();
+  const author = await active(sid);
+  const observer = await login(second.sub);
+  const created = await request(sid, author, "create", {
+    title: "Synthetic contribution",
+    source: "Mock record",
+    role: "test",
+    evidence: "Sample",
+  });
+  if (!created.body.ok || !created.body.workspace) throw Error("create");
+  const { id, version } = created.body.workspace.items[0];
+  await manage("verify", { id, version, revision: 1 });
+  await manage("grant", { id, version, revision: 2 });
+  await request(sid, author, "confirm", { id, version, revision: 3 });
+  await request(sid, author, "share", { id, version, revision: 4 });
+  const credential = { name: first.name, role: "test", version };
+  expect((await active(observer)).credentials).toEqual([credential]);
+  config({ staff: [second] });
+  expect(await state(sid)).toBeNull();
+  expect((await active(observer)).credentials).toEqual([]);
+  expect((await active(ownerSid)).items[0].shared).toBe(true);
+  config();
+  expect((await active(observer)).credentials).toEqual([credential]);
+}, 15000);

@@ -201,3 +201,7 @@ Trong Lên lịch duyệt, mở Kiểm tra điều kiện và chọn phiếu đ�
 ## K05 · Thông báo hủy ca riêng tư
 
 Thử bằng hai phiên độc lập. Chủ nhóm đặt và hủy ca. Người duyệt tải lại mục Đóng góp hoặc Giờ rảnh. Kiểm tra giờ trong Ca đã hủy, đặt lại cùng giờ rồi mở ca mới từ thông báo. Đánh dấu đã đọc và tải lại. Thông báo cũ phải biến mất và lịch mới vẫn còn.
+
+## J05 · Thu hồi quyền khi rời nhóm
+
+Trước khi thu hồi quyền, nếu chính sách cho phép, nhân viên có thể tải chứng nhận đã cấp từ Hồ sơ của tôi. Trong Thành viên, kiểm tra đúng tài khoản và phạm vi ảnh hưởng, sau đó chọn Người xem hoặc Xóa. Phiếu đã xác minh vẫn có lịch sử. Bản tải xuống từ trước không thể thu hồi từ thiết bị. Sau khi cấp lại quyền, cần xác nhận mới của tác giả và cấp quyền xuất mới. Kiểm tra lại lịch và quyền dự án.

@@ -19,6 +19,7 @@ const known: Record<string, string> = {
   status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
   workspace_pilot: 'id locked revision guard?',
+  workspace_access: 'uid revision',
   account_recovery: 'uid digest expiry',
   federated_accounts: 'uid binding',
   account_totp: 'uid sealed active expires last_step session',
@@ -424,6 +425,7 @@ export async function resetForRestore(
     if (tables.has('status_passes')) db.exec('DELETE FROM status_passes')
     if (tables.has('account_totp')) db.exec('DELETE FROM account_totp')
     if (tables.has('account_recovery')) db.exec('DELETE FROM account_recovery')
+    if (tables.has('workspace_access')) db.exec('DELETE FROM workspace_access')
     db.exec(`
       DELETE FROM sessions;
       DELETE FROM invites;

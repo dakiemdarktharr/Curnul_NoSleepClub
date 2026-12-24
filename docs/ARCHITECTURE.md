@@ -203,3 +203,7 @@ Sau khi mở lại các phiếu đã xác minh, máy chủ kiểm tra cả ca c�
 ## K05 · Thông báo hủy ca riêng tư
 
 Máy chủ đối chiếu các ca trước và sau thao tác trong cùng giao dịch SQLite. Khi một ca mất hiệu lực, thông báo riêng chỉ cung cấp giờ bắt đầu và mã đọc dùng một lần cho tài khoản đã nhận lịch. Lịch mới trùng giờ có mã đặt riêng. Khôi phục dữ liệu xóa lịch và thông báo cũ. Không gửi thư hay thông báo đẩy.
+
+## J05 · Thu hồi quyền khi rời nhóm
+
+Giao diện chủ nhóm gửi expectedRole và expectedAccess khi gọi setRole hoặc remove. Khi trạng thái được kiểm tra đã thay đổi, giao diện tải lại danh sách trước khi chủ nhóm quyết định lần nữa. Ứng dụng khách cũ bỏ qua cả hai trường vẫn dùng luồng tương thích và không có bảo vệ này. Quyền thao tác luôn được kiểm tra bằng phiên máy chủ. Sự kiện workspaceAccess không được tính vào đóng góp cá nhân. Mã yêu cầu cũ bị vô hiệu hóa để không phát lại lần xuất trước khi quyền thay đổi.

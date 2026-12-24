@@ -409,3 +409,7 @@ Phiếu thiếu điều kiện xác minh không thể giữ ca, kể cả khi đ
 ## K05 · Thông báo hủy ca riêng tư
 
 Khi một lượt giữ chỗ bị hủy trước lúc kết thúc, slotNotices trả tối đa 48 thông báo mới nhất cho từng tài khoản, gồm id ngẫu nhiên và start. Không kèm tên, mã phiếu, lý do hoặc mã đặt ca. Đánh dấu đã đọc bằng dismissSlotNotice với id và thông tin phiên. Gửi lại cùng yêu cầu không làm mất thông báo mới. Thông báo tự ẩn khi hết giờ, các dòng cũ được dọn khi ghi thông báo tiếp theo.
+
+## J05 · Thu hồi quyền khi rời nhóm
+
+Thành viên hiển thị số dự án, phiếu đã được cấp quyền xuất, phiếu đang chia sẻ và ca đang giữ theo dữ liệu chủ nhóm vừa tải. Khi chuyển sang người xem hoặc xóa tài khoản, máy chủ kết thúc phiên, gỡ quyền dự án, xóa quyền xuất và xác nhận trên cả phiếu chưa công khai. Trạng thái xác minh và lịch sử vẫn còn. Cấp lại vai trò không khôi phục quyền cũ. Người từng khai báo lịch cần mở lại giờ rảnh hoặc chọn xác nhận thủ công. Tài khoản chưa khai báo vẫn dùng quy trình thủ công mặc định.

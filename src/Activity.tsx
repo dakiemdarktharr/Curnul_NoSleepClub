@@ -100,6 +100,10 @@ export default function Activity({
     share: t("Shared", "Đã chia sẻ"),
     unshare: t("Sharing stopped", "Ngừng chia sẻ"),
     export: t("Exported", "Đã xuất"),
+    workspaceAccess: t(
+      "Workspace permissions reset",
+      "Đã thu hồi quyền chia sẻ và xuất",
+    ),
     projectAccess: t("Project access changed", "Thay đổi quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t("Review access changed", "Thay đổi quyền duyệt"),

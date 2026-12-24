@@ -1,0 +1,142 @@
+import { useState } from "react";
+import type { WorkspaceData } from "../shared/session";
+import type { Actor } from "../shared/work";
+import "./memberAccess.css";
+
+type Props = {
+  member: Actor;
+  data: WorkspaceData;
+  vi: boolean;
+  roles: Record<Actor["role"], string>;
+  busy: boolean;
+  send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
+};
+
+export function MemberAccess({ member, data, vi, roles, busy, send }: Props) {
+  const t = (en: string, vn: string) => (vi ? vn : en);
+  const [role, setRole] = useState(member.role);
+  const { name, id } = member;
+  const expectedAccess = data.memberAccess?.[id];
+  const editable = member.role !== "owner" && data.actor.id !== id;
+  const federated = data.federatedIds?.includes(id);
+  const identity = data.suspendedReviewerIds?.includes(id)
+    ? t("Organization sign-in suspended", "Đăng nhập qua tổ chức đã tạm dừng")
+    : federated
+      ? t("Organization sign-in", "Đăng nhập qua tổ chức")
+      : null;
+  const owned = data.items.filter((item) => item.authorId === id);
+  const metrics = [
+    [
+      t("Projects", "Dự án"),
+      data.projects.filter((p) => p.memberIds?.includes(id)).length,
+    ],
+    [
+      t("Export grants", "Quyền xuất"),
+      owned.filter((item) => item.granted).length,
+    ],
+    [t("Shared", "Đang chia sẻ"), owned.filter((item) => item.shared).length],
+    [
+      t("Review slots", "Ca duyệt"),
+      data.slots.filter((slot) => slot.reviewer === id).length,
+    ],
+  ] as const;
+  function change(remove: boolean) {
+    if (
+      !expectedAccess ||
+      !editable ||
+      busy ||
+      (!remove && role === member.role)
+    )
+      return;
+    const lines = [
+      remove
+        ? t(
+            "Permanently remove " + name + "?",
+            "Xóa vĩnh viễn " + name + " khỏi nhóm?",
+          )
+        : name + " · " + roles[member.role] + " → " + roles[role],
+      t(
+        "All sessions end and project access is removed.",
+        "Mọi phiên sẽ kết thúc và quyền dự án sẽ bị gỡ.",
+      ),
+      remove || role === "viewer"
+        ? t(
+            "Sharing and export permissions end. Downloaded copies remain.",
+            "Quyền chia sẻ và xuất bị thu hồi. Bản đã tải xuống vẫn còn.",
+          )
+        : t(
+            "Project grants must be issued again.",
+            "Cần cấp lại quyền xuất của dự án.",
+          ),
+      !remove && !federated
+        ? t(
+            "Local recovery codes expire. Two-step sign-in stays on if enabled.",
+            "Mã khôi phục cũ hết hiệu lực. Xác thực hai bước vẫn được giữ nếu đã bật.",
+          )
+        : "",
+    ];
+    if (window.confirm(lines.filter(Boolean).join("\n")))
+      void send(remove ? "remove" : "setRole", {
+        id,
+        expectedRole: member.role,
+        expectedAccess,
+        ...(!remove && { role }),
+      });
+  }
+  return (
+    <section className="panel ws-box member-access">
+      <div className="ws-row">
+        <b>{name}</b>
+        <span>{roles[member.role]}</span>
+        {identity && <small>{identity}</small>}
+      </div>
+      {editable && (
+        <>
+          <dl>
+            {metrics.map(([label, count]) => (
+              <div key={label}>
+                <dt>{label}</dt>
+                <dd>{count}</dd>
+              </div>
+            ))}
+          </dl>
+          {!expectedAccess && (
+            <p role="status">
+              {t("Refresh to manage access.", "Tải lại để quản lý quyền.")}
+            </p>
+          )}
+          <div className="ws-row">
+            <select
+              aria-label={t("Role for ", "Vai trò của ") + name}
+              value={role}
+              onChange={(e) => setRole(e.target.value as Actor["role"])}
+              disabled={busy}
+            >
+              {(["member", "reviewer", "viewer"] as const).map((value) => (
+                <option key={value} value={value}>
+                  {roles[value]}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className="btn"
+              disabled={!expectedAccess || busy || role === member.role}
+              onClick={() => change(false)}
+            >
+              {t("Update role", "Đổi vai trò")}
+            </button>
+            <button
+              type="button"
+              className="btn ws-danger"
+              disabled={!expectedAccess || busy}
+              onClick={() => change(true)}
+            >
+              {t("Remove", "Xóa")}
+            </button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}

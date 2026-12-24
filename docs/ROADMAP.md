@@ -193,3 +193,7 @@ Máy chủ hỗ trợ khai báo điều kiện xác minh, chỉ ra vòng và ki�
 ## K05 · Thông báo hủy ca riêng tư
 
 Người duyệt có thể xem thông báo hủy trong ứng dụng sau khi tải lại dữ liệu. Bản thử giữ tối đa 48 thông báo cho mỗi tài khoản tới cuối ca. Cần đo thời gian từ khi hủy đến khi người duyệt biết tin, nhất là với ca đã bắt đầu, trước khi chốt kênh báo và thời hạn lưu.
+
+## J05 · Thu hồi quyền khi rời nhóm
+
+Đã thử thu hồi quyền trên phiếu ngoài dự án, kể cả khi chuyển người xem về vai trò ban đầu. Còn cần kiểm chứng quy trình nghỉ việc của đơn vị, vòng đời tài khoản tổ chức và cách trợ giúp nhân viên chưa kịp tải chứng nhận trước khi quyền bị thu hồi.

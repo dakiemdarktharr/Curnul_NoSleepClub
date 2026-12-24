@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, beforeEach, expect, it } from 'vitest'
 import type { Actor, Item } from '../shared/work.js'
-import { initWork, persistEvent } from '../server/work.js'
+import { initWork, persistEvent, snapshot } from '../server/work.js'
 import {
   mutateProject,
   projectVisible,
@@ -177,6 +177,23 @@ it('guards membership and names, rejects stale changes and permits only enabled 
   expect(() => set(id, 2, viewer)).toThrow('FORBIDDEN')
   db.exec("UPDATE accounts SET enabled=0 WHERE id='o'")
   expect(() => set(id, 2, member, false)).toThrow('FORBIDDEN')
+})
+it('hides legacy shares from disabled authors and authors with only viewer access to the project', () => {
+  const project = create('Synthetic')
+  set(project, 1, member)
+  set(project, 2, viewer)
+  seed('scoped', member, project)
+  seed('workspace', member)
+  seed('independent', owner, project)
+  const names = () => snapshot(db, viewer).credentials.map((c) => c.name)
+  expect(names()).toEqual(['M', 'M', 'O'])
+  db.prepare("UPDATE project_members SET role='viewer' WHERE uid=?").run(member.id)
+  expect(names()).toEqual(['M', 'O'])
+  db.prepare("UPDATE accounts SET role='viewer' WHERE id=?").run(member.id)
+  expect(names()).toEqual(['O'])
+  db.prepare("UPDATE accounts SET role='member', enabled=0 WHERE id=?").run(member.id)
+  expect(names()).toEqual(['O'])
+  expect(read('scoped').shared).toBe(true)
 })
 it('revokes author rights only in the removed project and records even unshared items', () => {
   const a = create('A'),

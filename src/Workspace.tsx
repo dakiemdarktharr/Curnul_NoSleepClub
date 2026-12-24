@@ -1,3 +1,4 @@
+import { MemberAccess } from "./MemberAccess";
 import {
   ReviewDependencies,
   DependencySummary,
@@ -192,6 +193,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   const stale = useRef(false);
   const retry = useRef<{ body: string; id: string } | null>(null);
   const errors: Record<string, string> = {
+    MEMBER_CHANGED: t(
+      "Access changed. Check the updated member before trying again.",
+      "Quyền đã thay đổi. Kiểm tra lại thành viên trước khi thử lại.",
+    ),
     APPEAL_SOURCE: t(
       "The original pair is unavailable or has been superseded. Check with the owner before requesting a new nomination.",
       "Cặp nguồn ban đầu không còn khả dụng hoặc đã được thay thế. Hãy trao đổi với chủ nhóm trước khi đề nghị được đề cử lại.",
@@ -606,6 +611,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             return false;
           }
           if (
+            (action === "setRole" || action === "remove") &&
+            current &&
+            result.error === "STALE_VERSION"
+          ) {
+            clear();
+            missingRecord = "MEMBER_CHANGED";
+            return false;
+          }
+          if (
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
               action === "replySlot" ||
@@ -922,8 +936,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               missingRecord &&
               mounted.current &&
               current?.sessionTag === identity.current?.sessionTag
-            )
+            ) {
+              if (missingRecord === "MEMBER_CHANGED") setPanel("members");
               setError(missingRecord);
+            }
           });
         } else if (workspaceRoot.current)
           workspaceRoot.current.style.removeProperty("visibility");
@@ -1093,6 +1109,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     pilotLock: t("Pilot lock applied", "Đã khóa theo chế độ thử nghiệm"),
     setDependency: t("Review prerequisites changed", "Đã đổi điều kiện duyệt"),
     setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
+    workspaceAccess: t(
+      "Workspace permissions reset",
+      "Đã thu hồi quyền chia sẻ và xuất",
+    ),
     projectAccess: t("Project access updated", "Cập nhật quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
     assignReviewer: t(
@@ -2486,85 +2506,18 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         </div>
                       )}
                     </section>
-                    <p className="ws-hint">
-                      {t(
-                        "Changing a workspace role signs that person out. For local accounts it also cancels their recovery code. If two-step verification is on, they need a fresh authenticator code to sign in. Ask them to generate a new recovery code afterwards.",
-                        "Đổi vai trò trong không gian sẽ đăng xuất người đó. Với tài khoản cục bộ, mã khôi phục cũng bị hủy. Nếu đã bật xác thực hai bước, họ cần mã mới từ ứng dụng xác thực khi đăng nhập lại. Hãy nhắc họ tạo lại mã khôi phục sau đó.",
-                      )}
-                    </p>
-                    {projects.length > 0 && (
-                      <p className="ws-hint">
-                        {t(
-                          "Changing a workspace role removes that person from every project. Reassign project access in Projects. Previous sharing and export grants stay revoked.",
-                          "Đổi vai trò trong không gian sẽ gỡ người đó khỏi mọi dự án. Bạn có thể thêm lại ở mục Dự án. Quyền chia sẻ và xuất cũ vẫn bị thu hồi.",
-                        )}
-                      </p>
-                    )}
                     {data.members.map((m) => (
-                      <div className="panel ws-box ws-row" key={m.id}>
-                        <b>{m.name}</b> · {roles[m.role]}
-                        {data.federatedIds?.includes(m.id) && (
-                          <small className="ws-hint">
-                            {data.suspendedReviewerIds?.includes(m.id)
-                              ? t(
-                                  "Organization sign-in suspended",
-                                  "Đăng nhập qua tổ chức đã tạm dừng",
-                                )
-                              : t(
-                                  "Organization sign-in",
-                                  "Đăng nhập qua tổ chức",
-                                )}{" "}
-                            ·{" "}
-                            {t(
-                              "Removal is permanent.",
-                              "Xóa thành viên này là vĩnh viễn.",
-                            )}
-                          </small>
-                        )}
-                        {m.id !== data.actor.id && m.role !== "owner" && (
-                          <>
-                            <form
-                              key={m.role}
-                              className="ws-row"
-                              onSubmit={submit("setRole", { id: m.id })}
-                            >
-                              <select
-                                name="role"
-                                aria-label={
-                                  t("Role for ", "Vai trò của ") + m.name
-                                }
-                                defaultValue={m.role}
-                              >
-                                {roleOptions}
-                              </select>
-                              <button className="btn">
-                                {t("Update role", "Đổi vai trò")}
-                              </button>
-                            </form>
-                            <button
-                              className="btn ws-danger"
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    data.federatedIds?.includes(m.id)
-                                      ? t(
-                                          "Removal is permanent. Remove this organization test account from the workspace? ",
-                                          "Thao tác này không thể hoàn tác. Xóa tài khoản thử nghiệm của tổ chức khỏi không gian? ",
-                                        ) + m.name
-                                      : t(
-                                          "Remove this member? ",
-                                          "Xóa thành viên này? ",
-                                        ) + m.name,
-                                  )
-                                )
-                                  void request("remove", { id: m.id });
-                              }}
-                            >
-                              {t("Remove", "Xóa")}
-                            </button>
-                          </>
-                        )}
-                      </div>
+                      <MemberAccess
+                        key={
+                          m.id + "-" + m.role + "-" + data.memberAccess?.[m.id]
+                        }
+                        member={m}
+                        data={data}
+                        vi={vi}
+                        roles={roles}
+                        busy={busy}
+                        send={request}
+                      />
                     ))}
                   </>
                 )}

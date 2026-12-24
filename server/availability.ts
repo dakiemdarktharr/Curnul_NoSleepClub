@@ -69,6 +69,32 @@ export function availability(
 
 const fields = new Set(['action', 'actorId', 'sessionTag', 'revision'])
 
+// An account that declared availability must opt back in after losing
+// contributor access. Deleting its row would silently restore manual booking.
+export function resetAvailability(
+  db: DatabaseSync,
+  uid: string,
+  removed: boolean,
+) {
+  if (!initialized(db)) return
+  if (removed) {
+    db.prepare('DELETE FROM review_availability WHERE uid=?').run(uid)
+    return
+  }
+  const row = db
+    .prepare('SELECT * FROM review_availability WHERE uid=?')
+    .get(uid)
+  if (!row || (row.checked_at === 0 && row.starts === '[]' && !row.manual))
+    return
+  if (!Number.isSafeInteger(Number(row.revision) + 1))
+    throw Error('INVALID_STATE')
+  // Pre-opt-out schedules have no manual column. No migration is needed.
+  db.prepare(
+    `UPDATE review_availability SET revision=revision+1, checked_at=0, starts='[]'
+      ${row.manual === undefined ? '' : ',manual=0'} WHERE uid=?`,
+  ).run(uid)
+}
+
 export function setAvailability(
   db: DatabaseSync,
   actor: Actor,

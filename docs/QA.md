@@ -326,3 +326,7 @@ Chạy tests/slotReplies.test.ts và e2e/dependencies.spec.ts. Kiểm tra chặn
 ## K05 · Thông báo hủy ca riêng tư
 
 Chạy tests/slotReplies.test.ts, tests/dr.test.ts và e2e/scope.spec.ts. Kiểm tra ca bị hủy, đổi người, đặt lại cùng giờ, đọc thông báo từ tài khoản khác, khôi phục, hết giờ và trường hợp người duyệt tự từ chối.
+
+## J05 · Thu hồi quyền khi rời nhóm
+
+Chạy tests/offboarding.test.ts, tests/availability.test.ts và e2e/offboarding.spec.ts. Kiểm tra phiếu đã chia sẻ, chỉ cấp quyền xuất, chỉ xác nhận, tệp đã tải và lịch rảnh. Thử hạ quyền, vào lại và đổi vai trò hai lần từ tab khác trước khi xóa. Kiểm tra người xem không còn thấy chứng nhận sau khi tác giả mất quyền.

@@ -393,3 +393,72 @@ it('reads pre-migration schedules without writing and upgrades only on mutation'
     db.close()
   }
 })
+
+it.each(['declared', 'manual'])(
+  'pauses %s availability on downgrade and requires fresh consent after promotion',
+  async (mode) => {
+    const { owner, reviewer, add, entry } = await team()
+    const peer = await add('Peer', 'member')
+    const peerSchedule = await peer.set(0, [start + step])
+    await reviewer.set(0, [start])
+    const manual = mode === 'manual'
+    if (manual) await reviewer.manual(1)
+    const revision = manual ? 2 : 1
+    const id = reviewer.id
+    const downgraded = await owner.call('setRole', { id, role: 'viewer' })
+    expect(downgraded.availability).toEqual(peerSchedule.availability)
+    const paused = { uid: id, revision: revision + 1, checkedAt: 0, starts: [] }
+    const db = new DatabaseSync(join(dir, downgraded.code + '.sqlite'), {
+      readOnly: true,
+    })
+    try {
+      expect(
+        db.prepare('SELECT * FROM review_availability WHERE uid=?').get(id),
+      ).toEqual({
+        uid: id,
+        revision: paused.revision,
+        checked_at: 0,
+        starts: '[]',
+        manual: 0,
+      })
+    } finally {
+      db.close()
+    }
+    await expect(reviewer.set(revision, [start])).rejects.toThrow(
+      'UNAUTHORIZED',
+    )
+    const promoted = await owner.call('setRole', { id, role: 'reviewer' })
+    expect(promoted.availability).toContainEqual(paused)
+    const returned = await reviewer.login()
+    expect((await returned.state()).availability).toEqual([paused])
+    const request = await entry('Requires reconfirmation')
+    for (const choice of [{}, { manualRevision: revision }])
+      await expect(
+        owner.call('planReviews', { entries: [{ ...request, ...choice }] }),
+      ).rejects.toThrow('CONFLICT')
+    await expect(returned.set(revision, [start])).rejects.toThrow(
+      'STALE_VERSION',
+    )
+    await returned.set(paused.revision, [start])
+    const booked = await owner.call('planReviews', { entries: [request] })
+    expect(booked.slots).toHaveLength(1)
+    expect((await peer.state()).availability).toEqual(peerSchedule.availability)
+  },
+  15000,
+)
+
+it('does not enroll a never-declared reviewer during a viewer round trip', async () => {
+  const { owner, reviewer, add, entry } = await team()
+  const peer = await add('Peer', 'member')
+  await peer.set(0, [start])
+  const id = reviewer.id
+  await owner.call('setRole', { id, role: 'viewer' })
+  await owner.call('setRole', { id, role: 'reviewer' })
+  expect((await (await reviewer.login()).state()).availability ?? []).toEqual(
+    [],
+  )
+  const request = await entry('Still manual by default')
+  expect(
+    (await owner.call('planReviews', { entries: [request] })).slots,
+  ).toHaveLength(1)
+}, 15000)

@@ -21,6 +21,7 @@ export type WorkAction =
   | 'export'
   | 'pilotLock'
   | 'projectAccess'
+  | 'workspaceAccess'
   | 'restore'
   | 'setDependency'
   | 'setAmount'

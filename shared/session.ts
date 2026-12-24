@@ -134,6 +134,7 @@ export interface WorkspaceData extends WorkSnapshot {
   availability?: ReviewAvailability[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only
+  memberAccess?: Record<string, string>; // owner-only snapshot for membership changes
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only
   vnptReady: boolean;
   signing: boolean;

@@ -41,7 +41,11 @@ import {
 } from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
 import { planReviews } from "./planReviews.js";
-import { availability, setAvailability } from "./availability.js";
+import {
+  availability,
+  resetAvailability,
+  setAvailability,
+} from "./availability.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
 import {
@@ -51,6 +55,7 @@ import {
   setDependency,
 } from "./scope.js";
 import { dependencyView } from "./dependencies.js";
+import { advanceAccess, memberAccess } from "./memberAccess.js";
 import { issueStatus, checkStatus } from "./statusPass.js";
 import {
   issuePortableReceipt,
@@ -95,7 +100,7 @@ import {
   reopenDependencies,
   snapshot,
   work,
-  unpublishDeparting,
+  resetWorkspaceAccess,
 } from "./work.js";
 import { attachInvoice } from "./evaluationInvoice.js";
 import { stopUnsafeEvaluation } from "./trials.js";
@@ -266,7 +271,7 @@ function view(
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
   const recoveryExpires = recoveryExpiry(db, actor.id);
-  return {
+  const data: WorkspaceData = {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
     ...pilotView(db, actor, code),
@@ -330,6 +335,8 @@ function view(
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
+  if (admin) data.memberAccess = memberAccess(db, data);
+  return data;
 }
 export async function execute(
   input: Record<string, unknown>,
@@ -1042,7 +1049,22 @@ export async function execute(
             )
             .get(id);
           if (!target) return fail("FORBIDDEN");
+          if (input.expectedRole !== undefined) {
+            if (
+              typeof input.expectedRole !== "string" ||
+              !["member", "reviewer", "viewer"].includes(input.expectedRole)
+            )
+              fail("INVALID_INPUT");
+            if (target.role !== input.expectedRole) fail("STALE_VERSION");
+            if (
+              typeof input.expectedAccess !== "string" ||
+              input.expectedAccess !==
+                view(db, user, code, cookie).memberAccess?.[id]
+            )
+              fail("STALE_VERSION");
+          } else if (input.expectedAccess !== undefined) fail("INVALID_INPUT");
           if (a === "setRole" && target.role === role) fail("INVALID_STATE");
+          advanceAccess(db, id);
           demotion =
             a === "setRole" &&
             (role === "viewer" ||
@@ -1064,13 +1086,19 @@ export async function execute(
               );
             invalidateVotes(db, id);
             invalidateTrialClaims(db, id);
-            clearAssignments(db, user, id);
           }
+          const resetAccess =
+            a === "remove" || role === "viewer" || target.role === "viewer";
+          if (target.role === "reviewer" || resetAccess)
+            clearAssignments(db, user, id);
           cancelReservations(db, id);
-          if (a === "remove" || role === "viewer") cancelPending(db, id);
-          if (a === "remove" || role === "viewer") {
+          if (resetAccess) {
+            // Legacy viewer accounts can still have pre-demotion rights.
+            // Clear them before restoring any contributor role.
+            cancelPending(db, id);
             clearAssignments(db, user, id, true);
-            unpublishDeparting(db, user, id);
+            resetWorkspaceAccess(db, user, id);
+            resetAvailability(db, id, a === "remove");
           }
           if (a === "remove")
             db.prepare("UPDATE accounts SET enabled=0 WHERE id=?").run(id);
