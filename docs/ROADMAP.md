@@ -276,8 +276,12 @@ Ba bộ 86, 60 và 72 câu giả lập đã công khai để kiểm thử hồi 
 
 ## K06 · Rà phiên bản lưu trên máy chủ
 
-Đã bổ sung báo cáo phiên bản lưu cho chủ nhóm. Kiểm tra trên SQLite giả lập có nội dung đã bị thay thế, bản khôi phục, khoảng trống và sự kiện bất thường. Đã thêm trạng thái theo dõi từng phát hiện cho chủ nhóm. Còn cần quy trình chuyển xử lý cho người phụ trách, bộ nhãn độc lập và đo độ trễ khi gần giới hạn dung lượng. Chưa cho phép dùng dữ liệu doanh nghiệp.
+Đã bổ sung báo cáo phiên bản lưu cho chủ nhóm. Kiểm tra trên SQLite giả lập có nội dung đã bị thay thế, bản khôi phục, khoảng trống và sự kiện bất thường. Đã thêm trạng thái theo dõi từng phát hiện cho chủ nhóm. Còn cần bộ nhãn độc lập và đo độ trễ khi gần giới hạn dung lượng. Chưa cho phép dùng dữ liệu doanh nghiệp.
 
 ## K06 · Theo dõi cảnh báo từng phiên bản
 
-Chủ nhóm đã có thể theo dõi phiên bản cần điều tra, cần chuyển xử lý hoặc nghi báo nhầm và mở lại quyết định. Không gửi thông báo hay xóa nội dung cũ. Chưa có người nhận bàn giao, cơ chế xác nhận đã khắc phục, thời hạn xử lý và quy trình duyệt lại độc lập. Cần thống nhất các bước đó với đơn vị trước khi dùng ngoài thử nghiệm.
+Chủ nhóm đã có thể theo dõi phiên bản cần điều tra, cần chuyển xử lý hoặc nghi báo nhầm và mở lại quyết định. Đánh dấu cần chuyển xử lý không tự giao việc hay xóa nội dung cũ.
+
+## K06 · Giao tác giả kiểm tra cảnh báo
+
+Đã có bàn giao trong ứng dụng cho tác giả gốc, xác nhận kiểm tra và bước chủ nhóm đóng yêu cầu. Còn cần quy định thời hạn, người thay thế khi tác giả nghỉ việc, cách xác minh khắc phục và duyệt độc lập. Đo thời gian tải trạng thái khi có nhiều yêu cầu đang mở. Bộ nhãn độc lập và đánh giá với đơn vị vẫn còn thiếu.

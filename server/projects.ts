@@ -1,3 +1,4 @@
+import { reopenPrivacy } from './reopenPrivacy.js'
 import {
   authorities,
   hasControls,
@@ -181,6 +182,7 @@ function revokeAccess(
   clearAuthor: boolean,
   workRole?: string,
 ) {
+  if (clearAuthor) reopenPrivacy(db, uid, projectId)
   if (
     clearAuthor &&
     db

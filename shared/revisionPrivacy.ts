@@ -11,7 +11,13 @@ export interface RevisionPrivacy {
 }
 
 export type PrivacyStatus =
-  'open' | 'investigating' | 'escalated' | 'falseAlarm'
+  | 'open'
+  | 'investigating'
+  | 'escalated'
+  | 'falseAlarm'
+  | 'assigned'
+  | 'acknowledged'
+  | 'closed'
 export interface PrivacyCase {
   id: string
   version: number
@@ -20,5 +26,6 @@ export interface PrivacyCase {
   status: PrivacyStatus
   revision: number
   token: string
+  canAssign?: true
   changed?: true
 }

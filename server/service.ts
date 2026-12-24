@@ -18,7 +18,8 @@ import { assertPublicText } from "../shared/privacy.js";
 import { fetchFeeds } from "./feeds.js";
 import { readCosts, readCostHistory, saveCosts } from "./costs.js";
 import { recognition } from "./recognition.js";
-import { privacyCases } from "./privacyCases.js";
+import { reopenPrivacy } from "./reopenPrivacy.js";
+import { privacyCases, privacyTasks, ackPrivacy } from "./privacyCases.js";
 import { revisionPrivacy } from "./revisionPrivacy.js";
 import { reviewReport } from "./reviewReport.js";
 import { projectAppeals } from "./appealSource.js";
@@ -393,6 +394,10 @@ function view(
     ...dependencyView(db, actor, visible.items),
     ...visible,
   };
+  if (actor.role === "member" || actor.role === "reviewer") {
+    const tasks = privacyTasks(db, actor, visible.items, sid);
+    if (tasks.length) data.privacyTasks = tasks;
+  }
   if (admin) {
     projectSopQueue(db, data, rules);
     Object.assign(data, memberAccess(db, data));
@@ -597,6 +602,20 @@ export async function execute(
         return fail("UNAUTHORIZED");
       }
       if (a !== "state") checkBinding(user, cookie, input);
+      if (a === "ackPrivacy") {
+        if (user.role !== "member" && user.role !== "reviewer")
+          return fail("FORBIDDEN");
+        if (staleApprovals(db).size || blockedHolds(db).length)
+          return fail("STALE_VERSION");
+        ackPrivacy(db, user, snapshot(db, user).items, input, cookie);
+        log(
+          db,
+          isFederated(db, user.id) ? "staff" : user.name,
+          a,
+          "acknowledged",
+        );
+        return { body: { ok: true, workspace: view(db, user, code, cookie) } };
+      }
       if (a === "privacyCases" || a === "triagePrivacy") {
         if (user.role !== "owner") return fail("FORBIDDEN");
         if (staleApprovals(db).size || blockedHolds(db).length)
@@ -1245,6 +1264,7 @@ export async function execute(
             clearAssignments(db, user, id);
           cancelReservations(db, id);
           if (resetAccess) {
+            reopenPrivacy(db, id);
             // Legacy viewer accounts can still have pre-demotion rights.
             // Clear them before restoring any contributor role.
             cancelPending(db, id);

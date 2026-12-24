@@ -58,3 +58,26 @@
 .privacy-cases fieldset:disabled {
   opacity: 0.65;
 }
+
+.privacy-cases [data-step='assigned'] {
+  background: #ffbf94;
+}
+.privacy-cases [data-step='acknowledged'] {
+  background: #d7caff;
+}
+.privacy-cases [data-step='closed'] {
+  background: #d4e99b;
+}
+.ws .author-checks fieldset label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1 1 240px;
+  font-size: 14px;
+}
+.ws .author-checks input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  accent-color: #18634a;
+}

@@ -50,16 +50,18 @@ function readRevision(
   return { ...item, ...data, linked: data.linked, history: [] }
 }
 
+type OnFlagged = (
+  item: Item,
+  version: number,
+  kinds: PrivacyKind[],
+  digest: string,
+) => void
+
 export function revisionPrivacy(
   db: DatabaseSync,
   actor: Actor,
   items: readonly Item[],
-  onFlagged?: (
-    item: Item,
-    version: number,
-    kinds: PrivacyKind[],
-    digest: string,
-  ) => void,
+  onFlagged?: OnFlagged,
 ): RevisionPrivacy {
   if (
     actor.role !== 'owner' ||
@@ -71,6 +73,15 @@ export function revisionPrivacy(
   )
     throw Error('FORBIDDEN')
 
+  return scanRevisionFindings(db, items, onFlagged)
+}
+
+// Internal scanner. Callers authorize either an owner report or specific author tasks.
+export function scanRevisionFindings(
+  db: DatabaseSync,
+  items: readonly Item[],
+  onFlagged?: OnFlagged,
+): RevisionPrivacy {
   const report: RevisionPrivacy = {
     records: items.length,
     flaggedRecords: 0,

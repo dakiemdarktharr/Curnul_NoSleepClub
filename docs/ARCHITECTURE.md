@@ -289,3 +289,9 @@ Lệnh dùng cùng giao dịch đọc và phạm vi phiếu với trạng thái 
 ## K06 · Theo dõi cảnh báo từng phiên bản
 
 [privacyCases.ts](../server/privacyCases.ts) dùng cùng phép duyệt bản lưu với báo cáo tổng hợp. Chỉ cấp danh sách theo yêu cầu riêng của chủ nhóm. Máy chủ ràng buộc lần đọc với phiên, mã phiếu, bản lưu, bản hiện hành, dấu kiểm tra nội dung cùng loại cảnh báo, trạng thái và bộ đếm thay đổi. Ghi quyết định trong giao dịch SQLite. Bảng privacy_cases được tạo khi lưu lần đầu và giữ quyết định gần nhất cho từng cặp phiếu và phiên bản. Khi khôi phục sang nhóm mới, xóa các quyết định để chủ mới rà lại. Cảnh báo vẫn được tính dù người dùng đánh dấu báo nhầm. Không thay đổi quyền chia sẻ hoặc dữ liệu nguồn.
+
+## K06 · Giao tác giả kiểm tra cảnh báo
+
+Trong trạng thái của thành viên, máy chủ chỉ tra quyết định cho mã phiếu thuộc tác giả trong tập được xem. Chỉ đọc lịch sử của phiếu có yêu cầu đang giao hoặc đã xác nhận. Nếu quyền dự án, tài khoản, phiên hoặc dấu kiểm tra không hợp lệ, không giao cảnh báo đó. Chi phí đọc tăng theo số bản lưu của các phiếu đang xử lý. Chủ nhóm vẫn cần yêu cầu riêng để rà cả nhóm.
+
+[reopenPrivacy.ts](../server/reopenPrivacy.ts) mở lại yêu cầu đang giao hoặc đã xác nhận và tăng số lần đổi trạng thái trong giao dịch gỡ thành viên hay chuyển xuống quyền xem. Gỡ khỏi dự án chỉ ảnh hưởng phiếu của dự án đó. Tạm ngưng qua cấu hình đăng nhập liên kết chặn truy cập trong thời gian cấu hình từ chối. Việc tạm ngưng bên ngoài không tự sửa dữ liệu nhóm.

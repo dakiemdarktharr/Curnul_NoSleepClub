@@ -293,3 +293,9 @@ Sau khi rà trên máy chủ, chọn “Xử lý phiên bản có cảnh báo”
 ## Tổng quan nhóm · Đọc số liệu
 
 Trong bản demo, mở Số đóng góp → Luồng. Mỗi đóng góp được tính một lần theo cặp nghiệp vụ và vai trò. Chọn một đầu để xem phân bổ ở đầu kia. Các biểu đồ tổng hợp loại trừ phiếu đã từ chối. Bộ lọc thành viên trong lịch chỉ áp dụng cho lịch. Bảng gần đây lấy năm hoạt động mới nhất trước khi sắp xếp. Trong Workspace, tỷ lệ xác minh chỉ tính trên các phiếu người dùng có quyền xem. Khi chưa có phiếu, vòng xác minh hiển thị dấu gạch ngang.
+
+## K06 · Giao tác giả kiểm tra cảnh báo
+
+Chủ nhóm chọn “Giao tác giả” rồi lưu. Lựa chọn này chỉ hiện nếu tác giả gốc còn quyền đóng góp, khác chủ nhóm và bản lưu hợp lệ. “Cần chuyển xử lý” chỉ đánh dấu. Tác giả tải lại mục Đóng góp, mở phiếu hiện tại, kiểm tra loại cảnh báo rồi đánh dấu xác nhận. Chủ nhóm rà danh sách lần nữa để đóng hoặc mở lại yêu cầu. Khi mất kết nối, kiểm tra trạng thái trước khi thử lại.
+
+Xác nhận chỉ cho biết tác giả đã kiểm tra cảnh báo. Không dùng làm bằng chứng dữ liệu cũ đã bị xóa hoặc phiếu được phép chia sẻ. Không gửi email.

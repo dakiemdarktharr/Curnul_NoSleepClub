@@ -40,6 +40,7 @@ import { RecoverForm } from "./Recovery";
 import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
+import { PrivacyTasks } from "./PrivacyCaseList";
 import PrivacyInventory from "./PrivacyInventory";
 import RecordInsights from "./RecordInsights";
 import WorkspaceStats from "./WorkspaceStats";
@@ -382,6 +383,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Sign-out could not be confirmed. Retry before leaving this device.",
       "Chưa xác nhận đăng xuất. Thử lại trước khi rời thiết bị.",
     ),
+    ACK_UNCONFIRMED: t(
+      "Receipt unconfirmed. Check the latest status before retrying.",
+      "Chưa rõ phản hồi đã được lưu chưa. Kiểm tra trạng thái mới nhất trước khi thử lại.",
+    ),
     PRIVACY_UNCONFIRMED: t(
       "Status update unconfirmed. Scan saved versions again before retrying.",
       "Chưa xác nhận cập nhật trạng thái. Hãy rà lại phiên bản lưu trước khi thử lại.",
@@ -512,6 +517,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           (accountMutation ||
             membershipWrite ||
             pilotWrite ||
+            action === "ackPrivacy" ||
             action === "triagePrivacy" ||
             action === "issueStatus" ||
             action === "replySlot" ||
@@ -665,6 +671,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           if (
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
+              action === "ackPrivacy" ||
               action === "replySlot" ||
               action === "planReviews" ||
               action === "applySop" ||
@@ -793,6 +800,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         // Broadcast invalidation only. Each tab reloads its own authorized view.
         const affectsRecords =
+          action === "ackPrivacy" ||
           action === "triagePrivacy" ||
           workAction ||
           [
@@ -894,9 +902,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
-        if (action === "triagePrivacy" && current) {
+        if (
+          (action === "triagePrivacy" || action === "ackPrivacy") &&
+          current
+        ) {
           channel.current?.postMessage("records");
-          uncertain = "PRIVACY_UNCONFIRMED";
+          uncertain =
+            action === "ackPrivacy" ? "ACK_UNCONFIRMED" : "PRIVACY_UNCONFIRMED";
           return false;
         }
         if (membershipWrite && current) {
@@ -2475,6 +2487,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           items={records}
                           now={snapshotAt}
                         />
+                        {data.privacyTasks && (
+                          <PrivacyTasks
+                            key={"author-checks-" + data.sessionTag}
+                            rows={data.privacyTasks}
+                            position={
+                              new Map(
+                                records.map((item, i) => [item.id, i + 1]),
+                              )
+                            }
+                            vi={vi}
+                            busy={busy}
+                            open={openRecord}
+                            send={request}
+                          />
+                        )}
                         {records.length > 0 && (
                           <PrivacyInventory
                             key={"privacy-" + data.sessionTag}
