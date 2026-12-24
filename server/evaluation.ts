@@ -7,12 +7,12 @@ import { lockedLabels } from './assessment.js'
 import { automationScores, providerScores } from './evaluationScores.js'
 
 // Pin the template and bot selection, never bearer credentials. Bump this
-// revision when changing the evaluation prompt or agreement rubric.
+// revision when changing the prompt, response validation or scoring rubric.
 export function evaluationConfig() {
   return createHash('sha256')
     .update(
       JSON.stringify([
-        'sop-evaluation-v1',
+        'sop-evaluation-v2',
         process.env.VNPT_SMARTBOT_CONTRACT,
         process.env.VNPT_BOT_ID,
         process.env.VNPT_EVALUATION_VERSION,

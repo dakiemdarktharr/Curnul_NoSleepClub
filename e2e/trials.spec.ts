@@ -398,6 +398,7 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
       await checkRow(row)
     let calls = 0
     let invoices = 0
+    let pausedAt: number | undefined
     await sibling.route('**/api/workspace', async (route) => {
       const payload = route.request().postDataJSON()
       if (
@@ -458,7 +459,8 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
               },
             ]
           : undefined,
-        attempted: calls ? 30 : 0,
+        configChanged: pausedAt !== undefined,
+        attempted: pausedAt ?? (calls ? 30 : 0),
         total: 30,
         failed: calls ? 3 : 0,
         pending: false,
@@ -554,6 +556,53 @@ test('Timed rehearsal compares three paired methods only after all 90 final deci
     expect(calls).toBe(1)
     await expect(times.locator('dd')).toHaveText(['—', '—'])
     await expect(bill.getByRole('status')).toHaveText('12,000 VND')
+    // Keep stale scores and charges in the fixture to exercise UI suppression.
+    pausedAt = 30
+    await btn(sibling, 'Refresh comparison').press('Enter')
+    const provider = sibling.locator('.trial-pairs').filter({
+      has: sibling.getByRole('heading', { name: /^VNPT ·/ }),
+    })
+    const alert = provider.getByRole('alert')
+    await expect(alert).toBeVisible()
+    await expect(bill).toHaveCount(0)
+    await expect(times).toHaveCount(0)
+    await expect(provider.locator('article')).toHaveCount(0)
+    await expect(chart.locator('[data-auto]')).toHaveCount(2)
+    await expect(
+      chart.locator('[data-auto=vnpt], [data-auto=hybrid]'),
+    ).toHaveCount(0)
+
+    // An unfinished batch would normally offer another dispatch.
+    pausedAt = 12
+    await btn(sibling, 'Refresh comparison').press('Enter')
+    await expect(provider.getByRole('heading')).toContainText('12/30')
+    for (const [width, height] of [
+      [375, 667],
+      [768, 1024],
+      [1280, 900],
+    ]) {
+      await sibling.setViewportSize({ width, height })
+      for (const vi of [true, false]) {
+        await btn(sibling, vi ? 'VI' : 'EN').press('Enter')
+        await expect(alert).toHaveText(
+          vi
+            ? 'Đã tạm dừng lô. Nhờ quản trị viên kiểm tra cấu hình bot và phiên bản kiểm tra phản hồi. Không gửi lại các ca đã thử.'
+            : 'Batch paused. Ask an administrator to check the bot settings and response validation version. Do not resend cases.',
+        )
+        await expect(alert).toBeVisible()
+        await expect(provider.getByRole('button')).toHaveCount(0)
+        expect(
+          await alert.evaluate(
+            (el) =>
+              el.scrollWidth <= el.clientWidth &&
+              el.getBoundingClientRect().left >= 0 &&
+              el.getBoundingClientRect().right <= innerWidth,
+          ),
+        ).toBe(true)
+      }
+    }
+    expect(calls).toBe(1)
+    expect(invoices).toBe(1)
     await sibling.unroute('**/api/workspace')
     const stopButton = btn(page, 'Stop comparison')
     await expect(stopButton).toBeDisabled()

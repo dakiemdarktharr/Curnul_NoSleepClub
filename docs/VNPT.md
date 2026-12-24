@@ -91,3 +91,14 @@ Ngưỡng 90%, 95% và 25% trong bảng duyệt có hỗ trợ áp dụng cho qu
 Hai đường thử dùng chung ngân sách 8 giây cho một yêu cầu, kể cả chờ phản hồi, đọc luồng và hủy nội dung không hợp lệ. Khi quá hạn, adapter trả `unavailable`, yêu cầu hủy và bỏ kết quả muộn. Máy chủ kiểm tra thời gian đã trôi qua trước khi nhận kết quả, kể cả khi vòng lặp sự kiện xử lý bộ hẹn giờ muộn. Luồng bị treo không được cấp thêm 8 giây sau khi nhận phần đầu.
 
 Việc dừng chờ tại Curnul không xác nhận nhà cung cấp đã ngừng xử lý hoặc miễn tính phí. Không tự gửi lại POST khi chưa rõ kết quả. Để người phụ trách tiếp tục kiểm tra thủ công. Giữ trạng thái thiếu kết quả trong báo cáo. Chưa có căn cứ để tự đặt quy tắc thử lại của VNPT.
+
+## Kiểm tra JSON trước khi chấm
+
+Các quy tắc dưới đây do Curnul đặt cho bộ thử. Chưa có hợp đồng API dành cho đội thi.
+
+- Nếu một đối tượng trong cấu hình có hai khóa cùng tên sau khi giải mã, máy chủ từ chối cấu hình trước khi gửi. Hai đối tượng khác nhau có thể dùng cùng tên trường.
+- Nếu phản hồi có khóa trùng, bỏ kết quả. Kiểm tra toàn bộ JSON và kiểm tra thêm câu trả lời nếu nằm trong một chuỗi JSON. Ví dụ, hai trường `decision` trái nhau không thể tạo ra một kết luận hợp lệ bằng cách lấy trường cuối.
+- Đối chiếu số gốc của `amount` và `clause` tại vị trí câu trả lời trước khi chấp nhận giá trị nguyên. `4`, `4.0` và `4e0` có cùng giá trị. `50000000.000000001` không đáp ứng yêu cầu đúng 50 triệu đồng. Các số thập phân ở phần thông tin phụ không bị ràng buộc này.
+- Phản hồi không hợp lệ sau khi đã giữ lượt được tính một lần thất bại và chuyển người kiểm tra. Không chấm theo trường cuối, lưu nội dung thô hay gửi lại ca đó.
+
+Phiên bản kiểm tra nội bộ là `sop-evaluation-v2`. Khi đã có lượt theo quy tắc v1, máy chủ giữ bản ghi cũ và chặn đánh giá tiếp trong cùng lô. Khi bật chức năng đánh giá, chủ nhóm thấy cảnh báo cấu hình không khớp và không thấy điểm nhà cung cấp hay bảng kê của lô này. Khôi phục cấu hình bot không giải quyết được khác biệt phiên bản bộ đọc. Không hạ phiên bản để tiếp tục. Giữ nguyên bằng chứng và lập lô riêng sau khi được phê duyệt.

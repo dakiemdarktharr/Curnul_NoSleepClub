@@ -547,3 +547,9 @@ Sau khi xóa tài khoản ở nhóm đầu, kiểm tra cả chín nhóm kia. Th�
 Đây là phép thử dịch vụ dùng danh tính giả đã qua bước xác nhận. Phần chuyển hướng và xác nhận của nhà cung cấp được thử riêng trong `e2e/organization.spec.ts` với nhà cung cấp cục bộ.
 
 Ngày 24/12/2026, ca Chromium này đạt 10/10 lượt liên tiếp với `--workers=1 --retries=0`. Khi tạm dừng đăng nhập, dùng bàn phím mở và hủy ba hộp thoại đổi vai trò, buộc đăng xuất và xóa ở 375, 768 và 1280 px trong hai ngôn ngữ. Khi cấu hình hoạt động trở lại, cảnh báo tạm dừng biến mất. Cả hai trạng thái đều nêu điều kiện đăng nhập lại vì cấu hình có thể thay đổi sau lần tải trang. Máy chủ giả lập chỉ lắng nghe trên máy thử.
+
+## Bộ đọc phản hồi và phiên bản chấm VNPT
+
+Chạy `npx vitest run tests/vnptJson.test.ts tests/vnptTrial.test.ts` với hàm gửi giả. Trên 6a35ae0, 28 trong 36 ca kiểm tra JSON mới không đạt. Tám ca đối chứng hợp lệ vẫn được nhận. Kiểm tra khóa trùng trong cấu hình, phần bao, thông tin phụ và câu trả lời trực tiếp hoặc dưới dạng chuỗi, kể cả tên khóa viết bằng mã Unicode. Thử số lẻ rất gần số nguyên ở dạng thập phân và số mũ.
+
+Ca chấm điểm tạo một phản hồi có hai quyết định. Máy chủ phải giữ đúng một lượt lỗi, không lưu lời nhắn của nhà cung cấp và từ chối phát lại. Thêm 29 bản ghi giả trực tiếp vào SQLite để kiểm tra công thức. Trong 10 ca phát triển có nhãn thay đổi, kết quả phải là 9 phát hiện đúng và 1 ca chuyển người, vẫn tính ca này vào mẫu số. Không dùng các số này làm chất lượng VNPT. Thử riêng lịch sử v1 với cùng bot, hợp đồng và phiên bản mô hình để xác nhận v2 không ghép kết quả.

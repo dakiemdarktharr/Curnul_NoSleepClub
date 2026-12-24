@@ -99,8 +99,8 @@ function Summary({ vi, report, busy, send }: Props) {
           {ev.configChanged ? (
             <span role="alert">
               {t(
-                "Restore the original bot configuration before continuing.",
-                "Cần khôi phục cấu hình bot ban đầu để tiếp tục.",
+                "Batch paused. Ask an administrator to check the bot settings and response validation version. Do not resend cases.",
+                "Đã tạm dừng lô. Nhờ quản trị viên kiểm tra cấu hình bot và phiên bản kiểm tra phản hồi. Không gửi lại các ca đã thử.",
               )}
             </span>
           ) : ev.pending ? (

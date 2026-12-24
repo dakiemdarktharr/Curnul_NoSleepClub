@@ -1,6 +1,7 @@
 // Server only. The public competition catalogue does not specify the wire protocol.
 // Deployment operators must supply the approved bot contract, never a browser client.
 import { cases } from './cases.js'
+import { parseVnptJson } from './vnptJson.js'
 import type { Label } from '../shared/assessment.js'
 
 type Env = Readonly<Record<string, string | undefined>>
@@ -23,7 +24,7 @@ function configuration(env: Env, question = prompt) {
   const raw = env.VNPT_SMARTBOT_CONTRACT
   if (env.VNPT_ENABLED !== 'true' || !raw || raw.length > 8192) return
   try {
-    const c: unknown = JSON.parse(raw)
+    const c = parseVnptJson(raw)
     if (!record(c) || !record(c.headers) || !record(c.body) || typeof c.url !== 'string') return
     // This is a deployment restriction, not a guess at a provider route.
     if (!/^https:\/\/api\.idg\.vnpt\.vn\/[A-Za-z0-9_/-]+$/.test(c.url)) return
@@ -95,12 +96,13 @@ async function readAnswer(response: Response, path: string[], signal: AbortSigna
     signal.removeEventListener('abort', cancel)
     reader.releaseLock()
   }
-  let value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used)))
+  const raw = new TextDecoder('utf-8', { fatal: true }).decode(bytes.subarray(0, used))
+  let value = parseVnptJson(raw, path)
   for (const key of path) {
     if (!value || typeof value !== 'object' || !Object.hasOwn(value, key)) return false
     value = (value as Record<string, unknown>)[key]
   }
-  if (typeof value === 'string') value = JSON.parse(value)
+  if (typeof value === 'string') value = parseVnptJson(value, [])
   return value
 }
 

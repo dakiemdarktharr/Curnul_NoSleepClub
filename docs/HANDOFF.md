@@ -356,3 +356,7 @@ Mỗi dòng `verified: true` ghi nhận một lần chụp đã qua kiểm tra t
 3. Với người đã nghỉ việc, từng chủ nhóm mở **Thành viên**, kiểm tra đúng tài khoản, dự án, ca duyệt và quyền chia sẻ. Chuyển giao trách nhiệm cần thiết rồi chọn **Xóa**. Thao tác này có hiệu lực vĩnh viễn cho liên kết hiện tại trong nhóm. Kiểm tra danh sách và sự kiện xóa trong **Nhật ký** ngay sau đó. Nếu danh sách thay đổi hoặc mất phản hồi, đọc lại trạng thái trước khi quyết định bước tiếp theo.
 4. Gỡ quyền trong cấu hình kể cả ở nhóm người đó chưa đăng nhập lần nào. Không để danh sách nhân viên rỗng trong cấu hình một nhóm. Nếu vừa gỡ người cuối cùng, quản trị viên cần điều chỉnh cấu hình nhóm và rà chính sách duyệt mở khóa trước khi áp dụng. Một cấu hình sai có thể dừng đăng nhập ở cả các nhóm khác.
 5. Đối chiếu từng nhóm với danh sách ban đầu. Ghi xác nhận của chủ nhóm, thời gian, kết quả kiểm tra và các ca còn chờ người tiếp nhận. Nhóm chưa xác nhận vẫn là việc còn mở. Kiểm tra riêng việc xử lý bản đã tải và hệ thống ngoài Curnul.
+
+## Khi lô VNPT báo không khớp
+
+Kiểm tra phiên bản triển khai, hợp đồng và mã bot theo [hướng dẫn kiểm tra JSON](VNPT.md#kiểm-tra-json-trước-khi-chấm). Ghi nhận số lượt đã giữ trước khi thay đổi. Nếu lô có kết quả từ bộ đọc v1, không gửi lại hoặc đổi dấu cấu hình trong cơ sở dữ liệu. Giữ bản ghi để đối chiếu và chờ phê duyệt lô riêng. Không có yêu cầu bật kết nối thật khi diễn tập cục bộ.

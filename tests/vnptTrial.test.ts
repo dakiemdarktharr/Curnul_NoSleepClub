@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -249,6 +249,97 @@ it('shares the sample cooldown, consumes failed attempts once and scores only af
   expect(send).toHaveBeenCalledTimes(31)
   const prompts = send.mock.calls.slice(1).map(([, init]) => init?.body)
   expect(new Set(prompts).size).toBe(30)
+})
+
+it('consumes a duplicate decision once as a failure even when the last answer matches the locked label', async () => {
+  const { owner, evaluate, path } = await setup()
+  send.mockResolvedValueOnce(
+    new Response(
+      '{"answer":{"decision":"same","decision":"changed","clause":1},"diagnostics":"private-provider-note"}',
+      { headers: { 'Content-Type': 'application/json' } },
+    ),
+  )
+  const failed = await evaluate(0)
+  expect(failed).toEqual({
+    attempted: 1,
+    total: 30,
+    pending: false,
+    failed: 1,
+    scores: [],
+  })
+  vi.setSystemTime(now + 60000)
+  await expect(evaluate(0)).rejects.toThrow('CONFLICT')
+  expect(send).toHaveBeenCalledTimes(1)
+  expect((await owner.state()).evaluation).toEqual(failed)
+  const db = new DatabaseSync(path)
+  try {
+    expect(
+      db.prepare('SELECT case_id,decision,clause FROM vnpt_evaluation').all(),
+    ).toEqual([{ case_id: cases[0].id, decision: 'failed', clause: null }])
+    expect(
+      db.prepare("SELECT target FROM auth_log WHERE action='analyze'").all(),
+    ).toEqual([{ target: 'evaluation' }])
+    // Fill the other 29 rows with correct labels without another network loop.
+    const fill = db.prepare(`
+      INSERT INTO vnpt_evaluation(revision,case_id,started,decision,clause,config)
+      SELECT revision,?,?,'changed',1,config FROM vnpt_evaluation WHERE case_id=?
+    `)
+    for (let i = 1; i < cases.length; i++) {
+      vi.setSystemTime(now + i * 60000)
+      fill.run(cases[i].id, Date.now(), cases[0].id)
+    }
+  } finally {
+    db.close()
+  }
+  const report = await owner.state()
+  expect(JSON.stringify(report)).not.toContain('private-provider-note')
+  expect(report.evaluation?.scores).toContainEqual(
+    expect.objectContaining({
+      method: 'vnpt',
+      split: 'dev',
+      total: 10,
+      detected: 9,
+      correctCitations: 9,
+      deferred: 1,
+      missed: 1,
+    }),
+  )
+})
+
+it('blocks continuation of a v1 parsing batch with the same bot and contract', async () => {
+  vi.stubEnv('VNPT_BOT_ID', 'synthetic-bot')
+  vi.stubEnv('VNPT_EVALUATION_VERSION', 'fixed')
+  const { owner, evaluate, path } = await setup()
+  const local = (await owner.state()).automation
+  await evaluate(0)
+  const legacy = createHash('sha256')
+    .update(
+      JSON.stringify([
+        'sop-evaluation-v1',
+        process.env.VNPT_SMARTBOT_CONTRACT,
+        'synthetic-bot',
+        'fixed',
+      ]),
+    )
+    .digest('hex')
+  const db = new DatabaseSync(path)
+  try {
+    expect(
+      db.prepare('UPDATE vnpt_evaluation SET config=?').run(legacy).changes,
+    ).toBe(1)
+  } finally {
+    db.close()
+  }
+  vi.setSystemTime(now + 60000)
+  const report = await owner.state()
+  expect(report.evaluation).toMatchObject({
+    attempted: 1,
+    configChanged: true,
+    scores: [],
+  })
+  expect(report.automation).toEqual(local)
+  await expect(evaluate(1)).rejects.toThrow('NOT_CONFIGURED')
+  expect(send).toHaveBeenCalledTimes(1)
 })
 
 it.each(['logout', 'stopTrials'])(
