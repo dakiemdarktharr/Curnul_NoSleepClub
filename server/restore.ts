@@ -24,6 +24,7 @@ const known: Record<string, string> = {
   projects: 'id name revision controlled?',
   project_authorities: 'project_id uid role amount_limit expires checked_at? max_age_hours?',
   project_members: 'project_id uid role?',
+  review_availability: 'uid revision checked_at starts',
   review_slots: 'item reviewer start version revision booking?',
   intake_events: 'source id title version?',
   intake_links:
@@ -361,6 +362,7 @@ export async function resetForRestore(
       db.exec(
         'DELETE FROM project_members; UPDATE projects SET revision=revision+1',
       )
+    if (tables.has('review_availability')) db.exec('DELETE FROM review_availability')
     if (tables.has('review_slots')) db.exec('DELETE FROM review_slots')
     if (tables.has('nominations')) {
       db.exec(`

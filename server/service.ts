@@ -35,6 +35,7 @@ import {
 } from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
 import { planReviews } from "./planReviews.js";
+import { availability, setAvailability } from "./availability.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
 import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
@@ -253,6 +254,7 @@ function view(
     inbox: admin ? inbox(db, actor) : null,
     nominations: nominations(db, actor),
     slots: admin ? reservations(db, actor) : [],
+    availability: availability(db, actor),
     members: admin
       ? (db
           .prepare(
@@ -822,6 +824,9 @@ export async function execute(
             ? String(input.id) + " → " + String(input.reviewer)
             : String(input.id),
         );
+      } else if (a === "setAvailability") {
+        const revision = setAvailability(db, user, input);
+        log(db, user.name, a, String(revision));
       } else if (a === "reserve" || a === "release" || a === "planReviews") {
         if (user.role !== "owner") fail("FORBIDDEN");
         db.exec("SAVEPOINT booking");

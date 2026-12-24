@@ -161,3 +161,7 @@ Trình duyệt chạy quy hoạch động trong Web Worker cùng nguồn. Mỗi 
 ### K01 · Độ mới của hạn mức duyệt
 
 Mỗi hạn mức trong dự án có kiểm soát gắn với một người và một vai trò. Máy chủ ghi thời điểm chủ nhóm đối chiếu và chu kỳ tính theo giờ. Thời điểm ngừng chấp nhận là mốc sớm hơn giữa ngày hết hiệu lực và hạn đối chiếu tiếp theo. Ca kết thúc đúng tại mốc đó vẫn hợp lệ. Khi đã tới mốc, không cho duyệt. Bản ghi cũ thiếu thời điểm, dữ liệu sai hoặc thời điểm trong tương lai đều không cấp quyền. Bảng cũ bổ sung hai cột khi ghi, không tự gắn thời điểm hiện tại cho các hàng khác.
+
+### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
+
+Một hàng review_availability cho mỗi tài khoản đã tự khai báo, với phiên bản tăng dần, mốc máy chủ và danh sách thời điểm bắt đầu theo UTC. Áp dụng theo tài khoản trong từng nhóm cho mọi dự án. Không có hàng nghĩa là chủ nhóm hỏi trực tiếp. Hàng rỗng nghĩa là chặn đặt mới. Kiểm tra lại trong giao dịch giữ lịch, bao gồm khi lập lô. Kiểm tra độ mới lúc đặt, tách biệt với hạn mức phải còn hiệu lực đến cuối ca. Đặt lại đúng lịch đã giữ không thay đổi lịch. Không hủy lịch cũ khi danh sách thay đổi.

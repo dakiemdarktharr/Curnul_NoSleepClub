@@ -1,4 +1,9 @@
 import { assignedAuthority, requireAuthority } from './authority.js'
+import { requireAvailability } from './availability.js'
+import {
+  slotMs as halfHour,
+  horizonMs as horizon,
+} from '../shared/availability.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work'
@@ -9,9 +14,6 @@ export type Slot = {
   reviewer: string
   start: number
 }
-
-const halfHour = 30 * 60 * 1000
-const horizon = 14 * 24 * 60 * 60 * 1000
 
 function owner(db: DatabaseSync, actor: Actor) {
   return (
@@ -203,6 +205,16 @@ export function reserve(
   db.prepare(`DELETE FROM review_slots WHERE rowid NOT IN (${active(db)})`).run(
     now - halfHour,
   )
+  // An exact retry keeps the existing booking even after availability changes.
+  if (
+    db
+      .prepare(
+        'SELECT 1 FROM review_slots WHERE item=? AND reviewer=? AND start=?',
+      )
+      .get(id, reviewer, start)
+  )
+    return
+  requireAvailability(db, reviewer, start, now)
   const inserted = db
     .prepare(
       `
@@ -211,13 +223,5 @@ export function reserve(
   `,
     )
     .run(id, reviewer, start, version, revision)
-  if (
-    !inserted.changes &&
-    !db
-      .prepare(
-        'SELECT 1 FROM review_slots WHERE item=? AND reviewer=? AND start=?',
-      )
-      .get(id, reviewer, start)
-  )
-    throw Error('CONFLICT')
+  if (!inserted.changes) throw Error('CONFLICT')
 }

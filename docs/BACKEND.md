@@ -322,3 +322,7 @@ Chủ nhóm nhận danh sách ID tài khoản liên kết đang bật nhưng kh�
 ### K01 · Độ mới của hạn mức duyệt
 
 Lệnh setAuthority nhận maxAgeHours nguyên từ 1 đến 8760. Tạo mới mặc định 720 giờ, chỉnh sửa bỏ trống trường này giữ nguyên chu kỳ cũ. Đây là cấu hình thử nghiệm. Máy chủ tự ghi checkedAt, bỏ qua thời điểm do máy khách cung cấp. Với điều khoản giữ nguyên, gửi recheck bằng true sau khi chủ nhóm thực sự đối chiếu. Việc đối chiếu lại, sửa hay thu hồi sẽ gỡ phân công và lịch của đúng người, dự án và vai trò liên quan. Phải chọn lại người trước khi tiếp tục. Không tự gia hạn ngày hết hiệu lực. Bản sao lưu chấp nhận lược đồ cũ hoặc đủ cả hai cột checked_at và max_age_hours. Khôi phục vẫn xóa quyền.
+
+### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
+
+setAvailability chỉ cho tài khoản member hoặc reviewer tự thay toàn bộ lựa chọn. Gửi revision bằng 0 lần đầu, sau đó dùng phiên bản hiện hành. starts gồm tối đa 48 số nguyên mili giây UTC khác nhau, chia hết cho 1.800.000, trong 14 ngày tới. Từ chối trường lạ, bao gồm tên người và lý do nghỉ. Danh sách đã khai báo vẫn bắt buộc khi hết hạn. Chỉ chủ nhóm thấy các ca tương lai còn mới của tài khoản đang hoạt động. Người khai báo có thể chọn lại những ca tương lai trong bản cũ. Nhật ký ghi phiên bản, không ghi danh sách giờ. Xóa các hàng khi sao lưu và khôi phục. Việc lọc dữ liệu trả về không xóa hàng đã lưu trong cơ sở dữ liệu đang chạy.

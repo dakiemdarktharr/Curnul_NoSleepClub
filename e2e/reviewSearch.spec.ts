@@ -55,6 +55,26 @@ test("Planner distinguishes interrupted search from proven coverage without book
     role: "reviewer",
   });
   ws.suspendedReviewerIds = ["suspended"];
+  const start = (Math.floor(Date.now() / 1800000) + 3) * 1800000;
+  ws.members.push({
+    id: "calendar",
+    name: "Calendar reviewer",
+    role: "reviewer",
+  });
+  ws.items.push({
+    ...ws.items[0],
+    id: "reserved",
+    title: "Direct booking",
+    assignedReviewer: "calendar",
+  });
+  ws.availability = [
+    {
+      uid: "calendar",
+      revision: 1,
+      checkedAt: Date.now(),
+      starts: [start, start + 1800000],
+    },
+  ];
   let writes = 0;
   await page.route("**/api/workspace", async (route) => {
     if (route.request().postDataJSON()?.action === "state")
@@ -68,6 +88,17 @@ test("Planner distinguishes interrupted search from proven coverage without book
   await expect(
     page.getByRole("option", { name: "Paused reviewer" }),
   ).toHaveCount(0);
+  await page.getByText("Book a reviewer", { exact: true }).click();
+  const direct = page.locator('select[name="start"]');
+  await direct.selectOption(String(start));
+  ws.availability[0].starts.shift();
+  ws.availability[0].revision++;
+  await button("Refresh").click();
+  await expect(direct.locator("option")).toHaveCount(2);
+  await expect(direct).toHaveValue("");
+  expect(
+    await direct.evaluate((el: HTMLSelectElement) => el.validity.valueMissing),
+  ).toBe(true);
   await button("Plan reviews").click();
   await expect(page.getByLabel("Available Paused reviewer")).toHaveCount(0);
   const windowChoice = page.getByLabel("Review window", { exact: true });

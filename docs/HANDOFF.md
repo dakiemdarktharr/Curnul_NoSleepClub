@@ -139,3 +139,7 @@ Chạy bộ kiểm thử reviewSearch, suspendedReviewer, planReviews và hai ca
 ### K01 · Độ mới của hạn mức duyệt
 
 Chủ nhóm vào Dự án, chọn người và vai trò, kiểm tra chu kỳ đối chiếu trước khi lưu. Sau nâng cấp, hạn mức cũ thiếu mốc kiểm tra bị chặn. Chỉ bấm Đối chiếu lại sau khi xác nhận trực tiếp với nguồn có thẩm quyền. Thao tác gỡ phân công và lịch bị ảnh hưởng, cần phân công lại. Mục xếp lịch ghi giờ chủ nhóm đánh dấu người rảnh trên thiết bị. Mốc này không cập nhật quyền.
+
+### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
+
+Dùng hai phiên độc lập. Thành viên mở Giờ rảnh, chọn ngày và ca, rồi xác nhận. Chủ nhóm tải lại Lên lịch duyệt để thấy ba ca gần nhất có người mở. Khi chọn phiếu, chỉ tính người đủ quyền cho ít nhất một phiếu trong số đó. Vẫn phải xem trước phương án. Chưa khai báo thì hỏi trực tiếp. Sau lần lưu đầu không tự quay lại chế độ thủ công. Bỏ chọn tất cả rồi bấm Chặn lịch mới để tạm dừng. Muốn nhận lại phải xác nhận giờ rảnh.

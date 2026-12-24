@@ -85,11 +85,28 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
       role: 'write',
       evidence: 'Synthetic only',
     })
+    await button(peer, 'My availability').click()
+    await peer.locator('.av select').selectOption({ index: 1 })
+    const times = peer.locator('.av-grid button')
+    const offered = await times.nth(4).getAttribute('value')
+    await times.nth(4).click()
+    await times.nth(5).click()
+    expect(await peer.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true)
+    const publish = async (name:string) => {
+      peer.once('dialog',d=>d.accept())
+      const saved=peer.waitForResponse(r=>r.url().endsWith('/api/workspace') && r.request().postDataJSON()?.action==='setAvailability')
+      await button(peer,name).click()
+      expect((await saved).ok()).toBe(true)
+    }
+    await publish('Confirm availability')
+    await expect(peer.getByText(/Accepting bookings until/)).toBeVisible()
     await button(page, 'Refresh').click()
     await button(page, 'Plan reviews').click()
-    await page
-      .getByLabel('Review window', { exact: true })
-      .selectOption({ index: 2 })
+    const choice=page.getByLabel('Review window', { exact:true })
+    await choice.selectOption(String(Number(offered)-1800000))
+    await expect(page.getByLabel('Available Demo Peer',{exact:true})).toBeDisabled()
+    await page.locator('.av-offers button').first().click()
+    await expect(choice).toHaveValue(offered!)
     await page.getByLabel('Select ' + title, { exact: true }).check()
     const other = page.getByLabel('Select Another pending item', {
       exact: true,
@@ -102,6 +119,7 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
     await other.uncheck()
     await button(page, 'Preview assignments').click()
     await expect(button(page, 'Confirm and book')).toBeVisible()
+    await expect(page.getByText(/Confirmed by reviewer/)).toBeVisible()
     expect(
       await page.evaluate(
         () => document.documentElement.scrollWidth <= innerWidth,
@@ -162,6 +180,10 @@ test('Only assigned reviewer sees the item and a stale decision clears it', asyn
       saved.items.find((i: { title: string }) => i.title === title)
         .assignedReviewer,
     ).toBe(saved.slots[1].reviewer)
+    await button(peer, 'Clear selection').click()
+    await publish('Pause new bookings')
+    await expect(peer.getByText('New bookings paused')).toBeVisible()
+    await button(peer,'Contributions').click()
     await button(peer, 'Refresh').click()
     await expect(
       peer.getByRole('article').filter({ hasText: title }),

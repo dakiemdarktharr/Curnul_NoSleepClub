@@ -221,6 +221,8 @@ it('restores an isolated operational workspace, preserving history and retiring 
   } finally {
     vi.unstubAllEnvs()
   }
+  await reviewer.call('setAvailability', { revision: 0, starts: [(Math.floor(Date.now()/1800000)+3)*1800000] })
+  expect(reviewer.w.availability?.[0]?.starts).toHaveLength(1)
   const before = readFileSync(file())
   backup()
   const fresh = restore()
@@ -235,6 +237,7 @@ it('restores an isolated operational workspace, preserving history and retiring 
       'invites',
       'work_retries',
       'review_slots',
+      'review_availability',
       'assessment_votes',
     ])
       expect(db.prepare('SELECT * FROM ' + table).all()).toEqual([])

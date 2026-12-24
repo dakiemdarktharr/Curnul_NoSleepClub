@@ -44,6 +44,8 @@ import { Recognition } from "./Recognition";
 import ReviewOutcomes from "./ReviewOutcomes";
 import { flushSync } from "react-dom";
 import ReviewPlanner from "./ReviewPlanner";
+import Availability, { useAvailabilityClock } from "./Availability";
+import { fresh, permits } from "../shared/availability";
 import {
   covers,
   hasAmount,
@@ -68,6 +70,7 @@ type Panel =
   | "projects"
   | "costs"
   | "reviewReport"
+  | "availability"
   | "planner"
   | "audit"
   | "vnpt";
@@ -459,6 +462,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           (accountMutation ||
             action === "setPilot" ||
             action === "issueStatus" ||
+            action === "setAvailability" ||
+            action === "reserve" ||
+            action === "planReviews" ||
             trialWrite) &&
           res.status >= 500
         )
@@ -579,6 +585,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             (result.error === "NOT_FOUND" ||
               result.error === "FORBIDDEN" ||
               action === "planReviews" ||
+              (action === "setAvailability" &&
+                result.error === "STALE_VERSION") ||
+              (action === "reserve" && result.error === "CONFLICT") ||
               action === "setAuthority" ||
               (action === "setAmount" && result.error === "STALE_VERSION")) &&
             current &&
@@ -692,6 +701,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "acceptNomination",
             "assignReviewer",
             "planReviews",
+            "setAvailability",
             "wallet",
             "setAuthority",
             "setAmount",
@@ -813,7 +823,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           return false;
         }
         if (
-          ["planReviews", "setAuthority", "setAmount"].includes(action) &&
+          [
+            "planReviews",
+            "reserve",
+            "setAuthority",
+            "setAmount",
+            "setAvailability",
+          ].includes(action) &&
           current
         ) {
           clear();
@@ -895,9 +911,13 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (event.data === "records" || event.data === "trial-stop") {
           const affected =
             event.data === "records"
-              ? ["items", "profile", "planner", "reviewReport"].includes(
-                  activePanel.current,
-                )
+              ? [
+                  "items",
+                  "profile",
+                  "planner",
+                  "reviewReport",
+                  "availability",
+                ].includes(activePanel.current)
               : activePanel.current === "assessment";
           if (identity.current && affected) refresh();
           return;
@@ -963,6 +983,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   }, [feedback]);
   const projects = data?.projects ?? [];
   useLimitExpiry(projects);
+  const calendarNow = useAvailabilityClock(data?.availability);
   // Drop drafts if their scope disappears instead of falling back to the workspace.
   const scopeKey = JSON.stringify(projects.map((p) => [p.id, p.role]).sort());
   const submit =
@@ -1050,6 +1071,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     items: t("Contributions", "Đóng góp"),
     costs: t("90-day costs", "Chi phí 90 ngày"),
     reviewReport: t("Review outcomes", "Kết quả xét duyệt"),
+    availability: t("My availability", "Giờ rảnh"),
     planner: t("Plan reviews", "Lên lịch duyệt"),
     assessment: t("SOP review", "Đánh giá SOP"),
     profile: t("My profile", "Hồ sơ của tôi"),
@@ -1193,11 +1215,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
     const candidates = reviewers.filter(
       (m) => m.id !== item.assignedReviewer && !suspended(m.id),
     );
-    const firstStart = (Math.floor(Date.now() / 1800000) + 1) * 1800000;
+    const declared = data?.availability?.find((r) => r.uid === assigned?.id);
+    const firstStart = (Math.floor(calendarNow / 1800000) + 1) * 1800000;
     const starts =
       owner && assigned && !slot && item.state === "pending"
-        ? Array.from({ length: 96 }, (_, i) => firstStart + i * 1800000).filter(
-            (start) => covers(project, item, assigned.id, start + 1800000),
+        ? (
+            declared?.starts ??
+            Array.from({ length: 96 }, (_, i) => firstStart + i * 1800000)
+          ).filter(
+            (start) =>
+              start >= firstStart &&
+              permits(declared, start, calendarNow) &&
+              !data?.slots.some(
+                (s) => s.reviewer === assigned.id && s.start === start,
+              ) &&
+              covers(project, item, assigned.id, start + 1800000),
           )
         : [];
     const mine = item.authorId === data?.actor.id;
@@ -1477,8 +1509,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             ) : !starts.length ? (
               <p className="ws-hint">
                 {t(
-                  "The review limit expires before the end of the next available slot.",
-                  "Hạn mức duyệt hết hiệu lực trước khi kết thúc ca gần nhất.",
+                  "No bookable slot. Check availability, bookings and limits.",
+                  "Chưa có ca phù hợp. Kiểm tra giờ rảnh, lịch đã đặt và hạn mức.",
                 )}
               </p>
             ) : (
@@ -1490,6 +1522,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   const start = Number(fd.get("start"));
                   if (
                     start <= Date.now() ||
+                    !permits(declared, start, Date.now()) ||
                     !covers(project, item, assigned.id, start + 1800000)
                   ) {
                     setError("STALE_VERSION");
@@ -1520,7 +1553,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 </label>
                 <label>
                   {t("Start time", "Bắt đầu")}
-                  <select name="start">
+                  <select name="start" required defaultValue="">
+                    <option value="">{t("Choose a time", "Chọn giờ")}</option>
                     {starts.map((start) => (
                       <option key={start} value={start}>
                         {time(new Date(start).toISOString())}
@@ -1964,7 +1998,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   {(Object.keys(sections) as Panel[])
                     .filter(
                       (key) =>
-                        owner ||
+                        (owner && key !== "availability") ||
+                        (key === "availability" &&
+                          (data.actor.role === "reviewer" ||
+                            data.actor.role === "member")) ||
                         key === "account" ||
                         (key === "profile" && data.actor.role !== "viewer") ||
                         key === "items" ||
@@ -1998,6 +2035,23 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                       </button>
                     ))}
                 </div>
+                {panel === "availability" &&
+                  (data.actor.role === "reviewer" ||
+                    data.actor.role === "member") && (
+                    <Availability
+                      vi={vi}
+                      data={data}
+                      busy={busy}
+                      send={request}
+                      now={calendarNow}
+                      key={
+                        data.sessionTag +
+                        "." +
+                        (data.availability?.find((r) => r.uid === data.actor.id)
+                          ?.revision ?? 0)
+                      }
+                    />
+                  )}
                 {panel === "account" && (
                   <Account
                     vi={vi}
@@ -2202,6 +2256,11 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 )}
                 {owner && panel === "planner" && (
                   <ReviewPlanner
+                    key={JSON.stringify(
+                      data.availability
+                        ?.filter((r) => !fresh(r.checkedAt, calendarNow))
+                        .map((r) => r.uid),
+                    )}
                     vi={vi}
                     data={data}
                     busy={busy}

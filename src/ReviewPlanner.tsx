@@ -1,4 +1,5 @@
 import { useLayoutEffect, useEffect, useMemo, useState } from "react";
+import { fresh, permits } from "../shared/availability";
 import type { WorkspaceData } from "../shared/session";
 import type { Item } from "../shared/work";
 import { canContribute, memberRole, ScopeName } from "./Projects";
@@ -152,14 +153,36 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
         data.projects.some((p) => memberRole(p, m.id) === "reviewer")),
   );
   const availableRoles = new Map(people.map((m) => [m.id, m]));
-  const eligible = (item: Item, id: string) =>
+  const eligible = (item: Item, id: string, at = start) =>
     id !== item.authorId &&
     id !== item.appeal?.priorReviewerId &&
     availableRoles.has(id) &&
-    covers(project(item), item, id, start + step) &&
+    covers(project(item), item, id, at + step) &&
     (item.projectId
       ? memberRole(project(item), id)
       : availableRoles.get(id)?.role) === "reviewer";
+  const availability = new Map(data.availability?.map((row) => [row.uid, row]));
+  const canBook = (id: string) =>
+    permits(availability.get(id), start, Date.now());
+  const offers = new Map<number, number>();
+  for (const row of availability.values()) {
+    if (!availableRoles.has(row.uid) || !fresh(row.checkedAt, Date.now()))
+      continue;
+    for (const at of row.starts) {
+      if (
+        at < first ||
+        data.slots.some((s) => s.start === at && s.reviewer === row.uid)
+      )
+        continue;
+      if (
+        selected.length &&
+        !selected.some((item) => eligible(item, row.uid, at))
+      )
+        continue;
+      offers.set(at, (offers.get(at) ?? 0) + 1);
+    }
+  }
+  const nextOffers = [...offers].sort(([a], [b]) => a - b).slice(0, 3);
   const occupied = data.slots
     .filter((slot) => Math.abs(slot.start - start) < step)
     .map((slot) => slot.reviewer);
@@ -173,12 +196,18 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
   const ready =
     start &&
     candidates.length &&
+    candidates.every(canBook) &&
     ids.length &&
     ids.length === selected.length &&
     ids.length <= 12 &&
     notice !== "failed";
   const validTime = () => {
-    if (start > Date.now() && start <= Date.now() + windows * step) return true;
+    if (
+      start > Date.now() &&
+      start <= Date.now() + windows * step &&
+      candidates.every(canBook)
+    )
+      return true;
     setFirst(next());
     update({ start: 0, candidates: [] });
     setNotice("expired");
@@ -256,8 +285,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
       <h2>{t("Schedule a review round", "Xếp lịch cho một lượt duyệt")}</h2>
       <p>
         {t(
-          "Choose one 30-minute window in the next 14 days. Each reviewer can take one contribution. Confirm availability yourself before selecting names.",
-          "Chọn một khung 30 phút trong 14 ngày tới. Mỗi người duyệt một phiếu. Hãy hỏi xem họ có thể tham gia trước khi chọn tên.",
+          "One review per person per 30-minute window. Check manually with anyone who has not shared their hours.",
+          "Mỗi người duyệt một phiếu trong 30 phút. Hỏi trực tiếp nếu người duyệt chưa chia sẻ giờ rảnh.",
         )}
       </p>
       {notice && (
@@ -274,6 +303,25 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
         </p>
       ) : (
         <>
+          {nextOffers.length > 0 && (
+            <>
+              <b>{t("Next reviewer offers", "Ca người duyệt đã mở")}</b>
+              <div className="av-offers">
+                {nextOffers.map(([at, count]) => (
+                  <button
+                    type="button"
+                    key={at}
+                    aria-pressed={start === at}
+                    onClick={() => update({ start: at, candidates: [] })}
+                  >
+                    <span>{label(at)}</span>
+                    <strong>{count}</strong>{" "}
+                    {t(count === 1 ? "reviewer" : "reviewers", "người duyệt")}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
           <label>
             {t("Review window", "Khung giờ duyệt")}
             <select
@@ -291,8 +339,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
             {t("Device time", "Giờ trên thiết bị")} ·{" "}
             {Intl.DateTimeFormat().resolvedOptions().timeZone}.{" "}
             {t(
-              "A different time clears availability.",
-              "Đổi giờ sẽ xóa danh sách người có thể tham gia.",
+              "Changing the time clears your selection of reviewers.",
+              "Đổi giờ sẽ bỏ chọn người duyệt.",
             )}
           </small>
           <div className="ws-planner-columns">
@@ -389,6 +437,8 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                 )}
                 {people.map((person) => {
                   const booked = occupied.includes(person.id);
+                  const declared = availability.get(person.id);
+                  const blocked = !canBook(person.id);
                   const count = selected.filter((item) =>
                     eligible(item, person.id),
                   ).length;
@@ -402,6 +452,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                         disabled={
                           !start ||
                           booked ||
+                          blocked ||
                           (selected.length > 0 &&
                             !count &&
                             !candidates.includes(person.id))
@@ -424,10 +475,18 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                             ? t("Choose a window first", "Chọn khung giờ trước")
                             : booked
                               ? t("Already booked", "Đã có lịch")
-                              : t("Eligible for ", "Đủ quyền duyệt ") +
-                                count +
-                                "/" +
-                                ids.length}
+                              : declared &&
+                                  !fresh(declared.checkedAt, Date.now())
+                                ? t("Needs reconfirmation", "Cần xác nhận lại")
+                                : blocked
+                                  ? t("Slot not offered", "Không mở ca này")
+                                  : (declared
+                                      ? t("Offered · ", "Đã mở ca · ")
+                                      : "") +
+                                    t("Eligible for ", "Đủ quyền duyệt ") +
+                                    count +
+                                    "/" +
+                                    ids.length}
                         </small>
                       </span>
                     </label>
@@ -527,6 +586,7 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                 const match = preview.links.find(
                   (link) => link.item.id === item.id,
                 );
+                const declared = match && availability.get(match.reviewer);
                 const grant =
                   match &&
                   project(item)?.authorities?.find(
@@ -554,8 +614,14 @@ export default function ReviewPlanner({ vi, data, busy, send }: Props) {
                       <span>
                         <b>{availableRoles.get(match.reviewer)?.name}</b>
                         <small>
-                          {t("Availability marked", "Đánh dấu rảnh")} ·{" "}
-                          {stamp(draft.declared[match.reviewer])}
+                          {declared
+                            ? t("Confirmed by reviewer", "Người duyệt xác nhận")
+                            : t("Availability marked", "Đánh dấu rảnh")}{" "}
+                          ·{" "}
+                          {stamp(
+                            declared?.checkedAt ??
+                              draft.declared[match.reviewer],
+                          )}
                         </small>
                         {grant?.checkedAt && (
                           <small>

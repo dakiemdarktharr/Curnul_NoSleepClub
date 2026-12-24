@@ -256,3 +256,7 @@ Kiểm tra 729 ma trận nhỏ bằng cách liệt kê độc lập. Trên Chrom
 ### K01 · Độ mới của hạn mức duyệt
 
 Kiểm tra K01 trong authority, authorityFreshness, appealCoverage và ca trình duyệt authority. Thử thời điểm thiếu, tương lai, đúng mốc, hết hạn đối chiếu trước hạn quyền, ca dài hơn hạn đúng 1 ms, đồng bộ lại cùng giá trị và chuyển bảng cũ. Đối chiếu việc chặn phiếu, hoạt động và quyết định, giữ nguyên lịch khác vai trò. Trên tab mở lâu thử hai mốc liên tiếp. Kiểm tra người duyệt mất mạng không còn thấy phiếu khi đến hạn. Dữ liệu, tài khoản và mức tiền đều giả lập.
+
+### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
+
+Trong availability.test.ts thử sửa lịch hộ, nhập lý do, vượt số ca, mốc 24 giờ, chặn sau khi rút ca, phát lại lịch cũ và hoàn tác cả lô. Trong scope.spec.ts người duyệt chọn hai ca, chủ nhóm chỉ có thể đặt ca phù hợp, xác nhận lịch rồi người duyệt dừng nhận lịch mới. Trong reviewSearch.spec.ts kiểm tra khi ca đã chọn bị rút, biểu mẫu đặt riêng phải yêu cầu chọn lại. Thử sao lưu và khôi phục bằng dr.test.ts.

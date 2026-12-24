@@ -141,3 +141,7 @@ K07 đã phân biệt tìm kiếm bị gián đoạn, phương án khả thi ch�
 ### K01 · Độ mới của hạn mức duyệt
 
 K01 đã áp dụng cho hạn mức do chủ nhóm đối chiếu thủ công. Khi xem trước lịch có mốc đánh dấu rảnh riêng và mốc đối chiếu hạn mức. Không có đồng bộ lịch hay sổ ủy quyền doanh nghiệp. Trước thử nghiệm bên ngoài cần chủ dữ liệu quy định chu kỳ, cách xử lý mất kết nối và kiểm chứng khả năng đồng bộ riêng từng nguồn.
+
+### K01, K05 và K06 · Giờ rảnh do nhân viên chọn
+
+Đã có lịch do nhân viên chủ động chia sẻ với chủ nhóm. Thử nghiệm với ca 30 phút, tối đa 48 ca trong 14 ngày và yêu cầu xác nhận trong 24 giờ trước khi đặt mới. Đây là thông số thử nghiệm. Chưa đồng bộ lịch doanh nghiệp. Cần xác nhận chu kỳ, cơ chế rút khỏi chế độ tự khai báo, lưu dữ liệu và xử lý thay đổi khi đã nhận lịch với người tham gia thí điểm.

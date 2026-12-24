@@ -1,5 +1,11 @@
 import type { ImportStats } from "./import";
 import type { Actor, WorkSnapshot, Credential, WorkRole } from "./work";
+export type ReviewAvailability = {
+  uid: string;
+  revision: number;
+  checkedAt: number;
+  starts: number[];
+};
 export type ActivityEvent = {
   day: string;
   at: string;
@@ -99,6 +105,7 @@ export interface WorkspaceData extends WorkSnapshot {
   activeInviteCount?: number;
   sessions: { id: string; current: boolean; expires: number }[];
   assignedSlots?: { item: string; start: number }[];
+  availability?: ReviewAvailability[];
   slots: { booking: string; item: string; reviewer: string; start: number }[];
   members: Actor[]; // owner only
   audit: { at: string; actor: string; action: string; target: string }[]; // owner only
