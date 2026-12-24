@@ -2233,17 +2233,17 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               </section>
             ) : (
               <>
-                <div className="ws-row">
+                <div className="ws-row ws-identity">
                   <h1>{data.organization}</h1>
+                  <div className="ws-identity-meta">
+                    <span>{data.actor.name} · {roles[data.actor.role]}</span>
+                    <span>{t("Synthetic data only", "Chỉ dùng dữ liệu giả")}</span>
+                  </div>
                   <button className="btn" onClick={() => request("state")}>
                     <RefreshCw size={16} />
                     {t("Refresh", "Tải lại")}
                   </button>
                 </div>
-                <p>
-                  {data.actor.name} · {roles[data.actor.role]} ·{" "}
-                  {t("Synthetic data only", "Chỉ dùng dữ liệu giả")}
-                </p>
                 {owner && data.storage && (
                   <StorageUsage vi={vi} usage={data.storage} compact />
                 )}

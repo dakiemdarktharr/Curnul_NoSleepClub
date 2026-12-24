@@ -64,6 +64,8 @@ import {
   palette,
 } from "./Dashboard";
 import "./dashboard.css";
+import "./pulse.css";
+import { ActivityPulse } from "./ActivityPulse";
 
 const tabs = [
   "home",
@@ -186,6 +188,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
     setTab(id);
     setPerson(p);
     setDay(d);
+    setStream(null);
     setStatus(s);
     setQuery(q);
     setMenu(false);
@@ -294,9 +297,22 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
       {t("No records in this view.", "Không có bản ghi phù hợp.")}
     </div>
   );
+  const [stream, setStream] = useState<number | null>(null);
+  const inView = tab === "reviews" ? pending : visible;
+  const filtered =
+    stream === null ? inView : inView.filter((r) => r.stream === stream);
   function list(items: Row[], compact = false) {
     return (
-      <div>
+      <div className={compact ? "" : "ledger-list"}>
+        {!compact && items.length > 0 && (
+          <div className="ledger-head" aria-hidden="true">
+            <span>{t("Contribution", "Đóng góp")}</span>
+            <span>{t("Member", "Thành viên")}</span>
+            <span>{t("Workstream", "Nghiệp vụ")}</span>
+            <span>{t("Date", "Ngày")}</span>
+            <span>{t("Status", "Trạng thái")}</span>
+          </div>
+        )}
         {!items.length
           ? empty
           : items.map((r) => (
@@ -305,21 +321,32 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                 key={r.id}
                 onClick={() => setModal(r.id)}
               >
-                <Avatar person={r.person} size={compact ? 32 : 36} />
-                <span className="grow">
-                  <strong>{label(r)}</strong>
-                  <small>
-                    {team[r.person][0]} <span>·</span>{" "}
-                    {compact ? date(r.day) : streams[r.stream][lang]}
-                    {!compact && (
-                      <>
-                        {" "}
-                        <span>·</span> {date(r.day)}
-                      </>
-                    )}
-                  </small>
-                </span>
-                {compact ? <ChevronRight size={16} /> : badge(r.state)}
+                {!compact ? (
+                  <>
+                    <strong>{label(r)}</strong>
+                    <span>
+                      <Avatar person={r.person} size={28} />
+                      {team[r.person][0]}
+                    </span>
+                    <span>
+                      <i style={{ background: palette[r.stream] }} />
+                      {streams[r.stream][lang]}
+                    </span>
+                    <time dateTime={r.day}>{date(r.day)}</time>
+                    {badge(r.state)}
+                  </>
+                ) : (
+                  <>
+                    <Avatar person={r.person} size={32} />
+                    <span className="grow">
+                      <strong>{label(r)}</strong>
+                      <small>
+                        {team[r.person][0]} <span>·</span> {date(r.day)}
+                      </small>
+                    </span>
+                    <ChevronRight size={16} />
+                  </>
+                )}
               </button>
             ))}
       </div>
@@ -679,81 +706,96 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
             </>
           )}
           {(tab === "activity" || tab === "reviews") && (
-            <section className="panel">
-              {tab === "activity" && (
-                <div className="tools filters">
-                  <input
-                    placeholder={t("Find contributions", "Tìm đóng góp")}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                  <select
-                    aria-label="Member"
-                    value={person}
-                    onChange={(e) => setPerson(e.target.value)}
-                  >
-                    <option value="">{t("All members", "Mọi người")}</option>
-                    {people.map((p) => (
-                      <option key={p} value={p}>
-                        {team[p][0]}
+            <>
+              <ActivityPulse
+                rows={inView}
+                vi={vi}
+                stream={stream}
+                choose={(i) => {
+                  setStream(i);
+                  setLimit(12);
+                }}
+              />
+              <section className="panel">
+                {tab === "activity" && (
+                  <div className="tools filters">
+                    <input
+                      placeholder={t("Find contributions", "Tìm đóng góp")}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                    <select
+                      aria-label="Member"
+                      value={person}
+                      onChange={(e) => setPerson(e.target.value)}
+                    >
+                      <option value="">{t("All members", "Mọi người")}</option>
+                      {people.map((p) => (
+                        <option key={p} value={p}>
+                          {team[p][0]}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      aria-label="Status"
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value)}
+                    >
+                      <option value="">
+                        {t("All statuses", "Mọi trạng thái")}
                       </option>
-                    ))}
-                  </select>
-                  <select
-                    aria-label="Status"
-                    value={status}
-                    onChange={(e) => setStatus(e.target.value)}
-                  >
-                    <option value="">
-                      {t("All statuses", "Mọi trạng thái")}
-                    </option>
-                    <option value="active">
-                      {t("Excluding declined", "Trừ bản ghi từ chối")}
-                    </option>
-                    {Object.entries(states).map(([s, l]) => (
-                      <option key={s} value={s}>
-                        {l}
+                      <option value="active">
+                        {t("Excluding declined", "Trừ bản ghi từ chối")}
                       </option>
-                    ))}
-                  </select>
-                  <input
-                    type="date"
-                    aria-label="Day"
-                    value={day}
-                    min="2026-01-01"
-                    max={today}
-                    onChange={(e) => setDay(e.target.value)}
-                  />
+                      {Object.entries(states).map(([s, l]) => (
+                        <option key={s} value={s}>
+                          {l}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="date"
+                      aria-label="Day"
+                      value={day}
+                      min="2026-01-01"
+                      max={today}
+                      onChange={(e) => setDay(e.target.value)}
+                    />
+                    <button
+                      aria-label="Reset filters"
+                      className="icon"
+                      onClick={() => go("activity")}
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                  </div>
+                )}
+                {tab === "reviews" && (
+                  <div className="padd between">
+                    <strong>
+                      {filtered.length}{stream !== null && " / " + pending.length}{" "}
+                      {states.pending}
+                    </strong>
+                    <button
+                      className="link"
+                      onClick={() => go("activity", "", "", "changes")}
+                    >
+                      {states.changes}
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+                )}
+                {list(tab === "reviews" ? filtered : filtered.slice(0, limit))}
+                {tab === "activity" && filtered.length > limit && (
                   <button
-                    aria-label="Reset filters"
-                    className="icon"
-                    onClick={() => go("activity")}
+                    className="queue"
+                    onClick={() => setLimit(limit + 24)}
                   >
-                    <RotateCcw size={16} />
+                    {t("Load more", "Xem thêm")} ({filtered.length - limit})
                   </button>
-                </div>
-              )}
-              {tab === "reviews" && (
-                <div className="padd between">
-                  <strong>
-                    {pending.length} {states.pending}
-                  </strong>
-                  <button
-                    className="link"
-                    onClick={() => go("activity", "", "", "changes")}
-                  >
-                    {states.changes}
-                    <ArrowRight size={15} />
-                  </button>
-                </div>
-              )}
-              {list(tab === "reviews" ? pending : visible.slice(0, limit))}
-              {tab === "activity" && visible.length > limit && (
-                <button className="queue" onClick={() => setLimit(limit + 24)}>
-                  {t("Load more", "Xem thêm")} ({visible.length - limit})
-                </button>
-              )}
-            </section>
+                )}
+              </section>
+            </>
           )}
           {tab === "team" && (
             <>

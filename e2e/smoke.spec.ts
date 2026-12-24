@@ -317,7 +317,9 @@ test('Team flow and matrix reconcile with verified records', async ({
   await page.locator('.stats button').last().click()
   const monthly = await page.locator('.month-strip title').allTextContents()
   expect(monthly.length).toBe(60)
-  expect(monthly.reduce((n, label) => n + Number(label.split(' · ')[1]), 0)).toBe(892)
+  expect(
+    monthly.reduce((n, label) => n + Number(label.split(' · ')[1]), 0),
+  ).toBe(892)
   const chart = page.locator('.team-flow')
   const side = chart.locator('.flow-side')
   const values = async (i: number) =>
@@ -343,4 +345,40 @@ test('Team flow and matrix reconcile with verified records', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
     320,
   )
+})
+
+test('Activity filters the ledger by workstream and keeps monthly totals scoped to search', async ({
+  page,
+}) => {
+  await page.locator('.stats button').first().click()
+  const cards = page.locator('.pulse button')
+  await expect(cards.locator('b')).toHaveText(['230', '229', '220', '216'])
+  await cards.nth(1).click()
+  await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('.ledger-list .record')).toHaveCount(12)
+  expect(
+    await page
+      .locator('.ledger-list .record')
+      .evaluateAll((rows) =>
+        rows.every((row) => row.textContent?.includes('Payments')),
+      ),
+  ).toBeTruthy()
+  await page.getByPlaceholder('Find contributions').fill('unmatched-query')
+  await expect(cards.locator('b')).toHaveText(['0', '0', '0', '0'])
+  await page.getByLabel('Reset filters').click()
+  await expect(cards.nth(1)).toHaveAttribute('aria-pressed', 'false')
+  await page.setViewportSize({ width: 320, height: 740 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+})
+
+test('Review counts reflect the selected workstream even when empty', async ({ page }) => {
+  await page.locator('.stats button').nth(2).click()
+  const payments = page.locator('.pulse button').nth(1)
+  await payments.click()
+  await expect(page.getByText('0 / 3 In review', { exact: true })).toBeVisible()
+  await expect(page.locator('.ledger-list .record')).toHaveCount(0)
+  await payments.click()
+  await expect(page.locator('.ledger-list .record')).toHaveCount(3)
 })

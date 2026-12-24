@@ -144,6 +144,8 @@ export function Heat({
   mode?: "2d" | "3d";
 }) {
   const cal = makeCalendar(rows);
+  const busy = cal.reduce((a, b) => (a.count >= b.count ? a : b));
+  const activeDays = cal.filter((c) => c.count > 0).length;
   const last = cal.findIndex((c) => c.day === today);
   const [focus, setFocus] = useState(last);
   const [hover, setHover] = useState<number>();
@@ -163,6 +165,35 @@ export function Heat({
   const { width, height } = geometry;
   return (
     <div className={`terrain terrain-${mode}`}>
+      <dl className="calendar-facts">
+        <div>
+          <dt>{vi ? "Tổng kết quả" : "Total outcomes"}</dt>
+          <dd>{cal.reduce((sum, d) => sum + d.count, 0)}</dd>
+        </div>
+        <div>
+          <dt>{vi ? "Ngày hoạt động" : "Active days"}</dt>
+          <dd>{activeDays}</dd>
+        </div>
+        <div>
+          <dt>{vi ? "Cao điểm" : "Peak day"}</dt>
+          <dd>
+            {busy.count > 0 ? (
+              <>
+                {busy.count}{" "}
+                <time dateTime={busy.day}>
+                  {new Intl.DateTimeFormat(vi ? "vi-VN" : "en-US", {
+                    month: "short",
+                    day: "numeric",
+                    timeZone: "UTC",
+                  }).format(new Date(busy.day))}
+                </time>
+              </>
+            ) : (
+              "—"
+            )}
+          </dd>
+        </div>
+      </dl>
       <div className="terrain-chart">
         {months.split(" ").map((m, i) => {
           const week = Math.round(

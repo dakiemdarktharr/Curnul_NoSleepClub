@@ -269,3 +269,7 @@ Trong Nhập dữ liệu mẫu, lấy bản 4 và mở Phiên bản lúc nhập.
 ## Đối chiếu hai bản sao
 
 Trước khi dùng lại một bản dự phòng, xem [cách so sánh](BACKEND.md#đối-chiếu-hai-bản-sao). Đối chiếu nội dung và nhật ký gỡ quyền kể cả khi tổng số tài khoản và phiếu bằng nhau. Khi chỉ còn một tệp, verify chỉ kiểm tra khả năng phục hồi. Vẫn cần sổ nguồn hoặc bằng chứng độc lập để biết giao dịch bị thiếu.
+
+## Bảng hoạt động và đối chiếu lịch sử
+
+Bảng Hoạt động và Duyệt dùng ActivityPulse. Thẻ nghiệp vụ tổng hợp theo 12 tháng trên cùng thang đo trước khi lọc nghiệp vụ, sau khi lọc thành viên, ngày, trạng thái và từ khóa. Bấm lại để bỏ chọn. Lịch đếm nguồn duy nhất mỗi ngày. Không dùng số ngày này để xếp hạng nhân viên. Xem BACKEND cho lệnh witness chỉ dùng cục bộ.

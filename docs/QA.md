@@ -417,3 +417,7 @@ Chạy `npx vitest run tests/feeds.test.ts tests/feedSync.test.ts` và `npx play
 ## Đối chiếu hai bản sao
 
 Chạy `npx vitest run tests/archiveComparison.test.ts tests/dr.test.ts tests/sourceLoss.test.ts`. Dùng hai tệp đã mã hóa, thử đảo thứ tự, nhầm môi trường, cắt ngắn một trong hai bản và kiểm tra không có mã tài khoản, tên hoặc nội dung phiếu ở đầu ra. Trong diễn tập mất nguồn, bản dự phòng cũ thiếu hai trong ba phiếu. So với bản theo dõi sau cùng, kỳ vọng một phiếu trùng và hai phiếu có thêm. Đảm bảo không tạo lại thư mục nguồn.
+
+## Bảng hoạt động và đối chiếu lịch sử
+
+Chạy tests/witness.test.ts và tests/witnessDr.test.ts với dữ liệu giả. Sau khi mất nguồn, so bản sao một phiếu với sổ ba phiếu và một lời mời bổ sung. Kỳ vọng thiếu hai sự kiện công việc và một sự kiện truy cập. Kiểm tra sai khóa, bắt kịp và sổ bị cắt rỗng. Trong e2e/smoke.spec.ts, kiểm tra lọc theo nghiệp vụ, kết quả rỗng, tổng trước và sau lọc, đặt lại và chiều rộng 320 px.

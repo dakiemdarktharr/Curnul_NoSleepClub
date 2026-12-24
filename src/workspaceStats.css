@@ -1,89 +1,124 @@
+.ws .ws-identity h1 {
+  margin: 0 auto 0 0;
+  font-size: clamp(26px, 3.6vw, 42px);
+  line-height: 1.2;
+  letter-spacing: -0.045em;
+  font-weight: 680;
+}
+.ws-identity-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+  font-weight: 580;
+}
+.ws-identity-meta span:last-child {
+  color: #ffbb95;
+  background: #382820;
+  border-radius: 20px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
 .ws .ws-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(10px, 1.3vw, 16px);
   margin: 0;
-  color: #141414;
+  color: #17151b;
   font-variant-numeric: tabular-nums;
 }
 .ws-stat-card {
-  position: relative;
-  border-radius: 18px;
+  border-radius: 20px;
   padding: clamp(16px, 2vw, 22px);
   min-width: 0;
   container-type: inline-size;
 }
 .ws-stat-total {
-  background: #ff743e;
+  background: #ff824a;
 }
 .ws-stat-pending {
-  background: #b6a4ff;
+  background: #bfafff;
 }
 .ws-stat-verified {
-  background: #f6eada;
+  background: #adf1cf;
 }
 .ws .ws-stat-card dt {
-  font-size: 14px;
-  font-weight: 620;
-  letter-spacing: -0.02em;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.25;
 }
 .ws .ws-stat-card dd {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 35%;
+  align-items: center;
+  gap: 14px 4px;
   margin: 14px 0 0;
 }
 .ws-stat-value {
-  display: block;
-  max-width: 65%;
-  font-size: clamp(38px, 24cqw, 62px);
-  line-height: 1.04;
-  font-weight: 465;
+  font-size: clamp(36px, 24cqw, 68px);
+  line-height: 1;
+  font-weight: 740;
   letter-spacing: -0.065em;
 }
+.ws-stat-value[data-compact] {
+  font-size: min(17cqw, 48px);
+}
 .ws-stat-caption {
-  display: block;
-  margin-top: 12px;
-  font-weight: 510;
+  grid-area: 2 / 1 / 3 / -1;
+  width: fit-content;
+  max-width: 100%;
+  font-weight: 610;
+  line-height: 1.4;
   font-size: 12px;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.01em;
 }
 .ws-stat-graphic {
-  position: absolute;
-  top: 50%;
-  right: clamp(16px, 2vw, 22px);
-  width: 33cqw;
-  max-width: 84px;
-  transform: translateY(-50%);
+  grid-area: 1 / 2;
+  justify-self: end;
+  width: 100%;
+  max-width: 94px;
 }
 .ws-stat-total svg {
   fill: currentColor;
 }
+.ws-stat-total g:hover rect:last-child {
+  fill: #75300f;
+}
 .ws-stat-stripes {
-  height: min(21cqw, 54px);
+  height: min(21cqw, 60px);
+  border-radius: 6px;
   mask-image: repeating-linear-gradient(
-    108deg,
+    107deg,
     black 0 5px,
-    transparent 5px 9px
+    transparent 5px 8px
   );
-  background: rgb(20 20 20 / 16%);
+  background: rgb(23 21 27 / 19%);
 }
 .ws-stat-stripes > div {
   height: 100%;
   background: currentColor;
 }
 .ws-stat-verified svg {
-  max-width: 70px;
+  width: min(24cqw, 68px);
 }
 @media (max-width: 680px) {
+  .ws-identity-meta {
+    order: 1;
+    flex-basis: 100%;
+  }
   .ws .ws-stats {
     grid-template-columns: minmax(0, 1fr);
     gap: 8px;
   }
   .ws-stat-card {
     padding: 14px 16px;
-    border-radius: 14px;
+    border-radius: 15px;
     display: grid;
     grid-template-columns: 26% minmax(0, 1fr) 20%;
     align-items: center;
-    column-gap: 8px;
+    gap: 3px 8px;
   }
   .ws .ws-stat-card dd {
     display: contents;
@@ -91,29 +126,27 @@
   .ws .ws-stat-card dt {
     grid-area: 1 / 2;
     align-self: end;
+    font-size: 14px;
   }
   .ws-stat-value {
     grid-area: 1 / 1 / 3 / 2;
-    max-width: 100%;
-    font-size: clamp(32px, 12cqw, 44px);
+    font-size: clamp(32px, 12cqw, 46px);
+  }
+  .ws-stat-value[data-compact] {
+    font-size: min(7.5cqw, 38px);
   }
   .ws-stat-caption {
     grid-area: 2 / 2;
     align-self: start;
-    margin-top: 1px;
-    line-height: 1.35;
   }
   .ws-stat-graphic {
     grid-area: 1 / 3 / 3 / 4;
-    position: static;
-    width: 100%;
-    transform: none;
-    justify-self: end;
+    max-width: 72px;
   }
   .ws-stat-verified svg {
-    max-width: 44px;
+    max-width: 46px;
   }
   .ws-stat-stripes {
-    height: 35px;
+    height: 38px;
   }
 }

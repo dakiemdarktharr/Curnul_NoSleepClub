@@ -170,12 +170,6 @@ function Change({ vi }: Props) {
           <ShieldCheck />
           {t('Review dependencies', 'Phê duyệt theo điều khoản')}
         </h2>
-        <p>
-          {t(
-            'Independent exercise. Start with v2 approved, then mark the clauses affected by the restoration.',
-            'Bài thử độc lập. Bắt đầu từ v2 đã duyệt, chọn điều khoản bị ảnh hưởng khi khôi phục.',
-          )}
-        </p>
         <div className="labs-row">
           <select
             aria-label={t('Active version', 'Bản hiện hành')}
@@ -308,12 +302,6 @@ function Lineage({ vi }: Props) {
           <Users />
           {t('Reconcile activity', 'Đối soát hoạt động')}
         </h2>
-        <p>
-          {t(
-            'Replay the same eight events in reverse order or add a second unit with the same work title.',
-            'Phát lại tám sự kiện theo thứ tự đảo ngược hoặc thêm đơn vị khác có công việc cùng tên.',
-          )}
-        </p>
         <div className="labs-row">
           <button
             className="btn primary"
@@ -343,16 +331,17 @@ function Lineage({ vi }: Props) {
         </div>
         <div className="labs-flow" role="status">
           <b>
-            {input.length + Number(linked)} {t('received', 'lượt nhận')}
+            <span>{input.length + Number(linked)}</span>{' '}
+            {t('received', 'lượt nhận')}
           </b>
           <ArrowRight />
           <b>
-            {outcomes.reduce((n, o) => n + o.events.length, 0)}{' '}
+            <span>{outcomes.reduce((n, o) => n + o.events.length, 0)}</span>{' '}
             {t('unique events', 'sự kiện gốc')}
           </b>
           <ArrowRight />
           <b>
-            {outcomes.length}{' '}
+            <span>{outcomes.length}</span>{' '}
             {t(outcomes.length === 1 ? 'outcome' : 'outcomes', 'kết quả')}
           </b>
         </div>
@@ -479,12 +468,10 @@ function Coverage({ vi }: Props) {
           <Users />
           {t('Availability on 23 Dec 2026', 'Lịch ngày 23/12/2026')}
         </h2>
-        <p>
-          {t(
-            'Mark people absent. An creates the transaction and cannot check or approve it.',
-            'Chọn người vắng mặt. An lập giao dịch nên không thể kiểm tra hoặc duyệt.',
-          )}
-        </p>
+        <div className="case-facts">
+          <span>{t('Creator', 'Người lập')} · An</span>
+          <strong>{t('Absent', 'Vắng mặt')}</strong>
+        </div>
         <div className="labs-row">
           {people
             .filter((p) => backup || p !== 'Hà')
@@ -840,12 +827,11 @@ function Blockers({ vi }: Props) {
           <Users />
           {t('Assign OPS-44', 'Phân công OPS-44')}
         </h2>
-        <p>
-          {t(
-            'An created the transfer. Four reviewers are available on 23 Dec 2026. Hà can approve up to and including VND 50 million.',
-            'An lập giao dịch. Bốn người rảnh ngày 23/12/2026. Hà được duyệt đến hết 50 triệu đồng.',
-          )}
-        </p>
+        <div className="case-facts">
+          <span>{t('Creator', 'Người lập')} · An</span>
+          <span>23/12/2026</span>
+          <span>Hà ≤ 50.000.000 VND</span>
+        </div>
         <label>
           {t('Transfer amount', 'Số tiền chuyển')} (VND)
           <select

@@ -13,9 +13,8 @@ export default function WorkspaceStats({
   now: number;
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
-  const days = recordInsights(items, 7, now).buckets.map(
-    (bucket) => bucket.ids.length,
-  );
+  const { buckets } = recordInsights(items, 7, now);
+  const days = buckets.map((bucket) => bucket.ids.length);
   const peak = Math.max(1, ...days);
   const updated = days.reduce((total, n) => total + n, 0);
   const pending = items.filter((item) => item.state === "pending");
@@ -24,17 +23,31 @@ export default function WorkspaceStats({
   const share = items.length ? verified / items.length : 0;
   const locale = vi ? "vi-VN" : "en-US";
   const count = new Intl.NumberFormat(locale);
+  const value = (n: number) => (
+    <span className="ws-stat-value" data-compact={n >= 1000 || undefined}>
+      {count.format(n)}
+    </span>
+  );
   const percent = new Intl.NumberFormat(locale, {
     style: "percent",
     maximumFractionDigits: 1,
   });
+  const date = new Intl.DateTimeFormat(locale, {
+    timeZone: "UTC",
+    day: "numeric",
+    month: "short",
+  });
+  const labels = buckets.map(
+    ({ from }, i) =>
+      `${date.format(new Date(from))} · ${count.format(days[i])}`,
+  );
   const history =
     t(
       "Last update by day, Vietnam time, oldest to today",
       "Lần cập nhật cuối theo ngày, giờ Việt Nam, từ cũ nhất đến hôm nay",
     ) +
     " · " +
-    days.join(", ");
+    labels.join(", ");
   return (
     <dl
       className="ws-stats"
@@ -43,7 +56,7 @@ export default function WorkspaceStats({
       <div className="ws-stat-card ws-stat-total">
         <dt>{t("Visible records", "Phiếu hiển thị")}</dt>
         <dd>
-          <span className="ws-stat-value">{count.format(items.length)}</span>
+          {value(items.length)}
           <span className="ws-stat-caption">
             {t("Updated in 7 days", "Cập nhật 7 ngày qua")} ·{" "}
             {count.format(updated)}
@@ -54,11 +67,11 @@ export default function WorkspaceStats({
             role="img"
             aria-label={history}
           >
-            <title>{history}</title>
             {days.map((n, i) => {
               const height = (n / peak) * 54;
               return (
                 <g key={i}>
+                  <title>{labels[i]}</title>
                   <rect
                     x={i * 12}
                     y="1"
@@ -85,11 +98,17 @@ export default function WorkspaceStats({
       <div className="ws-stat-card ws-stat-pending">
         <dt>{t("Awaiting review", "Chờ duyệt")}</dt>
         <dd>
-          <span className="ws-stat-value">{count.format(pending.length)}</span>
+          {value(pending.length)}
           <span className="ws-stat-caption">
             {t("Assigned", "Đã phân công")} · {count.format(assigned)}
           </span>
-          <div className="ws-stat-graphic ws-stat-stripes" aria-hidden="true">
+          <div
+            className="ws-stat-graphic ws-stat-stripes"
+            aria-hidden="true"
+            title={
+              t("Assigned", "Đã phân công") + ` · ${assigned}/${pending.length}`
+            }
+          >
             <div
               style={{
                 width:
@@ -103,7 +122,7 @@ export default function WorkspaceStats({
       <div className="ws-stat-card ws-stat-verified">
         <dt>{t("Verified records", "Đã xác minh")}</dt>
         <dd>
-          <span className="ws-stat-value">{count.format(verified)}</span>
+          {value(verified)}
           <span className="ws-stat-caption">
             {t("Of visible records", "Tỷ lệ trong số phiếu")} ·{" "}
             {items.length ? percent.format(share) : "—"}
@@ -114,7 +133,7 @@ export default function WorkspaceStats({
             viewBox="0 0 72 72"
             fill="none"
             stroke="currentColor"
-            strokeWidth="11"
+            strokeWidth="10"
           >
             <circle cx="36" cy="36" r="30" strokeOpacity=".15" />
             <circle
@@ -125,6 +144,14 @@ export default function WorkspaceStats({
               transform="rotate(-90 36 36)"
               strokeDasharray={`${share * 100} 100`}
             />
+            {verified > 0 && (
+              <path
+                d="M24 36l8 8 16-17"
+                strokeWidth="5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
           </svg>
         </dd>
       </div>
