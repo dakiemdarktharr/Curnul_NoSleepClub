@@ -379,6 +379,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "VNPT did not return a result.",
       "VNPT chưa trả kết quả.",
     ),
+    SWITCH_FAILED: t(
+      "Could not switch workspace. Check the code and your access. Sign in again if needed.",
+      "Chưa chuyển được nhóm. Kiểm tra mã và quyền truy cập. Đăng nhập lại nếu cần.",
+    ),
     LOGOUT_FAILED: t(
       "Sign-out could not be confirmed. Retry before leaving this device.",
       "Chưa xác nhận đăng xuất. Thử lại trước khi rời thiết bị.",
@@ -536,9 +540,21 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         const result: ResponseData = await res.json();
         if (!mounted.current || location.hash !== "#workspace") return false;
         if (stale.current) {
+          // A concurrent tab may have read the revoked cookie while our
+          // response was in transit. It must see the final cookie too.
+          if (action === "switchWorkspace")
+            channel.current?.postMessage("session");
           clear();
           return false;
         }
+        if (
+          action === "switchWorkspace" &&
+          (!result.ok ||
+            !result.workspace?.federated ||
+            result.workspace.code !== input.workspace ||
+            result.workspace.sessionTag === current?.sessionTag)
+        )
+          throw Error("SWITCH_FAILED");
         if (workAction && res.status < 500) retry.current = null;
         const sourceOutage = !result.ok && result.error === "FEED_UNAVAILABLE";
         if (
@@ -768,6 +784,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         if (
           [
             "logout",
+            "switchWorkspace",
             "login",
             "register",
             "join",
@@ -902,6 +919,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         return true;
       } catch {
         if (!mounted.current || location.hash !== "#workspace") return false;
+        if (action === "switchWorkspace") {
+          // The old session may already be gone. Read the current cookie once,
+          // without ever resending the switch or moving a draft to another scope.
+          clear();
+          logoutIdentity.current = null;
+          uncertain = "SWITCH_FAILED";
+          channel.current?.postMessage("session");
+          return false;
+        }
         if (
           (action === "triagePrivacy" || action === "ackPrivacy") &&
           current
@@ -2335,6 +2361,57 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                 <div className="workspace-code">
                   {t("Workspace code", "Mã không gian")}{" "}
                   <code>{data.code}</code>
+                  {data.federated && data.canSwitchWorkspace && (
+                    <details className="ws-switch">
+                      <summary>{t("Switch workspace", "Chuyển nhóm")}</summary>
+                      <form
+                        method="post"
+                        className="ws-row"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          const workspace = new FormData(
+                            event.currentTarget,
+                          ).get("workspace");
+                          if (workspace === data.code) {
+                            setError("SWITCH_FAILED");
+                            return;
+                          }
+                          if (
+                            window.confirm(
+                              t(
+                                "Switch workspace in all tabs? Unsaved edits will be lost.",
+                                "Chuyển nhóm ở mọi thẻ? Các thay đổi chưa lưu sẽ bị mất.",
+                              ),
+                            )
+                          )
+                            void request("switchWorkspace", { workspace });
+                        }}
+                      >
+                        <label>
+                          {t(
+                            "Destination workspace code",
+                            "Mã nhóm cần chuyển đến",
+                          )}
+                          <input
+                            name="workspace"
+                            required
+                            pattern="[0-9a-f]{20}"
+                            maxLength={20}
+                            autoComplete="off"
+                            autoCapitalize="none"
+                            spellCheck={false}
+                            title={t(
+                              "20 characters, 0–9 and a–f",
+                              "20 ký tự từ 0–9 và a–f",
+                            )}
+                          />
+                        </label>
+                        <button className="btn primary" type="submit">
+                          {t("Switch", "Chuyển")}
+                        </button>
+                      </form>
+                    </details>
+                  )}
                 </div>
                 <div className="ws-row workspace-tabs">
                   {(Object.keys(sections) as Panel[])

@@ -2,7 +2,11 @@ import { createHash, randomBytes } from "node:crypto";
 import type { DatabaseSync } from "node:sqlite";
 import type { Actor } from "../shared/work.js";
 import { assertPublicText } from "../shared/privacy.js";
-import { organization, pilotOrganization } from "./organization.js";
+import {
+  organization,
+  organizations,
+  pilotOrganization,
+} from "./organization.js";
 
 function binding(issuer: string, clientId: string, sub: string) {
   return createHash("sha256")
@@ -27,6 +31,37 @@ function lookup(db: DatabaseSync, uid: string) {
 
 export function isFederated(db: DatabaseSync, uid: string) {
   return !!lookup(db, uid);
+}
+
+export function staffBinding(db: DatabaseSync, uid: string) {
+  const key = lookup(db, uid)?.binding;
+  return typeof key === "string" ? key : undefined;
+}
+
+// Resolve both memberships from one current configuration. The session
+// supplies the binding. An omitted destination is only a capability check.
+export function switchIdentity(source: string, key: string, target?: string) {
+  const configs = organizations();
+  const origin = configs.find((c) => c.workspace === source);
+  const member = origin?.staff.find(
+    (staff) => binding(origin.issuer, origin.clientId, staff.sub) === key,
+  );
+  if (!member) return;
+  for (const config of configs) {
+    if (
+      config.workspace === source ||
+      (target !== undefined && config.workspace !== target)
+    )
+      continue;
+    const staff = config.staff.find((entry) => entry.sub === member.sub);
+    if (staff && binding(config.issuer, config.clientId, staff.sub) === key)
+      return {
+        workspace: config.workspace,
+        binding: key,
+        name: staff.name,
+        role: staff.role,
+      };
+  }
 }
 
 function storedWorkspace(db: DatabaseSync) {
@@ -140,7 +175,7 @@ export function sessionAllowed(
 ) {
   const entry = lookup(db, actor.id);
   if (!entry) return true;
-  if (actor.role === "owner") return false;
+  if (!["member", "reviewer", "viewer"].includes(actor.role)) return false;
   return allowedBindings(db, workspace).has(String(entry.binding));
 }
 

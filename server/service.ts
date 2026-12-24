@@ -5,7 +5,9 @@ import {
   provisionStaff,
   requireAccountCapacity,
   sessionAllowed,
+  staffBinding,
   staffIdentity,
+  switchIdentity,
 } from "./federation.js";
 import {
   checkPublication,
@@ -135,7 +137,7 @@ import type {
   WorkspaceData,
 } from "../shared/session.js";
 
-type Result = { body: ResponseData; cookie?: string };
+type Result = { body: ResponseData; cookie?: string; cookieExpires?: number };
 const random = (n = 24) => randomBytes(n).toString("hex");
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 const fail = (s: string): never => {
@@ -213,15 +215,18 @@ export const lifetime = 12 * 60 * 60;
 function allowedAI(code: string) {
   return vnptConfigured() && process.env.VNPT_WORKSPACE_CODE === code;
 }
-function newSession(db: DatabaseSync, code: string, uid: string) {
+function newSession(
+  db: DatabaseSync,
+  code: string,
+  uid: string,
+  deadline = Infinity,
+) {
   const sid = code + "." + random();
   const now = Date.now();
+  const expiry = Math.min(now + lifetime * 1000, deadline);
+  if (expiry <= now) fail("UNAUTHORIZED");
   db.prepare("DELETE FROM sessions WHERE expiry<=?").run(now);
-  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(
-    hash(sid),
-    uid,
-    now + lifetime * 1000,
-  );
+  db.prepare("INSERT INTO sessions VALUES(?,?,?)").run(hash(sid), uid, expiry);
   return sid;
 }
 
@@ -328,7 +333,7 @@ function view(
   const feedComparison = feedSync?.rows
     ? compareFeedRows(db, actor, feedSync.rows)
     : undefined;
-  const federated = !admin && isFederated(db, actor.id);
+  const federated = !admin && staffBinding(db, actor.id);
   const data: WorkspaceData = {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
@@ -336,7 +341,12 @@ function view(
     ...(roster
       ? { ...roster, storage: storageUsage(db) }
       : federated
-        ? { federated: true }
+        ? {
+            federated: true,
+            ...(switchIdentity(code, federated) && {
+              canSwitchWorkspace: true as const,
+            }),
+          }
         : {}),
     ...(feedSync ? { feedSync } : {}),
     ...(feedComparison && { feedComparison }),
@@ -407,6 +417,85 @@ function view(
   }
   return data;
 }
+async function switchWorkspace(
+  input: Record<string, unknown>,
+  source: string,
+  cookie: string,
+  dir?: string,
+): Promise<Result> {
+  const fields = ["action", "actorId", "sessionTag", "workspace"];
+  const target = input.workspace;
+  if (
+    Object.keys(input).length !== fields.length ||
+    !fields.every((key) => Object.hasOwn(input, key)) ||
+    typeof target !== "string" ||
+    !/^[a-f0-9]{20}$/.test(target) ||
+    target === source
+  )
+    return fail("INVALID_INPUT");
+
+  // Finish the source write before taking the destination lock. Never
+  // restore the consumed session, even if provisioning or publication fails.
+  const { key, expiry } = await access(
+    source,
+    false,
+    async (db) => {
+      const actor = sessionActor(db, cookie, Date.now());
+      if (!actor) return fail("UNAUTHORIZED");
+      checkBinding(actor, cookie, input);
+      const key = staffBinding(db, actor.id);
+      if (!key || !switchIdentity(source, key, target))
+        return fail("FORBIDDEN");
+      const row = db
+        .prepare(
+          "DELETE FROM sessions WHERE digest=? AND uid=? AND expiry>? RETURNING expiry",
+        )
+        .get(hash(cookie), actor.id, Date.now());
+      if (
+        !row ||
+        typeof row.expiry !== "number" ||
+        !Number.isSafeInteger(row.expiry)
+      )
+        return fail("UNAUTHORIZED");
+      log(db, "staff", "switchWorkspaceOut", "");
+      return { key, expiry: row.expiry };
+    },
+    dir,
+    true,
+  ).catch((error) => {
+    if (error instanceof Error && error.message === "INVALID_LOGIN")
+      return fail("UNAUTHORIZED");
+    throw error;
+  });
+
+  let existing = false;
+  return access<Result>(
+    target,
+    false,
+    async (db) => {
+      const identity = switchIdentity(source, key, target);
+      if (!identity || expiry <= Date.now()) return fail("FORBIDDEN");
+      const account = provisionStaff(db, identity);
+      existing = account.existing;
+      const sid = newSession(db, target, account.uid, expiry);
+      const actor = sessionActor(db, sid, Date.now());
+      if (!actor) return fail("FORBIDDEN");
+      log(db, "staff", "switchWorkspaceIn", "");
+      repairSchedule(db);
+      const workspace = view(db, actor, target, sid);
+      const current = workspace.sessions.find((s) => s.current);
+      if (!current || current.expires <= Date.now()) return fail("FORBIDDEN");
+      return {
+        body: { ok: true, workspace },
+        cookie: sid,
+        cookieExpires: current.expires,
+      };
+    },
+    dir,
+    () => (existing ? "session" : false),
+  ).catch(() => fail("FORBIDDEN"));
+}
+
 export async function execute(
   input: Record<string, unknown>,
   cookie = "",
@@ -428,6 +517,8 @@ export async function execute(
       return { body: { ok: true, workspace: null } };
     return fail("UNAUTHORIZED");
   }
+  if (a === "switchWorkspace")
+    return switchWorkspace(input, scope, cookie, dir);
   if (a === "recover") {
     validatePassword(input.newPassword);
     if (typeof input.code !== "string") fail("INVALID_RECOVERY");

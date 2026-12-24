@@ -48,6 +48,51 @@ it('marks only an explicitly rejected conditional create, never a business confl
     )
   }
 })
+it('withholds switched data when publication outlasts the usable cookie lifetime', async () => {
+  vi.stubEnv('VERCEL', '1')
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(100000)
+  try {
+    for (const remaining of [-1, 0, 999, 1000]) {
+      vi.mocked(execute).mockResolvedValueOnce({
+        body: {
+          ok: true,
+          workspace: {
+            actor: { role: 'viewer' },
+            organization: 'Private destination',
+          } as never,
+        },
+        cookie: 'new-session',
+        cookieExpires: Date.now() + remaining,
+      })
+      const response = { setHeader: vi.fn(), end: vi.fn(), statusCode: 0 }
+      await handler(
+        {
+          method: 'POST',
+          headers: {
+            host: 'example.invalid',
+            origin: 'https://example.invalid',
+            'content-type': 'application/json',
+          },
+          body: { action: 'switchWorkspace' },
+        } as never,
+        response as never,
+      )
+      const allowed = remaining >= 1000
+      expect(response.statusCode).toBe(allowed ? 200 : 401)
+      expect(
+        response.end.mock.calls[0][0].includes('Private destination'),
+      ).toBe(allowed)
+      const cookie = response.setHeader.mock.calls.find(
+        ([k]) => k === 'Set-Cookie',
+      )
+      if (allowed) expect(cookie?.[1]).toContain('Max-Age=1;')
+      else expect(cookie).toBeUndefined()
+    }
+  } finally {
+    clock.mockRestore()
+  }
+})
+
 it('bounds retries for contention with one deadline and one serialized request', async () => {
   const fetch = vi.fn(async (_url: string, _opts: RequestInit) => rejected())
   vi.stubGlobal('fetch', fetch)

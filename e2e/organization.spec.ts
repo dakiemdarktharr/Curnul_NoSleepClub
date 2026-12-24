@@ -9,6 +9,7 @@ test.use({ trace: 'off', screenshot: 'off', video: 'off' })
 test('Organization login requires a signed, bound identity and honors removal', async ({
   page,
   browser,
+  request,
 }) => {
   test.setTimeout(60000)
   const origin = 'http://127.0.0.1:4177',
@@ -346,6 +347,96 @@ test('Organization login requires a signed, bound identity and honors removal', 
     await enter(w.code)
     await expect(button(peer, 'Account')).toBeVisible()
     expect((await call(peer, state)).actor).toEqual(prior.actor)
+    const exchangeCount = exchanges
+    const sibling = await context.newPage()
+    await sibling.goto(origin + '/#workspace')
+    await button(sibling, 'Contributions').click()
+    await sibling.getByText('Add contribution', { exact: true }).click()
+    await sibling.getByLabel('Contribution title').fill('Private draft')
+    const switchTo = async (code: string, cancel = false) => {
+      const field = peer.getByLabel('Destination workspace code')
+      if (!(await field.isVisible()))
+        await peer.getByText('Switch workspace', { exact: true }).click()
+      await field.fill(code)
+      peer.once('dialog', (d) => (cancel ? d.dismiss() : d.accept()))
+      await button(peer, 'Switch').click()
+    }
+    const heading = (p: Page) => p.locator('h1')
+    await switchTo(second.code, true)
+    await expect(sibling.getByLabel('Contribution title')).toHaveValue(
+      'Private draft',
+    )
+    await expect(heading(peer)).toHaveText('Demo Organization')
+    await switchTo(second.code)
+    for (const tab of [peer, sibling]) {
+      await expect(heading(tab)).toHaveText('Demo Studio')
+      await expect(tab.getByLabel('Contribution title')).toHaveCount(0)
+      await expect(tab.locator('.ws-identity-meta')).toContainText('Viewer')
+      expect(
+        await tab.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true)
+    }
+    expect((await call(peer, state)).actor).toEqual(viewer.actor)
+    await switchTo(unknown)
+    await expect(peer.getByRole('alert')).toContainText(
+      'Could not switch workspace',
+    )
+    await expect(heading(peer)).toHaveText('Demo Studio')
+    let writes = 0
+    await peer.route('**/api/workspace', async (route) => {
+      if (route.request().postDataJSON().action !== 'switchWorkspace')
+        return route.continue()
+      writes++
+      const response = await route.fetch()
+      expect(response.status()).toBe(200)
+      // Browser accepts Set-Cookie, then receives an unreadable payload.
+      await route.fulfill({ response, body: '{' })
+    })
+    await switchTo(w.code)
+    await expect(heading(peer)).toHaveText('Demo Organization')
+    await expect(heading(sibling)).toHaveText('Demo Organization')
+    expect(writes).toBe(1)
+    expect(exchanges).toBe(exchangeCount)
+    await peer.unroute('**/api/workspace')
+    // Use an independent HTTP client to delay delivery of the winning cookie.
+    // The other tab submits its stale session before the winner can notify it.
+    const relay = async (drop: boolean) => {
+      let sent = 0
+      await peer.route('**/api/workspace', async (route) => {
+        const req = route.request()
+        if (req.postDataJSON().action !== 'switchWorkspace')
+          return route.continue()
+        sent++
+        const response = await request.post(req.url(), {
+          headers: { origin, cookie: (await req.allHeaders()).cookie },
+          data: req.postDataJSON(),
+        })
+        expect(response.status()).toBe(200)
+        if (drop) return route.abort()
+        await sibling.getByText('Switch workspace', { exact: true }).click()
+        await sibling.getByLabel('Destination workspace code').fill(second.code)
+        await accept(sibling, 'Switch')
+        await expect(heading(sibling)).toHaveText('Team workspace')
+        await route.fulfill({ response })
+      })
+      await switchTo(drop ? w.code : second.code)
+      for (const tab of [peer, sibling]) {
+        await expect(heading(tab)).toHaveText(
+          drop ? 'Team workspace' : 'Demo Studio',
+        )
+      }
+      expect(sent).toBe(1)
+      await peer.unroute('**/api/workspace')
+    }
+    await relay(false)
+    await relay(true)
+    expect(await call(peer, state)).toBeFalsy()
+    expect(exchanges).toBe(exchangeCount)
+    await sibling.close()
+    await enter(w.code)
+    await expect(heading(peer)).toHaveText('Demo Organization')
     await secondOwner.close()
     process.env.CURNUL_OIDC_CONFIG = JSON.stringify(configured)
     await call(page, {

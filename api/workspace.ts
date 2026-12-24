@@ -32,6 +32,7 @@ function checkBurst(req: IncomingMessage, action: unknown) {
   if (
     ![
       "login",
+      "switchWorkspace",
       "register",
       "join",
       "changePassword",
@@ -91,6 +92,21 @@ export default async function handler(
       !!input.requestId;
     checkBurst(req, input.action);
     const { result, timing } = await timedRequest(() => execute(input, cookie));
+    const maxAge =
+      result.cookieExpires === undefined
+        ? lifetime
+        : Math.min(
+            lifetime,
+            Math.floor((result.cookieExpires - Date.now()) / 1000),
+          );
+    if (
+      input.action === "switchWorkspace" &&
+      result.body.ok &&
+      (!result.cookie ||
+        !Number.isSafeInteger(result.cookieExpires) ||
+        maxAge < 1)
+    )
+      return send(401, { ok: false, error: "UNAUTHORIZED" });
     if (result.body.ok && result.body.workspace?.actor.role === "owner")
       res.setHeader("Server-Timing", timing);
     // A delayed state read for a revoked session can arrive after another tab
@@ -102,7 +118,7 @@ export default async function handler(
           "=" +
           result.cookie +
           "; HttpOnly; SameSite=Strict; Path=/; Max-Age=" +
-          (result.cookie ? lifetime : 0) +
+          (result.cookie ? maxAge : 0) +
           (secure ? "; Secure" : ""),
       );
     // Keep the server clock separate from the immutable workspace snapshot.

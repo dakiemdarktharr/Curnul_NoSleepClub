@@ -480,3 +480,7 @@ tests/demoSpaces.test.ts và e2e/demoAccount.spec.ts kiểm tra lịch cá nhân
 ## Đăng nhập một tài khoản vào nhiều nhóm
 
 tests/orgScopes.test.ts kiểm tra giới hạn cấu hình, vai trò, phiên, người duyệt, thay thế người trùng tên và thu hồi riêng từng nhóm. e2e/organization.spec.ts dùng nhà cung cấp giả lập, đổi giữa hai nhóm, kiểm tra mã lạ, gỡ nhóm trong lúc chuyển hướng, từ chối yêu cầu mang phiên cũ và kiểm tra lại vai trò khi quay về.
+
+## Chuyển nhóm trong phiên OIDC
+
+tests/orgScopes.test.ts kiểm tra thời hạn, cạnh tranh khi dùng cùng một phiên, tài khoản bị gỡ và quyền mới khi quay lại. e2e/organization.spec.ts mở hai thẻ, hủy rồi xác nhận chuyển nhóm, kiểm tra bản nháp, thử mã chưa cấp và làm hỏng nội dung phản hồi sau khi nhận cookie. Kiểm tra chỉ gửi một lần, không gọi lại nhà cung cấp và cả hai thẻ đọc đúng nhóm. Giữ lại phản hồi thành công cho đến khi thẻ thứ hai dùng phiên đã thu hồi. Khi trả cookie, cả hai thẻ phải thấy nhóm đích. Khi mất cả cookie, cả hai thẻ phải về đăng nhập. tests/transport.test.ts kiểm tra máy chủ giữ lại dữ liệu và cookie khi thời hạn còn dưới một giây.

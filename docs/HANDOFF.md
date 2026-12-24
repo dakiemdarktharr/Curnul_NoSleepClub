@@ -310,4 +310,8 @@ Trang chủ và #demo mở hồ sơ Gia Bình. Lịch mặc định gộp đóng
 
 ## Đăng nhập một tài khoản vào nhiều nhóm
 
-Mở #workspace và chọn đăng nhập tổ chức. Nếu có nhiều nhóm, nhập mã do người vận hành cung cấp. Đăng xuất trước khi vào nhóm khác. Mỗi nhóm quản lý vai trò, phiên và quyền mở khóa riêng. Muốn chấm dứt toàn bộ quyền của một người, cần xóa tài khoản trong từng nhóm liên quan. Chủ nhóm vẫn dùng tài khoản cục bộ.
+Mở #workspace và chọn đăng nhập tổ chức. Nếu có nhiều nhóm, nhập mã do người vận hành cung cấp. Nếu cùng danh tính OIDC được cấp quyền ở nhiều nhóm, có thể chuyển nhóm ngay trong phiên. Mỗi nhóm quản lý vai trò, phiên và quyền mở khóa riêng. Muốn chấm dứt toàn bộ quyền của một người, cần xóa tài khoản trong từng nhóm liên quan. Chủ nhóm vẫn dùng tài khoản cục bộ.
+
+## Chuyển nhóm trong phiên OIDC
+
+Trong #workspace chọn Chuyển nhóm cạnh mã không gian. Lưu các thay đổi ở mọi thẻ trước khi xác nhận. Dùng mã nhóm đích đã được cấp. Nếu hủy, bản nháp vẫn còn. Nếu xác nhận, kiểm tra tên nhóm và vai trò ở đầu trang trước khi tiếp tục. Khi gặp lỗi, kiểm tra lại nhóm hiện tại và đăng nhập lại nếu cần.

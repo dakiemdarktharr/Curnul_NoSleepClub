@@ -287,6 +287,16 @@ export function auditLabels(
   vi: boolean,
 ) {
   const { action, target } = entry;
+  if (action === "switchWorkspaceIn")
+    return {
+      action: vi ? "Chuyển vào nhóm" : "Switched into workspace",
+      target: "",
+    };
+  if (action === "switchWorkspaceOut")
+    return {
+      action: vi ? "Chuyển khỏi nhóm" : "Switched out of workspace",
+      target: "",
+    };
   if (!["pilotDecision", "setPilot", "pilotReviewerRemoved"].includes(action))
     return entry;
   const t = (en: string, vn: string) => (vi ? vn : en);

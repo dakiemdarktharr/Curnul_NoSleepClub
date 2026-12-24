@@ -4,6 +4,23 @@
   overflow-wrap: anywhere;
   line-height: 1.55;
 }
+.ws .ws-switch > summary {
+  color: var(--green);
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 650;
+}
+.ws-switch[open] {
+  flex: 1 0 100%;
+  min-width: 0;
+}
+.ws-switch form {
+  align-items: flex-end;
+  padding-bottom: 8px;
+}
+.ws-switch input {
+  font-family: monospace;
+}
 .ws-wide {
   width: min(960px, 94%);
   margin-inline: auto;

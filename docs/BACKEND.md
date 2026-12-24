@@ -550,3 +550,7 @@ Chỉ khi triagePrivacy chuyển sang assigned, chủ nhóm có thể gửi dueH
 Với một nhóm, có thể giữ cấu hình cũ. Để dùng chung nhà cung cấp và client, chuyển workspace, staff và pilotReview vào từng phần tử của mảng workspaces. Giữ các trường kết nối và flowKey ở cấp gốc. Mảng có 1–10 nhóm với mã riêng, tổng cấu hình vẫn tối đa 16.384 ký tự. Không trộn hai định dạng. Một mục sai sẽ tắt đăng nhập tổ chức cho toàn bộ cấu hình. Kiểm tra trên môi trường tách biệt trước khi áp dụng.
 
 Khi có nhiều nhóm, GET /api/organization/status trả thêm requiresWorkspace bằng true. POST /api/organization/start nhận JSON chỉ gồm trường workspace là mã 20 ký tự hex thường. Với một nhóm, gửi {}. Giới hạn 256 byte. Mã hợp lệ về hình thức vẫn dẫn sang nhà cung cấp dù nhóm chưa được cấu hình. Máy chủ chỉ cấp phiên cho danh tính có trong danh sách của đúng nhóm. Không đưa mã nhóm vào URL đăng nhập.
+
+## Chuyển nhóm trong phiên OIDC
+
+POST /api/workspace nhận action switchWorkspace, actorId và sessionTag của phiên hiện tại cùng workspace là mã nhóm đích. Máy chủ kiểm tra danh tính thuộc cả hai danh sách, đối chiếu phiên và thu hồi phiên nguồn trước khi mở kho đích. Phiên mới không kéo dài thời hạn ban đầu. Chủ nhóm vẫn cấp quyền tại từng nhóm. Hai kho ghi độc lập nên lỗi sau bước thu hồi có thể buộc người dùng đăng nhập lại. Kiểm tra phiên hiện tại trước khi thao tác tiếp. Không tự gửi lại yêu cầu.

@@ -297,3 +297,7 @@ Bản demo cục bộ đã có hai dự án cá nhân, hai nhóm riêng và mộ
 ## Đăng nhập một tài khoản vào nhiều nhóm
 
 Đã kiểm thử một danh tính ở hai nhóm trên máy chủ cục bộ với nhà cung cấp giả lập. Trước khi dùng ngoài thử nghiệm, cần kiểm chứng nhà cung cấp của đơn vị, thu hồi quyền trên mọi nhóm và quy trình đổi nhóm trong nhiều thẻ. Chưa xác minh danh tính lao động hay kết nối nhiều nhà cung cấp.
+
+## Chuyển nhóm trong phiên OIDC
+
+Đã thử chuyển giữa hai nhóm cùng nhà cung cấp bằng dữ liệu giả lập trên Chromium. Cần thử trên kho riêng với chính sách của đơn vị, nhất là tình huống thu hồi khi nhân viên nghỉ việc và lỗi giữa hai lần ghi. Việc thu hồi một phiên không tự gỡ quyền ở các nhóm khác.

@@ -307,3 +307,7 @@ DemoAccount.tsx và SpaceDetail.tsx dựng giao diện từ demoSpaces.ts. Đư�
 ## Đăng nhập một tài khoản vào nhiều nhóm
 
 Một nhà cung cấp OIDC có thể phục vụ nhiều nhóm. Cookie đăng nhập mã hóa ràng buộc origin, mã nhóm, client và issuer. Khi người dùng trở về, máy chủ đối chiếu nhóm với cấu hình hiện hành rồi kiểm tra danh tính trong đúng cơ sở dữ liệu. Không dùng tên để nối hồ sơ, không chọn nhóm khác nếu nhóm đích biến mất. Một trình duyệt chỉ giữ một phiên Curnul đang hoạt động tại một thời điểm.
+
+## Chuyển nhóm trong phiên OIDC
+
+Giao diện chỉ nhận cờ canSwitchWorkspace khi cấu hình có nhóm khác cho cùng danh tính OIDC. Không gửi danh sách nhóm đích. Nhật ký hai bên ghi thao tác ra hoặc vào, không kèm mã nhóm bên kia. Khi chuyển phiên, các thẻ cùng trình duyệt nhận tín hiệu và đọc lại quyền từ máy chủ. Yêu cầu cũ vẫn chịu kiểm tra ràng buộc phiên.
