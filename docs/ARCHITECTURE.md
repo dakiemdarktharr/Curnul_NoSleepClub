@@ -275,3 +275,7 @@ Lệnh compare của [công cụ phục hồi](../scripts/workspace-dr.mjs) dùn
 ## Sổ đối chiếu cục bộ
 
 Sau COMMIT cục bộ, tiến trình đọc một ảnh nhất quán của work_history và auth_log rồi so khớp các dấu HMAC theo nhóm, luồng và thứ tự. Chi phí mỗi lần ghi tăng tuyến tính theo lịch sử. Lỗi sau commit chỉ phát cảnh báo. Khoảng trống giữa hai lần ghi có thể làm mất dấu sự kiện. Tệp bị cắt rỗng bị từ chối. Nếu mất hẳn tệp, lần ghi kế tiếp khởi tạo lại từ nguồn hiện có. Cần mốc độc lập để phát hiện việc thay cả sổ bằng phiên bản cũ hợp lệ.
+
+## K06 · Rà phiếu đang hiển thị
+
+PrivacyInventory dùng cùng tập records với danh sách phiếu đã lọc quyền, loại vai trò chỉ xem. Khi mở, giao diện tính lại từ dữ liệu hiện tại. Báo cáo không ghi vào bộ nhớ lâu dài, không gửi yêu cầu mạng và không thêm trường vào API. Phần lịch sử chỉ gồm tên người thao tác và ghi chú máy chủ đã trả về. Không nạp nội dung revision. Việc rà trên trình duyệt không thay thế kiểm tra tại máy chủ.

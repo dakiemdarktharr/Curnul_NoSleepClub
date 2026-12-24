@@ -516,3 +516,7 @@ Chỉ dùng với SQLite cục bộ và dữ liệu giả. Tạo thư mục riê
 Sau khi ghi, nếu thấy CURNUL_WITNESS_UNAVAILABLE, kiểm tra khóa, quyền, tính toàn vẹn và dung lượng. Giao dịch đã hoàn tất. Không gửi lại. Giữ nguyên sổ lỗi để điều tra. Lần ghi hợp lệ sau sẽ bổ sung phần còn thiếu nếu tiền tố khớp.
 
 Dùng cùng cấu hình sổ, CURNUL_DR_DIR và CURNUL_BACKUP_PASSPHRASE của môi trường thử. Chạy `node scripts/workspace-dr.mjs witness local SOURCE FIRST.curnul-backup` với mã nguồn nhóm thay cho SOURCE. Mã thoát 0 nếu khớp, 2 nếu lệch (archive-behind, witness-behind, inconsistent), 1 nếu không thể xác minh. Đối chiếu work và audit riêng. Sổ không chứa dữ liệu để phục hồi.
+
+## K06 · Rà phiếu đang hiển thị
+
+Bộ quy tắc dùng chung nhận diện thêm refresh_token, biến môi trường mật khẩu sao lưu, mật khẩu chủ mới, khóa sổ đối chiếu và một số liên kết riêng thiếu giao thức. Các đường ghi dùng assertPublicText trả SENSITIVE_CONTENT với mẫu bị chặn. Kết quả âm tính không bảo đảm nội dung được phép công bố. Luôn dùng dữ liệu giả.

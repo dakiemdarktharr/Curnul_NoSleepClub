@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { privacyFindings, type PrivacyKind } from "../shared/privacy";
 
-const categories: Record<PrivacyKind, [string, string]> = {
+export const categories: Record<PrivacyKind, [string, string]> = {
   email: ["email address", "địa chỉ email"],
   phone: ["phone number", "số điện thoại"],
   identifier: ["personal identifier", "mã định danh cá nhân"],

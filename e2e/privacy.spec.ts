@@ -142,3 +142,95 @@ test('Sensitive drafts never leave the form and the API independently refuses an
   }
   await call({ ...owner, action: 'logout' })
 })
+
+test('Local inventory deduplicates a legacy record and drops stale findings on refresh', async ({
+  page,
+}) => {
+  const origin = 'http://127.0.0.1:4174'
+  const call = async (data: object) => {
+    const r = await page.request.post(origin + '/api/workspace', {
+      data,
+      headers: { Origin: origin },
+    })
+    expect(r.status()).toBe(200)
+    return r.json()
+  }
+  const { workspace: w } = await call({
+    action: 'register',
+    name: 'Synthetic reader',
+    organization: 'Demo inventory',
+    password: randomUUID(),
+  })
+  const owner = { actorId: w.actor.id, sessionTag: w.sessionTag }
+  for (const text of [
+    'refresh_token=demo',
+    'drive.google.com/file/d/demo',
+    'CURNUL_BACKUP_PASSPHRASE=demo',
+  ]) {
+    const denied = await page.request.post(origin + '/api/workspace', {
+      data: {
+        action: 'create',
+        ...owner,
+        title: 'Synthetic test',
+        source: 'Demo example',
+        role: 'test',
+        evidence: text,
+      },
+      headers: { Origin: origin },
+    })
+    expect(denied.status()).toBe(422)
+    expect(await denied.json()).toEqual({
+      ok: false,
+      error: 'SENSITIVE_CONTENT',
+    })
+  }
+  await call({
+    action: 'create',
+    ...owner,
+    title: 'Demo entry',
+    source: 'Demo example',
+    role: 'test',
+    evidence: 'Checked a rule',
+    requestId: randomUUID(),
+  })
+  let legacy = true
+  const marker = 'demo@example.invalid'
+  const sends: string[] = []
+  await page.route('**/api/workspace', async (route) => {
+    const req = route.request()
+    sends.push(req.postData() ?? '')
+    const response = await route.fetch()
+    const json = await response.json()
+    if (legacy && json.workspace?.items?.length) {
+      const item = json.workspace.items[0]
+      item.evidence = marker
+      item.history[0].note = 'CURNUL_WITNESS_KEY=synthetic'
+    }
+    await route.fulfill({ response, json })
+  })
+  await page.setViewportSize({ width: 320, height: 720 })
+  await page.goto(origin + '/#workspace')
+  const report = page.locator('.privacy-inventory')
+  await expect(report).toBeVisible()
+  const before = sends.length
+  await report.locator('summary').click()
+  await expect(report.locator('strong')).toHaveText('1 / 1')
+  await expect(report).toContainText('email address')
+  await expect(report).toContainText('password or secret')
+  await expect(report).not.toContainText(marker)
+  await expect(report).not.toContainText('CURNUL_WITNESS_KEY')
+  await report.getByRole('button', { name: 'Record 1' }).click()
+  await expect(
+    page.locator('article.ws-box, article[id^="record-"]').first(),
+  ).toBeFocused()
+  expect(sends).toHaveLength(before)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+    320,
+  )
+  legacy = false
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click()
+  await expect(report).toHaveCount(1)
+  await expect(report.locator('strong')).toHaveText('0 / 1')
+  await expect(report.locator('.privacy-hit')).toHaveCount(0)
+  expect(sends.join('')).not.toContain(marker)
+})

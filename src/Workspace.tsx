@@ -40,6 +40,7 @@ import { RecoverForm } from "./Recovery";
 import { LoginFactor } from "./TwoStep";
 import Activity from "./Activity";
 import { WalletExport } from "./Wallet";
+import PrivacyInventory from "./PrivacyInventory";
 import RecordInsights from "./RecordInsights";
 import WorkspaceStats from "./WorkspaceStats";
 import PilotControls, { auditLabels } from "./PilotControls";
@@ -2448,6 +2449,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                           items={records}
                           now={snapshotAt}
                         />
+                        {records.length > 0 && (
+                          <PrivacyInventory
+                            key={"privacy-" + data.sessionTag}
+                            items={records}
+                            vi={vi}
+                            onOpen={openRecord}
+                          />
+                        )}
                         {records.length > 0 && (
                           <RecordInsights
                             key={data.sessionTag}

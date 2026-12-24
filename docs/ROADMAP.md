@@ -88,7 +88,7 @@ Mốc 3 đã có hai nguồn mẫu HTTP cố định. Người dùng chủ độ
 
 ## Cảnh báo nội dung nhạy cảm
 
-K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cùng kiểm tra tên trên đường chia sẻ và xuất chứng nhận. Chưa có bộ kín do người khác gắn nhãn, đánh giá tên riêng theo ngữ cảnh, kiểm kê dữ liệu cũ hoặc thử AI trên nguồn được cấp phép. Cần đo cả báo nhầm lẫn bỏ sót trước khi nghiệm thu.
+K06 đã có kiểm tra quy tắc trước khi gửi và khi máy chủ ghi, cùng kiểm tra tên trên đường chia sẻ và xuất chứng nhận. Chưa có bộ kín do người khác gắn nhãn, đánh giá tên riêng theo ngữ cảnh, kiểm kê toàn bộ phiên bản lưu trữ hoặc thử AI trên nguồn được cấp phép. Cần đo cả báo nhầm lẫn bỏ sót trước khi nghiệm thu.
 
 ## Mốc 5 · Điều kiện trước khi chạy song song
 
@@ -265,3 +265,7 @@ Mốc 3 đã có đối chiếu phiên bản hộp thư hiện tại với 48 d�
 ## Bảng hoạt động và đối chiếu lịch sử
 
 Đã thêm lọc theo nghiệp vụ, bảng thích ứng màn hình và thống kê lịch theo thành viên. Thử nghiệm phát hiện khoảng trống lịch sử bằng sổ cục bộ. Còn cần mốc đối chiếu độc lập ngoài máy, kiểm thử khôi phục Blob có cấp quyền và xác minh hợp đồng VNPT AI.
+
+## K06 · Rà phiếu đang hiển thị
+
+Người dùng đã có thể rà phiếu được phép xem ngay trên trình duyệt và mở từng phiếu có cảnh báo. Báo cáo dùng quy tắc cục bộ. Phạm vi còn thiếu gồm văn bản phiên bản cũ trong kho, đánh giá báo nhầm và bỏ sót trên bộ kín, kiểm thử AI được cấp quyền.

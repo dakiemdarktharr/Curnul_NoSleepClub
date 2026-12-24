@@ -20,9 +20,12 @@ const labelledId =
 const oneTimeCode =
   /\b(?:otp|ma xac thuc|ma xac minh|verification code|one[- ]time (?:password|code)) *(?:la |is )?[#:= -]*\d(?:[ -]?\d){3,7}\b/
 const credential =
-  /\b(?:(?:vnpt|openai|anthropic|github|vercel)[_-])?(?:api[-_ ]?key|access[-_ ]?token|token(?:[-_ ]?(?:id|key))?|authorization|client[-_ ]?secret|password|mat khau|otp|ma xac thuc|ma khoi phuc|curnul_totp_v1_key|curnul_receipt_v1_pkcs8|blob_read_write_token)["']? *[:=] *\S|\bbearer +[a-z0-9._~+/-]{6,}|-----begin (?:[a-z0-9]+ )?private key-----|\b(?:gh[pousr]_|sk-)[a-z0-9_-]{12,}|\b(?:[a-f0-9]{20}|[a-f0-9]{48}|[a-f0-9]{64}|[a-z2-7]{32})\b/
+  /\b(?:(?:vnpt|openai|anthropic|github|vercel)[_-])?(?:api[-_ ]?key|(?:access|refresh)[-_ ]?token|token(?:[-_ ]?(?:id|key))?|authorization|client[-_ ]?secret|password|mat khau|otp|ma xac thuc|ma khoi phuc|curnul_(?:totp_v1_key|backup_passphrase|new_owner_password|witness_key)|curnul_receipt_v1_pkcs8|blob_read_write_token)["']? *[:=] *\S|\bbearer +[a-z0-9._~+/-]{6,}|-----begin (?:[a-z0-9]+ )?private key-----|\b(?:gh[pousr]_|sk-)[a-z0-9_-]{12,}|\b(?:[a-f0-9]{20}|[a-f0-9]{48}|[a-f0-9]{64}|[a-z2-7]{32})\b/
 const internal =
   /(?:https?:\/\/|\/\/)(?:[^\s/]*@|localhost\b|127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|\[::1\]|(?:[a-z0-9-]+\.)*(?:internal|intranet|local|corp|sharepoint\.com|drive\.google\.com|docs\.google\.com|notion\.so|atlassian\.net)\b)|[?&](?:signature|sig|x-amz-signature|access_token|token|key)=/
+// Hostnames copied from an address bar may omit the scheme.
+const barePrivate =
+  /(?:^|[\s("'<>:;,\[{])(?:(?:[a-z0-9-]+\.)*(?:sharepoint\.com|drive\.google\.com|docs\.google\.com|notion\.so|atlassian\.net|[a-z0-9-]+\.(?:internal|local|corp))|intranet(?:\.[a-z0-9-]+)*|localhost|\[::1\]|(?:127|10)(?:\.\d{1,3}){3}|(?:192\.168|172\.(?:1[6-9]|2\d|3[01]))(?:\.\d{1,3}){2})(?:[/?#]|:\d)/u
 const marked =
   /\b(?:confidential|strictly private|internal (?:use )?only|do not distribute|khong phat tan|luu hanh noi bo|chi dung noi bo|bao mat noi bo|tuyet mat)\b/
 
@@ -38,7 +41,7 @@ export function privacyFindings(value: string): PrivacyKind[] {
   )
     kinds.push('identifier')
   if (credential.test(text) || oneTimeCode.test(text)) kinds.push('secret')
-  if (internal.test(text)) kinds.push('privateLink')
+  if (internal.test(text) || barePrivate.test(text)) kinds.push('privateLink')
   if (
     marked.test(text) ||
     /(?:^|[^\p{L}])tối\s+mật(?:[^\p{L}]|$)/iu.test(

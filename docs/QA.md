@@ -421,3 +421,7 @@ Chạy `npx vitest run tests/archiveComparison.test.ts tests/dr.test.ts tests/so
 ## Bảng hoạt động và đối chiếu lịch sử
 
 Chạy tests/witness.test.ts và tests/witnessDr.test.ts với dữ liệu giả. Sau khi mất nguồn, so bản sao một phiếu với sổ ba phiếu và một lời mời bổ sung. Kỳ vọng thiếu hai sự kiện công việc và một sự kiện truy cập. Kiểm tra sai khóa, bắt kịp và sổ bị cắt rỗng. Trong e2e/smoke.spec.ts, kiểm tra lọc theo nghiệp vụ, kết quả rỗng, tổng trước và sau lọc, đặt lại và chiều rộng 320 px.
+
+## K06 · Rà phiếu đang hiển thị
+
+Chạy tests/privacy.test.ts, tests/privacyInventory.test.ts và e2e/privacy.spec.ts. Trình duyệt nhận phiếu mô phỏng có địa chỉ email trong bằng chứng và khóa mẫu trong lịch sử. Kiểm tra kết quả 1/1, hai nhãn cảnh báo, không lặp nội dung trong báo cáo, không gửi yêu cầu khi mở, chuyển tiêu điểm chính xác ở 320 px. Sau khi tải lại dữ liệu sạch chỉ còn một báo cáo với kết quả 0/1. Kiểm thử riêng xác nhận máy chủ từ chối ba mẫu mới với HTTP 422. Đây là ca hồi quy công khai, chưa phải phép đo độ chính xác độc lập.

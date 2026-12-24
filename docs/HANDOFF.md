@@ -273,3 +273,7 @@ Trước khi dùng lại một bản dự phòng, xem [cách so sánh](BACKEND.m
 ## Bảng hoạt động và đối chiếu lịch sử
 
 Bảng Hoạt động và Duyệt dùng ActivityPulse. Thẻ nghiệp vụ tổng hợp theo 12 tháng trên cùng thang đo trước khi lọc nghiệp vụ, sau khi lọc thành viên, ngày, trạng thái và từ khóa. Bấm lại để bỏ chọn. Lịch đếm nguồn duy nhất mỗi ngày. Không dùng số ngày này để xếp hạng nhân viên. Xem BACKEND cho lệnh witness chỉ dùng cục bộ.
+
+## K06 · Rà phiếu đang hiển thị
+
+Mở danh sách phiếu trong Workspace, chọn “Rà dữ liệu nhạy cảm trên phiếu hiển thị”. Mỗi phiếu được đếm một lần dù nhiều trường khớp. Chọn số thứ tự để đặt tiêu điểm vào phiếu tương ứng. Tải lại sau khi nội dung hay quyền thay đổi. Số thứ tự thay đổi theo danh sách. Khi bảo trì, giữ khóa React của báo cáo khác khóa của RecordInsights để tránh giữ kết quả cũ khi tải lại.
