@@ -458,3 +458,7 @@ Chạy tests/revisionPrivacy.test.ts, tests/simulateSop.test.ts và e2e/privacy.
 ## K06 · Theo dõi cảnh báo từng phiên bản
 
 tests/privacyCases.test.ts kiểm tra quyền, đầu vào, cảnh báo trùng loại, ràng buộc phiên, thay nội dung cùng số phiên bản, phát lại quyết định và thay đổi đồng thời. tests/dr.test.ts kiểm tra bản phục hồi giữ nội dung cũ và không mang theo quyết định của chủ trước. e2e/privacyCases.spec.ts nối trình duyệt với dịch vụ execute qua CSDL giả tạm thời. Kiểm tra phiên bản đầu có email, phiên bản sau sạch, thay đổi trạng thái qua tải lại, giữ số cảnh báo khi đánh dấu nhầm, mở đúng phiếu ở 320 px và mất phản hồi 503 sau khi ghi. Không đưa dữ liệu lịch sử vào ảnh hoặc nhật ký.
+
+## Tổng quan nhóm · Luồng và bảng hoạt động
+
+Dùng dữ liệu demo mặc định. Chuyển từ Tuần sang Luồng. Hai phía phải cùng có 895 đóng góp. Chọn Đối soát, cộng số liệu theo vai trò phải được 230. Chọn Duyệt, tổng phía nghiệp vụ phải là 1. Escape bỏ chọn. Dùng Tab, Enter và Space để thao tác. Kiểm tra cả hai ngôn ngữ ở 320 và 1280 px. Đổi thứ tự cột Đóng góp hai lần, giữ nguyên năm bản ghi và thử mở chi tiết sau khi sắp xếp.

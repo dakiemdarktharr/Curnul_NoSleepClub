@@ -289,3 +289,7 @@ Trong Workspace có phiếu, mở “Rà dữ liệu nhạy cảm trên phiếu 
 ## K06 · Theo dõi cảnh báo từng phiên bản
 
 Sau khi rà trên máy chủ, chọn “Xử lý phiên bản có cảnh báo”. Số bên cạnh “Phiếu” là vị trí hiện tại, v là phiên bản lưu. Nút này mở phiếu hiện hành. Chọn trạng thái rồi lưu. “Cần chuyển xử lý” chỉ đánh dấu công việc. “Báo nhầm” không bỏ chặn. Khi hiển thị thiếu bản, hãy đối chiếu kho. Nếu nội dung hoặc nhóm cảnh báo đã thay đổi so với quyết định đã lưu, trạng thái cũ không được áp dụng. Chủ nhóm cần kiểm tra nguyên nhân trước khi xử lý tiếp.
+
+## Tổng quan nhóm · Đọc số liệu
+
+Trong bản demo, mở Số đóng góp → Luồng. Mỗi đóng góp được tính một lần theo cặp nghiệp vụ và vai trò. Chọn một đầu để xem phân bổ ở đầu kia. Các biểu đồ tổng hợp loại trừ phiếu đã từ chối. Bộ lọc thành viên trong lịch chỉ áp dụng cho lịch. Bảng gần đây lấy năm hoạt động mới nhất trước khi sắp xếp. Trong Workspace, tỷ lệ xác minh chỉ tính trên các phiếu người dùng có quyền xem. Khi chưa có phiếu, vòng xác minh hiển thị dấu gạch ngang.

@@ -373,7 +373,9 @@ test('Activity filters the ledger by workstream and keeps monthly totals scoped 
   )
 })
 
-test('Review counts reflect the selected workstream even when empty', async ({ page }) => {
+test('Review counts reflect the selected workstream even when empty', async ({
+  page,
+}) => {
   await page.locator('.stats button').nth(2).click()
   const payments = page.locator('.pulse button').nth(1)
   await payments.click()
@@ -381,4 +383,36 @@ test('Review counts reflect the selected workstream even when empty', async ({ p
   await expect(page.locator('.ledger-list .record')).toHaveCount(0)
   await payments.click()
   await expect(page.locator('.ledger-list .record')).toHaveCount(3)
+})
+
+test('Flow reconciles both directions and recent rows can be sorted', async ({
+  page,
+}) => {
+  await button(page, 'Flow').click()
+  const flow = page.locator('.contribution-flow')
+  const total = async (side: string) =>
+    (await flow.locator('.' + side + ' strong').allTextContents()).reduce(
+      (a, b) => a + Number(b),
+      0,
+    )
+  expect(await total('role')).toBe(895)
+  expect(await total('stream')).toBe(895)
+  await flow.locator('.stream button').first().click()
+  expect(await total('role')).toBe(230)
+  await flow.locator('.role button').last().click()
+  expect(await total('stream')).toBe(1)
+  await page.keyboard.press('Escape')
+  expect(await total('stream')).toBe(895)
+  await button(page, 'Weekly').click()
+  await expect(page.locator('.volume-plot button')).toHaveCount(53)
+  const table = page.locator('.recent-table')
+  const col = table.locator('th').first()
+  const titles = () =>
+    table.locator('tbody td:first-child button').allTextContents()
+  const sorted = (await titles()).sort((a, b) => a.localeCompare(b, 'en'))
+  await col.getByRole('button').click()
+  expect(await titles()).toEqual(sorted)
+  await col.getByRole('button').click()
+  await expect(col).toHaveAttribute('aria-sort', 'descending')
+  expect(await titles()).toEqual(sorted.reverse())
 })

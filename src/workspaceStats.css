@@ -35,13 +35,13 @@
   container-type: inline-size;
 }
 .ws-stat-total {
-  background: #ff824a;
+  background: #ff834f;
 }
 .ws-stat-pending {
-  background: #bfafff;
+  background: #c6b6fa;
 }
 .ws-stat-verified {
-  background: #adf1cf;
+  background: #b7d7b1;
 }
 .ws .ws-stat-card dt {
   font-size: 15px;
@@ -51,22 +51,22 @@
 }
 .ws .ws-stat-card dd {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 35%;
+  grid-template-columns: minmax(0, 1fr) 39%;
   align-items: center;
-  gap: 14px 4px;
-  margin: 14px 0 0;
+  gap: 10px 4px;
+  margin: 20px 0 0;
 }
 .ws-stat-value {
-  font-size: clamp(36px, 24cqw, 68px);
+  font-size: min(30cqw, 88px);
   line-height: 1;
   font-weight: 740;
   letter-spacing: -0.065em;
 }
 .ws-stat-value[data-compact] {
-  font-size: min(17cqw, 48px);
+  font-size: min(15cqw, 54px);
 }
 .ws-stat-caption {
-  grid-area: 2 / 1 / 3 / -1;
+  grid-area: 2 / 1;
   width: fit-content;
   max-width: 100%;
   font-weight: 610;
@@ -75,10 +75,10 @@
   letter-spacing: -0.01em;
 }
 .ws-stat-graphic {
-  grid-area: 1 / 2;
+  grid-area: 1 / 2 / 3 / 3;
   justify-self: end;
   width: 100%;
-  max-width: 94px;
+  max-width: 138px;
 }
 .ws-stat-total svg {
   fill: currentColor;
@@ -87,7 +87,7 @@
   fill: #75300f;
 }
 .ws-stat-stripes {
-  height: min(21cqw, 60px);
+  height: min(27cqw, 92px);
   border-radius: 6px;
   mask-image: repeating-linear-gradient(
     107deg,
@@ -100,8 +100,22 @@
   height: 100%;
   background: currentColor;
 }
+.ws-stat-verified .ws-stat-value {
+  grid-row: 1 / 3;
+}
 .ws-stat-verified svg {
-  width: min(24cqw, 68px);
+  max-width: 122px;
+  font-size: 12px;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+}
+@container (max-width: 210px) {
+  .ws-stat-caption {
+    grid-column: 1 / -1;
+  }
+  .ws-stat-graphic {
+    grid-row: 1;
+  }
 }
 @media (max-width: 680px) {
   .ws-identity-meta {
@@ -116,7 +130,7 @@
     padding: 14px 16px;
     border-radius: 15px;
     display: grid;
-    grid-template-columns: 26% minmax(0, 1fr) 20%;
+    grid-template-columns: 26% minmax(0, 1fr) max(60px, 20%);
     align-items: center;
     gap: 3px 8px;
   }
@@ -128,12 +142,16 @@
     align-self: end;
     font-size: 14px;
   }
+  .ws .ws-stat-verified dt {
+    grid-row: 1 / 3;
+    align-self: center;
+  }
   .ws-stat-value {
     grid-area: 1 / 1 / 3 / 2;
-    font-size: clamp(32px, 12cqw, 46px);
+    font-size: min(14cqw, 52px);
   }
   .ws-stat-value[data-compact] {
-    font-size: min(7.5cqw, 38px);
+    font-size: min(6.5cqw, 38px);
   }
   .ws-stat-caption {
     grid-area: 2 / 2;
@@ -144,7 +162,8 @@
     max-width: 72px;
   }
   .ws-stat-verified svg {
-    max-width: 46px;
+    max-width: 64px;
+    font-size: 14px;
   }
   .ws-stat-stripes {
     height: 38px;

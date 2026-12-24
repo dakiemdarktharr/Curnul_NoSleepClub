@@ -1,3 +1,4 @@
+import { ContributionFlow } from "./ContributionFlow";
 import { useState } from "react";
 import { days, streams, roles, type Row } from "./data";
 
@@ -156,6 +157,11 @@ export function WorkMix({ rows, vi }: Props) {
   const total = rows.length;
   const n = index < 0 ? total : groups[index].n;
   const ratio = (v: number) => (total ? (100 * v) / total : 0);
+  const percent = (n: number) =>
+    ratio(n).toLocaleString(vi ? "vi" : "en", {
+      minimumFractionDigits: 1,
+      maximumFractionDigits: 1,
+    }) + "%";
   let offset = 0;
   const select = (i: number) => pin(pinned === i ? -1 : i);
   return (
@@ -214,7 +220,7 @@ export function WorkMix({ rows, vi }: Props) {
           })}
         </svg>
         <div>
-          <strong>{index < 0 ? n : ratio(n).toFixed(1) + "%"}</strong>
+          <strong>{index < 0 ? n : percent(n)}</strong>
           {index < 0 ? (vi ? "Tổng" : "Total") : n + " / " + total}
         </div>
       </div>
@@ -231,7 +237,13 @@ export function WorkMix({ rows, vi }: Props) {
           >
             <i style={{ background: palette[i] }} />
             {name}
+            <span className="mix-percent">{percent(n)}</span>
             <strong>{n}</strong>
+            <span
+              aria-hidden
+              className="mix-fill"
+              style={{ width: ratio(n) + "%", background: palette[i] }}
+            />
           </button>
         ))}
       </div>
@@ -239,6 +251,7 @@ export function WorkMix({ rows, vi }: Props) {
   );
 }
 export function Volume({ rows, vi }: Props) {
+  const [flow, setFlow] = useState(false);
   const [monthly, setMonthly] = useState(false);
   const [hover, show] = useState(-1);
   const [pinned, pin] = useState(-1);
@@ -278,93 +291,110 @@ export function Volume({ rows, vi }: Props) {
           {[false, true].map((m) => (
             <button
               key={String(m)}
-              aria-pressed={monthly === m}
+              aria-pressed={!flow && monthly === m}
               onClick={() => {
                 show(-1);
                 focusBar(-1);
                 pin(-1);
+                setFlow(false);
                 setMonthly(m);
               }}
             >
               {m ? (vi ? "Tháng" : "Monthly") : vi ? "Tuần" : "Weekly"}
             </button>
           ))}
-        </div>
-      </div>
-      <div className="vol-key">
-        {streams.map((s, i) => (
-          <span key={i}>
-            <i style={{ background: palette[i] }} />
-            {s[+vi]}
-            {current >= 0 && " " + series[current][i]}
-          </span>
-        ))}
-      </div>
-      <div className="volume-plot">
-        {current >= 0 && (
-          <output
-            style={{
-              left:
-                Math.min(
-                  80,
-                  Math.max(20, ((current + 0.5) * 100) / series.length),
-                ) + "%",
-            }}
-          >
-            {range(current)} · {sum(series[current])}
-          </output>
-        )}
-        <div className="y-axis">
-          {[max, Math.round(max / 2), 0].map((v, i) => (
-            <span key={i}>{v}</span>
-          ))}
-        </div>
-        {series.map((ns, i) => (
-          <button
-            key={i}
-            className={current === i ? "lit" : ""}
-            aria-label={range(i) + " · " + sum(ns)}
-            aria-pressed={i === pinned}
-            onClick={() => pin(pinned === i ? -1 : i)}
-            onFocus={() => {
-              show(-1);
-              focusBar(i);
-            }}
-            onBlur={() => focusBar(-1)}
-            // Scrolling a focused bar into view can move a different bar
-            // under a stationary pointer. Only actual motion takes over.
-            onMouseMove={() => show(i)}
-            onMouseLeave={() => show(-1)}
-            tabIndex={i === (pinned < 0 ? 0 : pinned) ? 0 : -1}
-            onKeyDown={(e) => {
-              const step =
-                e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-              if (step) {
-                e.preventDefault();
-                const j = Math.min(series.length - 1, Math.max(0, i + step));
-                e.currentTarget
-                  .parentElement!.querySelectorAll("button")
-                  [j].focus();
-              }
-            }}
-          >
-            {ns.map((n, k) => (
-              <i
-                style={{
-                  background: palette[k],
-                  height: (n / max) * 100 + "%",
-                }}
-                key={k}
-              />
-            ))}
+          <button aria-pressed={flow} onClick={() => setFlow(true)}>
+            {vi ? "Luồng" : "Flow"}
           </button>
-        ))}
+        </div>
       </div>
-      <div className="month-axis">
-        {months.map((m) => (
-          <span key={m}>{m}</span>
-        ))}
-      </div>
+      {flow ? (
+        <ContributionFlow rows={rows} vi={vi} />
+      ) : (
+        <>
+          <div className="vol-key">
+            {streams.map((s, i) => (
+              <span key={i}>
+                <i style={{ background: palette[i] }} />
+                {s[+vi]}
+                <b>
+                  {current >= 0
+                    ? series[current][i]
+                    : sum(series.map((point) => point[i]))}
+                </b>
+              </span>
+            ))}
+          </div>
+          <div className="volume-plot">
+            {current >= 0 && (
+              <output
+                style={{
+                  left:
+                    Math.min(
+                      80,
+                      Math.max(20, ((current + 0.5) * 100) / series.length),
+                    ) + "%",
+                }}
+              >
+                {range(current)} · {sum(series[current])}
+              </output>
+            )}
+            <div className="y-axis">
+              {[max, Math.round(max / 2), 0].map((v, i) => (
+                <span key={i}>{v}</span>
+              ))}
+            </div>
+            {series.map((ns, i) => (
+              <button
+                key={i}
+                className={current === i ? "lit" : ""}
+                aria-label={range(i) + " · " + sum(ns)}
+                aria-pressed={i === pinned}
+                onClick={() => pin(pinned === i ? -1 : i)}
+                onFocus={() => {
+                  show(-1);
+                  focusBar(i);
+                }}
+                onBlur={() => focusBar(-1)}
+                // Scrolling a focused bar into view can move a different bar
+                // under a stationary pointer. Only actual motion takes over.
+                onMouseMove={() => show(i)}
+                onMouseLeave={() => show(-1)}
+                tabIndex={i === (pinned < 0 ? 0 : pinned) ? 0 : -1}
+                onKeyDown={(e) => {
+                  const step =
+                    e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+                  if (step) {
+                    e.preventDefault();
+                    const j = Math.min(
+                      series.length - 1,
+                      Math.max(0, i + step),
+                    );
+                    e.currentTarget
+                      .parentElement!.querySelectorAll("button")
+                      [j].focus();
+                  }
+                }}
+              >
+                {ns.map((n, k) => (
+                  <i
+                    style={{
+                      background: palette[k],
+                      height: (n / max) * 100 + "%",
+                    }}
+                    key={k}
+                  />
+                ))}
+              </button>
+            ))}
+          </div>
+          <div className="month-axis">
+            {months.map((m) => (
+              <span key={m}>{m}</span>
+            ))}
+          </div>
+        </>
+      )}
     </section>
   );
 }

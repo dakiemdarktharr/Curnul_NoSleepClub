@@ -17,6 +17,9 @@ import {
   Search,
   Plus,
   ArrowRight,
+  ArrowUpDown,
+  ArrowUp,
+  ArrowDown,
   ChevronRight,
   X,
   Menu,
@@ -318,6 +321,9 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
           : items.map((r) => (
               <button
                 className="record"
+                title={
+                  compact ? team[r.person][0] + " · " + date(r.day) : undefined
+                }
                 key={r.id}
                 onClick={() => setModal(r.id)}
               >
@@ -340,7 +346,7 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                     <Avatar person={r.person} size={32} />
                     <span className="grow">
                       <strong>{label(r)}</strong>
-                      <small>
+                      <small className="queue-meta">
                         {team[r.person][0]} <span>·</span> {date(r.day)}
                       </small>
                     </span>
@@ -352,6 +358,22 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
       </div>
     );
   }
+  const [sort, setSort] = useState({ index: -1, desc: false });
+  const sortValue = (row: Row) =>
+    [
+      label(row),
+      team[row.person][0],
+      streams[row.stream][lang],
+      row.day,
+      states[row.state],
+    ][sort.index];
+  const recent = rows.slice(0, 5);
+  if (sort.index >= 0)
+    recent.sort(
+      (a, b) =>
+        sortValue(a).localeCompare(sortValue(b), vi ? "vi" : "en") *
+        (sort.desc ? -1 : 1),
+    );
   const metricRows = rows.filter((r) => r.state !== "declined");
   const stats = [
     {
@@ -423,8 +445,8 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
             <Building2 size={17} />
           </span>
           <div>
-            <strong>Northstar Bank</strong>
-            <small>{t("Demo workspace", "Không gian demo")}</small>
+            <strong>Northstar Bank</strong>{" "}
+            <span className="demo-tag">Demo</span>
           </div>
           <ChevronDown size={15} />
         </button>
@@ -440,7 +462,6 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
             <Avatar person="Bình" size={36} />
             <div className="grow">
               <strong>Gia Bình</strong>
-              <small>{t("Operations lead", "Trưởng vận hành")}</small>
             </div>
             <ChevronRight size={15} />
           </button>
@@ -647,17 +668,50 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                           t("Workstream", "Nghiệp vụ"),
                           t("Date", "Ngày"),
                           t("Status", "Trạng thái"),
-                        ].map((col) => (
-                          <th key={col} scope="col">
-                            {col}
+                        ].map((col, index) => (
+                          <th
+                            key={col}
+                            scope="col"
+                            aria-sort={
+                              sort.index === index
+                                ? sort.desc
+                                  ? "descending"
+                                  : "ascending"
+                                : undefined
+                            }
+                          >
+                            <button
+                              onClick={() =>
+                                setSort({
+                                  index,
+                                  desc:
+                                    sort.index === index
+                                      ? !sort.desc
+                                      : index === 3,
+                                })
+                              }
+                            >
+                              {col}
+                              {sort.index !== index ? (
+                                <ArrowUpDown size={12} />
+                              ) : sort.desc ? (
+                                <ArrowDown size={12} />
+                              ) : (
+                                <ArrowUp size={12} />
+                              )}
+                            </button>
                           </th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
-                      {rows.slice(0, 5).map((r) => (
+                      {recent.map((r) => (
                         <tr key={r.id}>
-                          <td>
+                          <td
+                            style={{
+                              boxShadow: "inset 3px 0 " + palette[r.stream],
+                            }}
+                          >
                             <button onClick={() => setModal(r.id)}>
                               {label(r)}
                               <ArrowUpRight size={14} />
@@ -773,7 +827,8 @@ function Demo({ vi, setVi }: { vi: boolean; setVi: (v: boolean) => void }) {
                 {tab === "reviews" && (
                   <div className="padd between">
                     <strong>
-                      {filtered.length}{stream !== null && " / " + pending.length}{" "}
+                      {filtered.length}
+                      {stream !== null && " / " + pending.length}{" "}
                       {states.pending}
                     </strong>
                     <button

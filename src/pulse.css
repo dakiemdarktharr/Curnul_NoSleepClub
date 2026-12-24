@@ -171,7 +171,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .pulse rect,
-  .volume-plot i {
+  .volume-plot button {
     transform-origin: bottom;
     transform-box: fill-box;
     animation: chart-rise 0.4s ease-out;
@@ -246,5 +246,118 @@
   }
   .labs-flow b span {
     margin: 0;
+  }
+}
+.mix-legend button {
+  position: relative;
+  padding: 7px 2px;
+  border-bottom: 2px solid #38383d;
+  gap: 7px;
+}
+.mix-legend .mix-percent {
+  margin-left: auto;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: #c7c6cd;
+}
+.mix-legend strong {
+  min-width: 3ch;
+  margin-left: 4px;
+  text-align: right;
+}
+.mix-legend .mix-fill {
+  position: absolute;
+  left: 0;
+  bottom: -2px;
+  height: 2px;
+}
+.recent-table th button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  color: inherit;
+}
+.recent-table th {
+  padding-block: 6px;
+}
+.recent-table th button:hover,
+.recent-table th[aria-sort] {
+  color: var(--tangerine);
+}
+.recent-table tbody tr:is(:hover, :focus-within) {
+  background: #313134;
+}
+.vol-key b {
+  font-variant-numeric: tabular-nums;
+  min-width: 3ch;
+  color: var(--snow);
+}
+.volume-plot {
+  background:
+    linear-gradient(#3a3a3d 1px, transparent 1px) top/100% 50%,
+    linear-gradient(90deg, #ffffff0a 1px, transparent 1px) left/8.33333% 100%;
+}
+.volume-plot output {
+  color: #171619;
+  background: var(--lime);
+  padding: 3px 7px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.volume-plot:has(.lit) button:not(.lit) i {
+  opacity: 0.56;
+}
+.volume > .between {
+  gap: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .volume-plot i {
+    transition: opacity 0.18s;
+  }
+  .mix-fill {
+    transition: width 0.28s;
+  }
+  .recent-table tr {
+    transition: background-color 0.18s;
+  }
+  .recent-table td button svg {
+    transition: transform 0.18s;
+  }
+  .recent-table td button:hover svg {
+    transform: translate(2px, -2px);
+  }
+}
+.dash-grid .mix {
+  align-items: stretch;
+}
+.recent-table .badge:is(.verified, .pending) {
+  white-space: nowrap;
+}
+.queue-panel .queue-meta {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.shell .org .demo-tag {
+  font-size: 10px;
+  color: var(--tangerine);
+  font-weight: 550;
+}
+.shell .org > div {
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+  .dash-grid .wheel {
+    width: min(56%, 164px);
+  }
+  .recent-table td button svg {
+    flex-shrink: 0;
   }
 }

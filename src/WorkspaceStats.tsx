@@ -32,6 +32,7 @@ export default function WorkspaceStats({
     style: "percent",
     maximumFractionDigits: 1,
   });
+  const rate = items.length ? percent.format(share) : "—";
   const date = new Intl.DateTimeFormat(locale, {
     timeZone: "UTC",
     day: "numeric",
@@ -58,8 +59,7 @@ export default function WorkspaceStats({
         <dd>
           {value(items.length)}
           <span className="ws-stat-caption">
-            {t("Updated in 7 days", "Cập nhật 7 ngày qua")} ·{" "}
-            {count.format(updated)}
+            {t("7d updates", "Cập nhật 7 ngày")} · {count.format(updated)}
           </span>
           <svg
             className="ws-stat-graphic"
@@ -123,17 +123,14 @@ export default function WorkspaceStats({
         <dt>{t("Verified records", "Đã xác minh")}</dt>
         <dd>
           {value(verified)}
-          <span className="ws-stat-caption">
-            {t("Of visible records", "Tỷ lệ trong số phiếu")} ·{" "}
-            {items.length ? percent.format(share) : "—"}
-          </span>
           <svg
             className="ws-stat-graphic"
-            aria-hidden="true"
+            role="img"
+            aria-label={`${t("Of visible records", "Tỷ lệ trong số phiếu")} · ${rate}`}
             viewBox="0 0 72 72"
             fill="none"
             stroke="currentColor"
-            strokeWidth="10"
+            strokeWidth="9"
           >
             <circle cx="36" cy="36" r="30" strokeOpacity=".15" />
             <circle
@@ -144,14 +141,15 @@ export default function WorkspaceStats({
               transform="rotate(-90 36 36)"
               strokeDasharray={`${share * 100} 100`}
             />
-            {verified > 0 && (
-              <path
-                d="M24 36l8 8 16-17"
-                strokeWidth="5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            )}
+            <text
+              x="36"
+              y="40"
+              textAnchor="middle"
+              fill="currentColor"
+              stroke="none"
+            >
+              {rate}
+            </text>
           </svg>
         </dd>
       </div>
