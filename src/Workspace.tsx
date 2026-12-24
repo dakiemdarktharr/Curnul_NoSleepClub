@@ -1,3 +1,8 @@
+import {
+  ReviewDependencies,
+  DependencySummary,
+  dependencyAudit,
+} from "./ReviewDependencies";
 import { StatusChecker } from "./StatusChecker";
 import { sendWorkspace } from "./sendWorkspace";
 import { BlockedCredential, PrivacyField, safeToSend } from "./Privacy";
@@ -332,6 +337,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "A different reviewer is required.",
       "Cần người khác duyệt.",
     ),
+    DEPENDENCY_BLOCKED: t(
+      "A prerequisite is unresolved. Ask the workspace owner to check.",
+      "Còn điều kiện chưa hoàn tất. Hãy nhờ chủ nhóm kiểm tra.",
+    ),
     STALE_VERSION: t(
       "Version changed. Refresh to review it.",
       "Phiên bản đã đổi. Tải lại để kiểm tra.",
@@ -474,6 +483,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             action === "setAvailability" ||
             action === "reserve" ||
             action === "planReviews" ||
+            action === "setDependency" ||
             trialWrite) &&
           res.status >= 500
         )
@@ -598,6 +608,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               result.error === "FORBIDDEN" ||
               action === "replySlot" ||
               action === "planReviews" ||
+              action === "setDependency" ||
+              result.error === "DEPENDENCY_BLOCKED" ||
+              (action === "verify" && result.error === "STALE_VERSION") ||
               (action === "setAvailability" &&
                 result.error === "STALE_VERSION") ||
               (action === "reserve" && result.error === "CONFLICT") ||
@@ -726,6 +739,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "wallet",
             "setAuthority",
             "setAmount",
+            "setDependency",
             "reserve",
             "release",
             "setProjectMember",
@@ -852,6 +866,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
             "reserve",
             "setAuthority",
             "setAmount",
+            "setDependency",
             "setAvailability",
           ].includes(action) &&
           current
@@ -1072,6 +1087,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   };
   const labels: Record<WorkAction, string> = {
     pilotLock: t("Pilot lock applied", "Đã khóa theo chế độ thử nghiệm"),
+    setDependency: t("Review prerequisites changed", "Đã đổi điều kiện duyệt"),
     setAmount: t("Simulated amount set", "Đã đặt số tiền giả lập"),
     projectAccess: t("Project access updated", "Cập nhật quyền dự án"),
     restore: t("Archived after recovery", "Lưu trữ sau phục hồi"),
@@ -1138,6 +1154,8 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
   );
   const replies =
     data?.slotReplies?.filter((reply) => reply.start > calendarNow) ?? [];
+  const dependencies = new Map(data?.dependencies?.map((d) => [d.id, d]));
+  const recordMap = new Map(records.map((item) => [item.id, item]));
   const visibleIds = new Set(visibleItems.map((item) => item.id));
   const roleOptions = (["member", "reviewer", "viewer"] as const).map((r) => (
     <option key={r} value={r}>
@@ -1349,6 +1367,20 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
               )}
             </small>
           </p>
+        )}
+        {pending && (owner || dependencies.get(item.id)?.blocked) && (
+          <ReviewDependencies
+            reveal={openRecord}
+            item={item}
+            owner={owner}
+            info={dependencies.get(item.id)}
+            items={recordMap}
+            projects={projects}
+            booking={slot?.booking}
+            busy={busy}
+            vi={vi}
+            send={request}
+          />
         )}
         {reply && pending && (owner || reviewer) && (
           <SlotReply
@@ -1695,6 +1727,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <button
                     type="button"
                     className="btn primary"
+                    disabled={dependencies.get(item.id)?.blocked}
                     onClick={() => request("verify", base)}
                   >
                     {labels.verify}
@@ -2181,6 +2214,14 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   <>
                     {data.actor.role !== "viewer" && (
                       <>
+                        {owner && data.dependencies && (
+                          <DependencySummary
+                            rows={data.dependencies}
+                            items={recordMap}
+                            vi={vi}
+                            reveal={openRecord}
+                          />
+                        )}
                         <ReplySummary
                           rows={replies}
                           records={records}
@@ -2495,7 +2536,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                         {data.audit
                           .map((entry) => ({
                             ...entry,
-                            ...auditLabels(entry, vi),
+                            ...(entry.action === "setDependency"
+                              ? dependencyAudit(entry.target, vi, recordMap)
+                              : auditLabels(entry, vi)),
                           }))
                           .map((e, i) => (
                             <tr key={i}>

@@ -395,3 +395,9 @@ Với chính sách tổ chức, chỉ tài khoản đăng nhập qua OIDC có li
 Khi bật chính sách trên khóa cũ, máy chủ chặn mở trực tiếp và chặn quyết định cũ. Chủ nhóm bấm Áp dụng chính sách tổ chức để ghi điều kiện vào cơ sở dữ liệu, tăng phiên bản và xóa yêu cầu đang chờ. Hoàn tất bước này trước khi sao lưu. Máy chủ có thể bổ sung mã nhóm từ phiên đã xác thực khi chỉ có một dòng meta thiếu cột workspace_code và chưa có liên kết tổ chức. Nếu mã xung đột, không ghi đè và không cho bất kỳ ai duyệt qua liên kết đó.
 
 Khi mất cấu hình, khóa đã ghi điều kiện tổ chức vẫn giữ nguyên. Nếu cấu hình không thể đọc hoặc không nhận diện được nhóm trước lần ghi đầu tiên, không thể dựa vào biến môi trường để bảo đảm nhóm đã được bảo vệ. Xác nhận nhãn phê duyệt tổ chức và trạng thái khóa thực tế trước khi bắt đầu. Nếu phải đổi cấu hình, hủy yêu cầu đang chờ trước. Khôi phục cấu hình giống hệt trong thời hạn có thể làm người cũ đủ quyền trở lại.
+
+## K04 · Điều kiện xác minh trên máy chủ
+
+Chủ nhóm dùng setDependency với id, version, revision của phiếu đang chờ, requires là mã phiếu cần xác minh trước và enabled để thêm hoặc gỡ. Chỉ trong cùng nhóm. Nếu đã giữ lịch, gửi đúng mã booking sau khi chủ nhóm đồng ý hủy lịch. Thiếu mã hoặc dùng mã cũ khi đã có lịch mới bị từ chối. Tối đa 12 điều kiện trực tiếp mỗi phiếu. Không thêm chính mình, liên kết trùng hoặc phiếu hết hiệu lực. Gỡ liên kết hỏng bằng requires=null, enabled=false chỉ xóa cạnh không còn phiếu đích.
+
+Máy chủ kiểm tra lại điều kiện ngay trong giao dịch verify. Từng phiếu điều kiện trực tiếp phải đang ở trạng thái verified. Phiếu đích thiếu hoặc chưa xác minh trả HTTP 409 DEPENDENCY_BLOCKED. Nếu từng sửa điều kiện, thao tác xác minh phải gửi revision hiện hành kể cả sau khi gỡ hết. Lệnh yêu cầu sửa và từ chối vẫn hoạt động. Liên kết đi theo mã phiếu qua các phiên bản. Không tự thu hồi xác minh đã hoàn tất khi điều kiện thay đổi về sau.

@@ -2,6 +2,7 @@ import { isControlled, requireAuthority } from './authority.js'
 import { requireMember, requireReviewer } from './projectPolicy.js'
 import type { DatabaseSync } from 'node:sqlite'
 import type { Actor, Item } from '../shared/work.js'
+import { reservations } from './reservations.js'
 import { persistEvent } from './work.js'
 
 type RecordData = Omit<Item, 'history'>
@@ -38,6 +39,95 @@ function update(
   else delete item.assignedReviewer
   item.updated = new Date().toISOString()
   persistEvent(db, item, actor, 'assignReviewer', '')
+}
+
+export function setDependency(
+  db: DatabaseSync,
+  actor: Actor,
+  input: Record<string, unknown>,
+) {
+  asOwner(db, actor, () => {
+    const { id, version, revision, requires, enabled } = input
+    const fields = [
+      'action',
+      'actorId',
+      'sessionTag',
+      'id',
+      'version',
+      'revision',
+      'requires',
+      'booking',
+      'enabled',
+    ]
+    if (
+      Object.keys(input).some((key) => !fields.includes(key)) ||
+      typeof id !== 'string' ||
+      !id.trim() ||
+      id.length > 100 ||
+      (!(requires === null && enabled === false) &&
+        (typeof requires !== 'string' ||
+          !requires.trim() ||
+          requires.length > 100 ||
+          requires === id)) ||
+      typeof enabled !== 'boolean' ||
+      !Number.isSafeInteger(version) ||
+      !Number.isSafeInteger(revision)
+    )
+      throw Error('INVALID_INPUT')
+    const row = db
+      .prepare(
+        'SELECT data,(SELECT count(*) FROM work_history WHERE item=w.id) AS revision FROM work_items w WHERE id=?',
+      )
+      .get(id)
+    if (!row) throw Error('NOT_FOUND')
+    const item: RecordData = JSON.parse(String(row.data))
+    if (item.version !== version || row.revision !== revision)
+      throw Error('STALE_VERSION')
+    if (item.state !== 'pending') throw Error('INVALID_STATE')
+
+    // New bookings and release/rebook do not change work_history. Only
+    // invalidate a hold the owner saw and explicitly confirmed cancelling.
+    const hold = reservations(db, actor).find((slot) => slot.item === id)
+    if (hold?.booking !== input.booking) throw Error('STALE_VERSION')
+
+    // Keep edges independent of work_items rebuilds during project scope migration.
+    db.exec(`CREATE TABLE IF NOT EXISTS work_dependencies(
+      item TEXT NOT NULL, requires TEXT NOT NULL CHECK(item<>requires),
+      PRIMARY KEY(item,requires)
+    ) STRICT`)
+    if (requires === null) {
+      // Repair only absent rows, never a valid but hidden prerequisite.
+      const result = db
+        .prepare(
+          'DELETE FROM work_dependencies WHERE item=? AND NOT EXISTS (SELECT 1 FROM work_items WHERE id=work_dependencies.requires)',
+        )
+        .run(id)
+      if (!result.changes) throw Error('INVALID_STATE')
+    } else {
+      const edges = db
+        .prepare('SELECT requires FROM work_dependencies WHERE item=?')
+        .all(id)
+      const exists = edges.some((edge) => edge.requires === requires)
+      if (!exists) {
+        const target = db
+          .prepare(
+            "SELECT json_extract(data,'$.state') AS state FROM work_items WHERE id=?",
+          )
+          .get(requires)
+        if (!target) throw Error('NOT_FOUND')
+        if (target.state === 'expired') throw Error('INVALID_STATE')
+      }
+      if (enabled === exists) throw Error('INVALID_STATE')
+      if (enabled && edges.length >= 12) throw Error('INVALID_INPUT')
+      db.prepare(
+        enabled
+          ? 'INSERT INTO work_dependencies(item,requires) VALUES(?,?)'
+          : 'DELETE FROM work_dependencies WHERE item=? AND requires=?',
+      ).run(id, requires)
+    }
+    item.updated = new Date().toISOString()
+    persistEvent(db, item, actor, 'setDependency', '')
+  })
 }
 
 export function setAmount(

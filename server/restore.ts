@@ -15,6 +15,7 @@ const required = {
 }
 const known: Record<string, string> = {
   ...required,
+  work_dependencies: 'item requires',
   status_passes: 'item digest anchor expires',
   cost_scenarios: 'revision saved scenario',
   workspace_pilot: 'id locked revision guard?',
@@ -105,6 +106,18 @@ function schema(db: DatabaseSync) {
     tables.add(name)
   }
   if (Object.keys(required).some((name) => !tables.has(name))) invalid()
+  if (
+    tables.has('work_dependencies') &&
+    db.prepare(`
+      SELECT 1 FROM work_dependencies d
+      LEFT JOIN work_items a ON a.id=d.item
+      LEFT JOIN work_items b ON b.id=d.requires
+      GROUP BY d.item
+      HAVING count(*)>12 OR count(DISTINCT d.requires)<>count(*)
+        OR count(a.id)<>count(*) OR count(b.id)<>count(*)
+        OR max(d.item=d.requires) OR max(typeof(d.item)<>'text' OR typeof(d.requires)<>'text')
+    `).get()
+  ) invalid()
   if (
     tables.has('projects') !== tables.has('project_members') ||
     tables.has('project_authorities') !==

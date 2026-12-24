@@ -44,7 +44,13 @@ import { planReviews } from "./planReviews.js";
 import { availability, setAvailability } from "./availability.js";
 import { projects, mutateProject, removeFromProjects } from "./projects.js";
 import { upgradeProjectScope } from "./projectPolicy.js";
-import { assignReviewer, clearAssignments, setAmount } from "./scope.js";
+import {
+  assignReviewer,
+  clearAssignments,
+  setAmount,
+  setDependency,
+} from "./scope.js";
+import { dependencyView } from "./dependencies.js";
 import { issueStatus, checkStatus } from "./statusPass.js";
 import {
   issuePortableReceipt,
@@ -303,6 +309,7 @@ function view(
     signing: signingRequired(),
     vnptReady: admin && allowedAI(code),
     assignedSlots: assignedSlots(db, actor, visible.items),
+    ...dependencyView(db, actor, visible.items),
     ...visible,
   };
 }
@@ -884,6 +891,15 @@ export async function execute(
             }),
           );
         });
+      } else if (a === "setDependency") {
+        setDependency(db, user, input);
+        const { id, version, revision, requires, enabled } = input;
+        log(
+          db,
+          user.name,
+          a,
+          JSON.stringify({ id, version, revision, requires, enabled }),
+        );
       } else if (a === "setAmount") {
         setAmount(db, user, input);
         const { id, version, revision, amount } = input;

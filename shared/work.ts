@@ -22,6 +22,7 @@ export type WorkAction =
   | 'pilotLock'
   | 'projectAccess'
   | 'restore'
+  | 'setDependency'
   | 'setAmount'
   | 'assignReviewer'
   | 'expireEvidence'

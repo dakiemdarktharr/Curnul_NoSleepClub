@@ -26,3 +26,7 @@ K03 xuất phát từ giới hạn mặc định 100 kết quả trong [Microsof
 - **Trước khi công bố tỷ lệ**, nếu T11 chỉ lặp thao tác lọc người của T9, gộp hai nhiệm vụ và chấm lại. Nếu T10 chỉ hiển thị sự cố do T11 dự báo, thử lại T10 bằng hồ sơ thiếu chứng từ, không có dữ liệu nhân sự. Nếu không tạo được quyết định riêng, không cộng thêm điểm.
 
 Mỗi lần thử ghi mã ca, phiên bản, thời điểm, nguồn dữ liệu giả lập, quyền người xem, đáp án dự kiến, kết quả thực tế, bằng chứng, người xác nhận và ngày thử lại. Tách lỗi nghiệp vụ khỏi ca chưa đủ dữ liệu. Không đưa hồ sơ nhân viên hay lịch nghỉ thật vào kho công khai.
+
+## K04 · Điều kiện xác minh trên máy chủ
+
+Điều kiện do chủ nhóm nhập. Thuật toán không thể biết có thiếu một bước ngoài hệ thống. Một đường đi khép kín đủ để giải thích một lý do chặn, không bảo đảm đã liệt kê hết mọi vòng. Sau khi gỡ cạnh phải đọc lại trạng thái mới. Chỉ chủ nhóm thấy đường đi. Người khác chỉ nhận cảnh báo trên phiếu họ có quyền xem.

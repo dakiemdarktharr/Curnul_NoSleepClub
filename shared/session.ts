@@ -24,7 +24,15 @@ export type ActivityEvent = {
   title: string;
   verified: boolean;
 };
+export type Dependency = {
+  id: string;
+  blocked: boolean;
+  missing?: number;
+  requires?: string[];
+  cycle?: string[];
+};
 export interface WorkspaceData extends WorkSnapshot {
+  dependencies?: Dependency[];
   pilot: { locked: boolean; revision: number };
   pilotReview?: {
     eligible: number;

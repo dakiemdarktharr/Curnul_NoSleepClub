@@ -189,3 +189,7 @@ Cột guard tùy chọn trong workspace_pilot phân biệt khóa demo cũ với 
 ## Mốc 5 · Phê duyệt qua tổ chức
 
 Cấu hình đăng nhập tổ chức xác định danh sách do quản trị viên máy chủ phê chuẩn. Giao với danh sách người duyệt đang hoạt động trong nhóm rồi chốt khi khóa. Danh sách mới không được duyệt thay danh sách cũ trên cùng yêu cầu. Chỉ chủ nhóm được nâng cấp khóa cũ, không cần mở khóa ở giữa. Khôi phục giữ cờ organization, hủy yêu cầu và xóa danh sách cũ. Nguồn sao lưu chưa nâng cấp không chứa cờ này. Không thể suy ra hai cá nhân độc lập nếu bên quản lý danh tính cấp cho cùng người nhiều tài khoản.
+
+## K04 · Điều kiện xác minh trên máy chủ
+
+SQLite lưu cặp item và requires trong work_dependencies. Giao dịch sửa ghi lịch sử phiếu nguồn, vô hiệu hóa lịch gắn phiên bản trước và ghi nhật ký chủ nhóm. Sự kiện không cộng vào lịch đóng góp cá nhân. Khi đọc, máy chủ dùng ngăn xếp duyệt các cạnh chưa được giải quyết và dừng ở phiếu đã xác minh. Chủ nhóm nhận đường đi khép kín khi đủ quyền. Giới hạn tổng 4.096 mã trên các đường đi trả về. Một số đường đi dài hoặc lặp có thể bị lược bỏ. Không dùng giới hạn hiển thị để cho phép xác minh. Người khác chỉ nhận id phiếu họ được xem và cờ bị chặn.

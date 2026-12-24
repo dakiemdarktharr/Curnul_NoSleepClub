@@ -4,6 +4,7 @@ import { execute, lifetime } from "../server/service.js";
 const status: Record<string, number> = {
   INVALID_INPUT: 400,
   SENSITIVE_CONTENT: 422,
+  DEPENDENCY_BLOCKED: 409,
   INVALID_STATE: 409,
   APPEAL_SOURCE: 409,
   INVALID_LOGIN: 401,

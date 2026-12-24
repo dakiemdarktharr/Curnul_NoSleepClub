@@ -181,3 +181,7 @@ J05 đã có tùy chọn ký từng mục trước khi nghỉ việc. Sau khi r�
 ## Mốc 5 · Phê duyệt qua tổ chức
 
 Đã có lựa chọn chỉ cho tài khoản do tổ chức chỉ định duyệt mở khóa. Đã thử với danh tính và nhà cung cấp mô phỏng. Còn cần đơn vị xác nhận danh tính thực, tách quyền quản trị cấu hình khỏi chủ nhóm, quy trình thu hồi, xử lý thay người và kiểm tra lịch sử quyết định trước khi nhận dữ liệu thực.
+
+## K04 · Điều kiện xác minh trên máy chủ
+
+Máy chủ hỗ trợ khai báo điều kiện xác minh, chỉ ra vòng và kiểm tra lại khi duyệt. Chưa tự suy ra quan hệ từ quy trình ngoài hoặc xếp lại lịch sau khi sửa. Cần đối chiếu với kiểm soát viên trước khi quyết định liệu thay đổi muộn có phải mở lại các phiếu đã xác minh.

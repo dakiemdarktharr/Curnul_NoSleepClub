@@ -1,4 +1,5 @@
 import { checkPublication, pilot } from './pilot.js'
+import { checkDependencies } from './dependencies.js'
 import { assertPublicText, privacyFindings } from '../shared/privacy.js'
 import { assignedAuthority, requireAuthority } from './authority.js'
 import { reopenNomination } from './appealSource.js'
@@ -295,6 +296,7 @@ function apply(
       !(action === 'changes' && item.state === 'verified')
     )
       fail('INVALID_STATE')
+    if (action === 'verify') checkDependencies(db, item.id, input.revision)
     item.note =
       action === 'changes' || (action === 'decline' && input.note)
         ? text(input.note, 600)

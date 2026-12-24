@@ -312,3 +312,7 @@ Chạy tests/pilotDecision.test.ts, tests/statusPass.test.ts, tests/dr.test.ts v
 ## Mốc 5 · Phê duyệt qua tổ chức
 
 npm run check giới hạn ba tiến trình Vitest để tránh tranh chấp CPU và tệp SQLite khi chạy đồng thời. Giữ nguyên thời hạn từng ca. Kiểm tra tests/federation.test.ts với người duyệt cục bộ, người được chỉ định muộn, cấu hình sai, mã nhóm thiếu hoặc xung đột. tests/dr.test.ts kiểm tra bản phục hồi khi mất cấu hình và thiết lập lại nhóm đích. e2e/organization.spec.ts thử nâng cấp khóa cũ, chuyển vai trò, đăng nhập lại qua nhà cung cấp giả, duyệt trên di động và tra nhật ký OIDC.
+
+## K04 · Điều kiện xác minh trên máy chủ
+
+Chạy tests/dependencies.test.ts, tests/dr.test.ts và e2e/dependencies.spec.ts. Kiểm tra A chờ B và B chờ A, tài khoản chỉ xem A, điều kiện được mở lại trước thao tác xác minh, sửa từ tab cũ và giữ lịch lại cùng khung giờ. Kiểm tra không lộ mã hoặc tên B, không tăng hoạt động, gỡ liên kết hỏng không xóa cạnh đúng, bản sao có đích bị mất bị từ chối. Kịch bản trình duyệt chạy trên 43174.

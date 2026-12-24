@@ -1,5 +1,11 @@
 import { expect, it, afterEach, vi } from 'vitest'
-import { createCipheriv, createDecipheriv, randomBytes, randomUUID, scryptSync } from 'node:crypto'
+import {
+  createCipheriv,
+  createDecipheriv,
+  randomBytes,
+  randomUUID,
+  scryptSync,
+} from 'node:crypto'
 import { spawnSync } from 'node:child_process'
 import {
   mkdtempSync,
@@ -1081,4 +1087,91 @@ it('retains organization-only approval across recovery without carrying over ide
   } finally {
     vi.unstubAllEnvs()
   }
+}, 45000)
+
+it('retains dependency references and history on an isolated restored workspace', async () => {
+  const { owner, auth, backup, restore, file, replacement } = await setup()
+  await owner.call('create', { ...sample, source: 'Primary' })
+  const item = ref(owner.w)
+  await owner.call('create', { ...sample, source: 'Prerequisite' })
+  const requires = owner.w.items.find(
+    (row) => row.source === 'Prerequisite',
+  )!.id
+  await owner.call('setDependency', { ...item, requires, enabled: true })
+  backup()
+  const fresh = restore()
+  const copy = await auth({
+    action: 'login',
+    code: fresh,
+    name: 'Demo owner',
+    password: replacement,
+  })
+  expect(copy.w.items.every((row) => row.state === 'expired')).toBe(true)
+  const history = copy.w.items.find((row) => row.id === item.id)!.history
+  expect(history.map((event) => event.action)).toEqual([
+    'create',
+    'setDependency',
+    'restore',
+  ])
+  const db = new DatabaseSync(file(fresh), { readOnly: true })
+  try {
+    expect(
+      db.prepare('SELECT item,requires FROM work_dependencies').all(),
+    ).toEqual([{ item: item.id, requires }])
+    expect(db.prepare('PRAGMA foreign_key_check').all()).toEqual([])
+  } finally {
+    db.close()
+  }
+  await owner.call('state')
+  expect(owner.w.dependencies).toContainEqual(
+    expect.objectContaining({
+      id: item.id,
+      requires: [requires],
+      blocked: true,
+    }),
+  )
+}, 45000)
+
+it('rejects a backup with a dangling dependency and keeps verification blocked until removal', async () => {
+  const { owner, auth, file, run } = await setup()
+  const { invite } = await owner.call('invite', { role: 'member' })
+  const author = await auth({ action: 'join', invite, name: 'Demo author' })
+  await author.call('create', { ...sample, source: 'Primary' })
+  const item = ref(author.w)
+  await owner.call('create', { ...sample, source: 'Prerequisite' })
+  const requires = owner.w.items.find(
+    (row) => row.source === 'Prerequisite',
+  )!.id
+  await owner.call('setDependency', { ...item, requires, enabled: true })
+  const missing = randomUUID()
+  const db = new DatabaseSync(file())
+  try {
+    db.prepare('UPDATE work_dependencies SET requires=? WHERE item=?').run(
+      missing,
+      item.id,
+    )
+  } finally {
+    db.close()
+  }
+  expect(run('backup').error).toBe('INVALID_ARCHIVE')
+  await owner.call('state')
+  expect(owner.w.dependencies).toContainEqual({
+    id: item.id,
+    blocked: true,
+    missing: 1,
+  })
+  await author.call('state')
+  expect(author.w.dependencies).toContainEqual({ id: item.id, blocked: true })
+  expect(JSON.stringify(author.w)).not.toContain(missing)
+  await expect(owner.call('verify', { ...item, revision: 2 })).rejects.toThrow(
+    'DEPENDENCY_BLOCKED',
+  )
+  await owner.call('setDependency', {
+    ...item,
+    revision: 2,
+    requires: null,
+    enabled: false,
+  })
+  await owner.call('verify', { ...item, revision: 3 })
+  expect(run('backup').status).toBe(0)
 }, 45000)
