@@ -3,7 +3,7 @@ import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
-import { beforeEach, afterEach, it, expect } from "vitest";
+import { beforeEach, afterEach, it, expect, vi } from "vitest";
 import { execute } from "../server/service";
 import { access } from "../server/storage";
 
@@ -14,6 +14,7 @@ beforeEach(async () => {
   dir = await mkdtemp(join(tmpdir(), "curnul-account-"));
 });
 afterEach(async () => {
+  vi.restoreAllMocks();
   await rm(dir, { recursive: true, force: true });
 });
 
@@ -29,11 +30,15 @@ async function signIn(
   const { code, actor, sessionTag } = body.workspace;
   const call = (action: string, fields: Record<string, unknown> = {}) =>
     execute({ action, actorId: actor.id, sessionTag, ...fields }, cookie, dir);
-  const issue = async () => {
-    const { body } = await call("issueRecovery", { currentPassword: password });
+  const issue = async (expectedRecovery?: string) => {
+    const { body } = await call("issueRecovery", {
+      currentPassword: password,
+      ...(expectedRecovery !== undefined && { expectedRecovery }),
+    });
     if (!body.ok || !body.recoveryCode || !body.workspace)
       throw Error("issuance failed");
     expect(body.recoveryCode).toMatch(/^[0-9a-f]{64}$/);
+    expect(body.workspace.recoveryRevision).toMatch(/^[0-9a-f]{64}$/);
     expect(JSON.stringify(body.workspace)).not.toContain(body.recoveryCode);
     return body.recoveryCode;
   };
@@ -82,9 +87,10 @@ it("rotates once-only codes, stores a domain-specific digest and lazily supports
   );
   const before = Date.now(),
     old = await user.issue(),
-    current = await user.issue();
+    current = await user.issue((await user.state())!.recoveryRevision);
   expect(old).not.toEqual(current);
-  const expiry = (await user.state())?.recoveryExpires;
+  const state = (await user.state())!;
+  const expiry = state.recoveryExpires;
   const lifetime = 30 * 86400000;
   expect(expiry).toBeGreaterThanOrEqual(before + lifetime);
   expect(expiry).toBeLessThanOrEqual(Date.now() + lifetime);
@@ -103,6 +109,8 @@ it("rotates once-only codes, stores a domain-specific digest and lazily supports
       expect(rows[0].digest).not.toEqual(
         createHash("sha256").update(current).digest("hex"),
       );
+      expect(state.recoveryRevision).not.toBe(rows[0].digest);
+      expect(JSON.stringify(state)).not.toContain(rows[0].digest);
     },
     dir,
   );
@@ -110,10 +118,82 @@ it("rotates once-only codes, stores a domain-specific digest and lazily supports
   for (const secret of [old, current, password])
     expect(bytes.includes(secret)).toBe(false);
   await expect(user.recover(old)).rejects.toThrow("INVALID_RECOVERY");
-  for (let i = 0; i < 2; i++) await user.call("revokeRecovery");
+  await user.call("revokeRecovery", {
+    expectedRecovery: state.recoveryRevision,
+  });
+  const revoked = await user.state();
+  await expect(
+    user.call("revokeRecovery", { expectedRecovery: state.recoveryRevision }),
+  ).rejects.toThrow("STALE_VERSION");
+  await expect(user.issue(state.recoveryRevision)).rejects.toThrow(
+    "STALE_VERSION",
+  );
+  expect((await user.state())?.audit).toEqual(revoked?.audit);
+  await user.call("revokeRecovery");
   await expect(user.recover(current)).rejects.toThrow("INVALID_RECOVERY");
   expect(await user.state()).not.toHaveProperty("recoveryExpires");
+  expect(await user.state()).not.toHaveProperty("recoveryRevision");
 }, 20000);
+
+it("rejects an outdated recovery form across sessions even when both codes expire together", async () => {
+  vi.spyOn(Date, "now").mockReturnValue(Date.now());
+  const user = await signIn();
+  const other = await signIn({
+    action: "login",
+    code: user.code,
+    name: user.actor.name,
+  });
+  expect(await other.state()).not.toHaveProperty("recoveryRevision");
+  const first = await user.issue();
+  const old = (await other.state())!;
+  expect(old.recoveryRevision).toBe((await user.state())!.recoveryRevision);
+  const current = await user.issue(old.recoveryRevision);
+  const active = (await other.state())!;
+  expect(active.recoveryExpires).toBe(old.recoveryExpires);
+  expect(active.recoveryRevision).not.toBe(old.recoveryRevision);
+  expect(active.recoveryRevision).toBe((await user.state())!.recoveryRevision);
+  for (const action of ["revokeRecovery", "issueRecovery"]) {
+    const fields =
+      action === "issueRecovery" ? { currentPassword: password } : {};
+    for (const stale of [
+      {},
+      { expectedRecovery: old.recoveryRevision },
+      { expectedRecovery: current },
+    ])
+      await expect(other.call(action, { ...fields, ...stale })).rejects.toThrow(
+        "STALE_VERSION",
+      );
+    for (const expectedRecovery of [
+      null,
+      "",
+      0,
+      {},
+      [active.recoveryRevision],
+      "A".repeat(64),
+      "a".repeat(63),
+      "a".repeat(65),
+    ])
+      await expect(
+        other.call(action, { ...fields, expectedRecovery }),
+      ).rejects.toThrow("INVALID_INPUT");
+  }
+  expect(await other.state()).toEqual(active);
+  for (const value of [
+    first,
+    current,
+    old.recoveryRevision,
+    active.recoveryRevision,
+  ])
+    expect(JSON.stringify(active.audit)).not.toContain(value);
+  await expect(other.recover(first)).rejects.toThrow("INVALID_RECOVERY");
+  await expect(other.recover(active.recoveryRevision!)).rejects.toThrow(
+    "INVALID_RECOVERY",
+  );
+  expect((await other.recover(current)).body).toEqual({
+    ok: true,
+    workspace: null,
+  });
+}, 25000);
 
 it("allows one concurrent redemption, evicts all sessions, resets throttling and requires a fresh login", async () => {
   const user = await signIn();
@@ -164,6 +244,7 @@ it("allows one concurrent redemption, evicts all sessions, resets throttling and
   const fresh = await signIn({ ...login, password: newPassword });
   const state = await fresh.state();
   expect(state).not.toHaveProperty("recoveryExpires");
+  expect(state).not.toHaveProperty("recoveryRevision");
   expect(state?.audit.filter((row) => row.action === "recover")).toHaveLength(
     1,
   );
@@ -207,6 +288,7 @@ it("rejects unknown, malformed and expired requests identically without penalizi
   );
   await expect(user.recover(token)).rejects.toThrow("stop");
   expect(await user.state()).toHaveProperty("recoveryExpires");
+  const expectedRecovery = (await user.state())!.recoveryRevision;
   await access(
     user.code,
     false,
@@ -216,7 +298,15 @@ it("rejects unknown, malformed and expired requests identically without penalizi
     dir,
   );
   await expect(user.recover(token)).rejects.toThrow("INVALID_RECOVERY");
-  expect(await user.state()).not.toHaveProperty("recoveryExpires");
+  const expired = await user.state();
+  expect(expired).not.toHaveProperty("recoveryExpires");
+  expect(expired).not.toHaveProperty("recoveryRevision");
+  await expect(
+    user.call("revokeRecovery", { expectedRecovery }),
+  ).rejects.toThrow("STALE_VERSION");
+  await expect(user.issue(expectedRecovery)).rejects.toThrow("STALE_VERSION");
+  expect((await user.state())?.audit).toEqual(expired?.audit);
+  await user.issue();
 }, 20000);
 
 it("requires current credentials under the shared throttle and invalidates on password replacement", async () => {
@@ -262,7 +352,14 @@ it("keeps expiry private across roles and invalidates a code on every account ro
   for (const role of ["member", "reviewer", "remove"]) {
     const token = await client.issue();
     expect(await client.state()).toHaveProperty("recoveryExpires");
-    expect(await owner.state()).not.toHaveProperty("recoveryExpires");
+    const expectedRecovery = (await client.state())!.recoveryRevision;
+    const ownerView = await owner.state();
+    expect(ownerView).not.toHaveProperty("recoveryExpires");
+    expect(ownerView).not.toHaveProperty("recoveryRevision");
+    expect(JSON.stringify(ownerView)).not.toContain(expectedRecovery);
+    await expect(
+      owner.call("revokeRecovery", { expectedRecovery }),
+    ).rejects.toThrow("STALE_VERSION");
     await expect(owner.recover(token)).rejects.toThrow("INVALID_RECOVERY");
     const id = client.actor.id;
     const guard = memberGuard((await owner.state())!, id);

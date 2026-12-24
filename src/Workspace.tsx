@@ -289,6 +289,10 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
       "Recovery failed. Check the workspace, name, recovery code and new password.",
       "Không thể khôi phục. Hãy kiểm tra mã không gian, tên, mã khôi phục và mật khẩu mới.",
     ),
+    RECOVERY_CHANGED: t(
+      "Recovery settings changed. Check the updated account before trying again.",
+      "Cài đặt khôi phục đã thay đổi. Kiểm tra lại tài khoản trước khi thử lại.",
+    ),
     RECOVERY_UNCONFIRMED: t(
       "Recovery code generation unconfirmed. Check your account and generate a replacement if needed.",
       "Chưa xác nhận được việc tạo mã khôi phục. Hãy kiểm tra tài khoản và tạo mã thay thế nếu cần.",
@@ -522,6 +526,15 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
         }
         if (!result.ok) {
           if (
+            current &&
+            (action === "issueRecovery" || action === "revokeRecovery") &&
+            (result.error === "STALE_VERSION" || result.error === "CONFLICT")
+          ) {
+            // Read back the latest revision. Never replay secret changes.
+            missingRecord = "RECOVERY_CHANGED";
+            return false;
+          }
+          if (
             action === "saveCosts" &&
             current &&
             (result.error === "STALE_VERSION" || res.status >= 500)
@@ -710,6 +723,9 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
           action === "issueRecovery" &&
           (!next ||
             !result.recoveryCode ||
+            !next.recoveryExpires ||
+            !next.recoveryRevision ||
+            !/^[a-f0-9]{64}$/.test(next.recoveryRevision) ||
             !/^[a-f0-9]{64}$/.test(result.recoveryCode))
         )
           throw Error("UNAVAILABLE");
@@ -2248,6 +2264,7 @@ export default function Workspace({ vi, onDemo, toggleLanguage }: Props) {
                   )}
                 {panel === "account" && (
                   <Account
+                    clockOffset={clockOffset}
                     vi={vi}
                     data={data}
                     busy={busy}

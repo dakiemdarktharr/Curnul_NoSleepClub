@@ -128,12 +128,28 @@ it("requires a configured key, a live backup and an unexpired originating sessio
   now += 600000;
   expect(await user.state()).not.toHaveProperty("totpPendingUntil");
   await expect(user.confirm(secret)).rejects.toThrow("INVALID_STATE");
+  const previous = (await other.state())!.recoveryRevision;
   const rotating = await user.begin();
-  await user.issue();
+  const pendingRevision = (await other.state())!.recoveryRevision;
+  expect(pendingRevision).toMatch(/^[a-f0-9]{64}$/);
+  expect(pendingRevision).not.toBe(previous);
+  await expect(other.issue({ expectedRecovery: previous })).rejects.toThrow(
+    "STALE_VERSION",
+  );
+  expect((await user.state())?.totpPendingUntil).toBe(now + 600000);
+  await other.issue({ expectedRecovery: pendingRevision });
   expect(await user.state()).not.toHaveProperty("totpPendingUntil");
   await expect(user.confirm(rotating)).rejects.toThrow("INVALID_STATE");
+  await user.begin();
+  const earlier = (await other.state())!.recoveryRevision;
   const revoked = await user.begin();
-  await user.call("revokeRecovery");
+  const expectedRecovery = (await other.state())!.recoveryRevision;
+  expect(expectedRecovery).not.toBe(earlier);
+  await expect(
+    other.call("revokeRecovery", { expectedRecovery: earlier }),
+  ).rejects.toThrow("STALE_VERSION");
+  expect((await user.state())?.totpPendingUntil).toBe(now + 600000);
+  await other.call("revokeRecovery", { expectedRecovery });
   expect(await user.state()).not.toHaveProperty("totpPendingUntil");
   await expect(user.confirm(revoked)).rejects.toThrow("INVALID_STATE");
   await user.issue();
@@ -191,6 +207,7 @@ it("consumes a backup only with the correct password, disables MFA and leaves on
   expect(w?.totpEnabled).toBe(false);
   expect(w?.sessions).toHaveLength(1);
   expect(w).not.toHaveProperty("recoveryExpires");
+  expect(w).not.toHaveProperty("recoveryRevision");
   expect(await user.login({ recoveryCode })).toEqual(denied);
   const active = await next.issue();
   expect(await next.login({ recoveryCode: active })).toEqual(denied);
@@ -207,7 +224,10 @@ it("requires fresh OTP for recovery rotation and password change and preserves M
   const fields = { currentPassword: password, newPassword: replacement };
   expect(await user.call("changePassword", fields)).toEqual(denied);
   now += period;
-  const recoveryCode = await user.issue({ otp: token(secret) });
+  const recoveryCode = await user.issue({
+    otp: token(secret),
+    expectedRecovery: (await user.state())!.recoveryRevision,
+  });
   expect(
     await user.call("changePassword", { ...fields, otp: token(secret) }),
   ).toEqual(denied);
@@ -270,6 +290,54 @@ it("fails closed with missing or changed encryption keys, mismatched workspace b
     "UNAVAILABLE",
   );
   expect((await user.state())?.totpEnabled).toBe(true);
+}, 25000);
+
+it("rolls back a valid OTP on stale rotation and preserves failed attempts until a fresh retry", async () => {
+  const user = await register();
+  const { secret } = await user.enable();
+  const previous = (await user.state())!.recoveryRevision;
+  now += period;
+  const other = client(await user.login({ otp: token(secret) }));
+  expect((await other.state())!.recoveryRevision).toBe(previous);
+  now += period;
+  await other.issue({ otp: token(secret), expectedRecovery: previous });
+  const active = (await user.state())!;
+  expect(active.recoveryRevision).not.toBe(previous);
+  now += period;
+  expect(
+    await user.call("issueRecovery", {
+      currentPassword: password,
+      otp: "bad",
+      expectedRecovery: previous,
+    }),
+  ).toEqual(denied);
+  const otp = token(secret);
+  await expect(user.issue({ otp, expectedRecovery: previous })).rejects.toThrow(
+    "STALE_VERSION",
+  );
+  const unchanged = (await user.state())!;
+  expect(unchanged.recoveryRevision).toBe(active.recoveryRevision);
+  expect(unchanged.audit).toEqual(active.audit);
+  await access(
+    user.code,
+    false,
+    async (db) => {
+      expect(db.prepare("SELECT failures FROM accounts").get()!.failures).toBe(
+        1,
+      );
+    },
+    dir,
+  );
+  await user.issue({ otp, expectedRecovery: active.recoveryRevision });
+  const fresh = (await user.state())!;
+  expect(fresh.recoveryRevision).not.toBe(active.recoveryRevision);
+  expect(
+    await other.call("issueRecovery", {
+      currentPassword: password,
+      otp,
+      expectedRecovery: fresh.recoveryRevision,
+    }),
+  ).toEqual(denied);
 }, 25000);
 
 it("persists failures across setup and login and cannot reset them with password alone once enabled", async () => {

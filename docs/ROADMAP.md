@@ -217,3 +217,7 @@ Sau 90 quyết định, chủ nhóm xem riêng 20 ca đánh giá. Hai phương p
 ## Mốc 2 · Gỡ quyền người duyệt
 
 Trước khi gỡ quyền duyệt, kiểm tra cả tác động tới phiếu SOP chưa khóa, ca tính giờ và quyền mở khóa chia sẻ. Kiểm thử mô phỏng bao gồm đổi người do tổ chức chỉ định dù số lượng không đổi. Cần chạy lại với cấu hình của đơn vị trong môi trường nghiệm thu.
+
+## Mốc 2 · Khôi phục trên nhiều thiết bị
+
+Đã thử thay và thu hồi mã khôi phục trên hai phiên cục bộ, kể cả đồng hồ trình duyệt lệch 35 ngày. Tiếp tục nghiệm thu với chính sách định danh, thời hạn phiên và quy trình hỗ trợ của đơn vị.

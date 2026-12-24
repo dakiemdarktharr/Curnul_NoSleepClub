@@ -223,3 +223,7 @@ server/trialTargets.ts ghép theo mã trong bộ 20 ca đánh giá. Tính phát 
 ## Mốc 2 · Gỡ quyền người duyệt
 
 Khi xây dựng memberAccess, máy chủ gắn cùng trạng thái SOP và pilot vào dữ liệu đối chiếu của mọi người duyệt. Tính cả phiếu lưu trữ, số ca từng trạng thái, khóa nhãn, mở và dừng lô, hạn yêu cầu mở khóa. Với chính sách tổ chức, đối chiếu thêm tập người được chỉ định theo thứ tự chuẩn bằng HMAC riêng cho mục đích này. Không gửi danh sách chỉ định, mã trung gian, phiếu cá nhân hoặc mã ca trong reviewImpact. Không cần thay lược đồ. Tổng số toàn nhóm vẫn có thể cho phép suy luận ở nhóm rất nhỏ.
+
+## Mốc 2 · Khôi phục trên nhiều thiết bị
+
+Phiên bản mã khôi phục gắn với tài khoản, hạn dùng, giá trị băm lưu trên máy chủ và lần thiết lập xác thực hai bước đang chờ. Phiên bản thay đổi ngay cả khi hai mã có cùng hạn. Kiểm tra trong giao dịch thay hoặc thu hồi mã. Khi từ chối vì dữ liệu cũ, giao dịch hoàn tác cả việc dùng mã xác thực một lần. Trình duyệt đọc lại trạng thái, không tự phát lại thao tác. Đồng hồ máy chủ quyết định hiệu lực. Không cần đổi lược đồ.

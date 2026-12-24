@@ -57,6 +57,8 @@ test('Two-step sign-in, replay prevention and one-use backup on separate browser
       currentPassword: password,
     })
     expect(typeof recoveryCode).toBe('string')
+    // A device clock ahead of both deadlines must still allow enrollment.
+    await page.clock.setFixedTime(new Date(Date.now() + 35 * 86_400_000))
     await page.goto(origin + '/#workspace')
     await button(page, 'Account').click()
     await input(page, 'Password for two-step verification').fill(password)

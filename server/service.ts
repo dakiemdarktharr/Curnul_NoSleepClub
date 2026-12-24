@@ -34,10 +34,11 @@ import {
   verifyTotp,
 } from "./mfa.js";
 import {
+  checkRecoveryRevision,
   consumeRecovery,
   usesActiveCode,
   issueRecovery,
-  recoveryExpiry,
+  recoveryState,
   revokeRecovery,
 } from "./accountRecovery.js";
 import { sessions, revokeSession } from "./sessions.js";
@@ -274,19 +275,19 @@ function view(
   const visible = snapshot(db, actor);
   projectAppeals(db, actor, visible.items);
   const feedSync = latestFeedSync(db, actor);
-  const recoveryExpires = recoveryExpiry(db, actor.id);
+  const federated = !admin && isFederated(db, actor.id);
   const data: WorkspaceData = {
     sessionTag: hash("tag:" + sid).slice(0, 24),
     sessions: sessions(db, actor.id, hash(sid)),
     ...pilotView(db, actor, code),
     ...(roster
       ? { ...roster, storage: storageUsage(db) }
-      : isFederated(db, actor.id)
+      : federated
         ? { federated: true }
         : {}),
     ...(feedSync ? { feedSync } : {}),
     ...totpState(db, actor.id, hash("totp-session:" + sid)),
-    ...(recoveryExpires === undefined ? {} : { recoveryExpires }),
+    ...(!federated && recoveryState(db, actor.id)),
     ...(admin
       ? {
           activeInviteCount: Number(
@@ -759,6 +760,7 @@ export async function execute(
         fail("FORBIDDEN");
       if (a === "revokeRecovery") {
         if (totpState(db, user.id).totpEnabled) fail("INVALID_STATE");
+        checkRecoveryRevision(db, user.id, input.expectedRecovery);
         clearPending(db, user.id);
         revokeRecovery(db, user.id);
         log(db, user.name, a, "");
@@ -826,6 +828,7 @@ export async function execute(
           };
         }
         if (a === "issueRecovery") {
+          checkRecoveryRevision(db, user.id, input.expectedRecovery);
           clearPending(db, user.id);
           const recoveryCode = issueRecovery(db, user.id);
           db.prepare(

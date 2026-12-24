@@ -225,3 +225,7 @@ Trong Nhập dữ liệu mẫu, lấy bản 3 rồi bản 2. Mở Phiên bản l
 ## Mốc 2 · Gỡ quyền người duyệt
 
 Mở Thành viên bằng tài khoản chủ nhóm. Khi có việc đang xử lý, xem tổng của toàn nhóm. Nếu hệ thống báo tình trạng đã đổi, đọc lại số liệu rồi xác nhận lại đúng người. Gỡ người trong danh sách mở khóa sẽ hủy yêu cầu đang chờ. Khi hết người đủ quyền, chỉ định người thay thế rồi gửi yêu cầu mới. Thăng lại người đã bị loại không khôi phục quyền mở khóa trong cùng đợt.
+
+## Mốc 2 · Khôi phục trên nhiều thiết bị
+
+Khi thấy cảnh báo cài đặt khôi phục thay đổi, kiểm tra trạng thái mới trong Tài khoản. Nếu chính bạn vừa bắt đầu thiết lập xác thực hai bước ở thiết bị khác, hoàn tất trước khi thay mã. Nếu không nhận ra thay đổi, kiểm tra và đăng xuất các phiên lạ. Không ghi mã khôi phục, mã xác thực hoặc khóa thiết lập vào nhật ký.

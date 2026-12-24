@@ -96,6 +96,7 @@ export function LoginFactor({ vi }: { vi: boolean }) {
 }
 
 type Props = {
+  clockOffset: number;
   vi: boolean;
   busy: boolean;
   data: WorkspaceData;
@@ -104,7 +105,15 @@ type Props = {
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
 };
 
-export function TwoStep({ vi, busy, data, secret, hide, send }: Props) {
+export function TwoStep({
+  vi,
+  busy,
+  data,
+  secret,
+  hide,
+  send,
+  clockOffset,
+}: Props) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const {
     totpEnabled: enabled,
@@ -117,7 +126,8 @@ export function TwoStep({ vi, busy, data, secret, hide, send }: Props) {
     recoveryExpires ?? 0,
   );
   const [invalid, setInvalid] = useState(false);
-  const [now, setNow] = useState(Date.now);
+  const [deviceNow, setNow] = useState(Date.now);
+  const now = deviceNow + clockOffset;
   const active = !!recoveryExpires && recoveryExpires > now;
   useEffect(() => {
     if (!pendingUntil) return;
@@ -126,18 +136,16 @@ export function TwoStep({ vi, busy, data, secret, hide, send }: Props) {
         hide();
         setNow(Date.now());
       },
-      Math.max(0, pendingUntil - Date.now() + 50),
+      Math.max(0, pendingUntil - (Date.now() + clockOffset) + 50),
     );
     return () => window.clearTimeout(timer);
-  }, [pendingUntil, hide]);
+  }, [pendingUntil, hide, clockOffset]);
   useEffect(() => {
-    if (!recoveryExpires || recoveryExpires <= Date.now()) {
-      setNow(Date.now());
-      return;
-    }
+    setNow(Date.now());
+    if (!recoveryExpires || recoveryExpires <= Date.now() + clockOffset) return;
     const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
-  }, [recoveryExpires]);
+  }, [recoveryExpires, clockOffset]);
   const pending = !enabled && pendingUntil > now;
   const verifying = pending && !replacing;
   const action = enabled

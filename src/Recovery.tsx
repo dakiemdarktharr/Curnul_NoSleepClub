@@ -16,19 +16,26 @@ export function RecoverySettings({
   busy,
   send,
   expires,
+  revision,
   code,
   hide,
   totpEnabled,
 }: Props & {
   totpEnabled: boolean;
   expires?: number;
+  revision?: string;
   code: string;
   hide: () => void;
 }) {
   const t = (en: string, vn: string) => (vi ? vn : en);
   const [invalid, setInvalid] = useState(false);
-  const active =
-    expires && expires > Date.now() ? new Date(expires) : undefined;
+  // The device clock can be ahead. Always confirm a server-reported code.
+  const active = expires ? new Date(expires) : undefined;
+  const expected = { expectedRecovery: revision };
+  const cancelsSetup = t(
+    "Any unfinished two-step setup will be cancelled.",
+    "Thiết lập xác thực hai bước chưa hoàn tất sẽ bị hủy.",
+  );
   function generate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
@@ -42,12 +49,13 @@ export function RecoverySettings({
         t(
           "Replace your current recovery code? It will stop working immediately.",
           "Thay mã khôi phục hiện tại? Mã cũ sẽ hết hiệu lực ngay.",
-        ),
+        ) + (totpEnabled ? "" : "\n" + cancelsSetup),
       )
     )
       return;
     form.reset();
     void send("issueRecovery", {
+      ...expected,
       currentPassword,
       ...(totpEnabled ? { otp: values.get("otp") } : {}),
     });
@@ -149,10 +157,12 @@ export function RecoverySettings({
                 t(
                   "Revoke the recovery code? You will need to generate a new one to recover your account.",
                   "Thu hồi mã khôi phục? Bạn sẽ cần tạo mã mới để khôi phục tài khoản.",
-                ),
+                ) +
+                  "\n" +
+                  cancelsSetup,
               )
             )
-              void send("revokeRecovery", {});
+              void send("revokeRecovery", expected);
           }}
         >
           {t("Revoke recovery code", "Thu hồi mã khôi phục")}

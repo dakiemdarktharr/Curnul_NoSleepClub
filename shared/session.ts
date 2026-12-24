@@ -126,6 +126,7 @@ export interface WorkspaceData extends WorkSnapshot {
   totpEnabled: boolean;
   totpAvailable: boolean;
   recoveryExpires?: number;
+  recoveryRevision?: string;
   activeInviteCount?: number;
   sessions: { id: string; current: boolean; expires: number }[];
   assignedSlots?: { item: string; start: number }[];

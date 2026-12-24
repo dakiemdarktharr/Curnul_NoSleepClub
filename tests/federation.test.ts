@@ -265,6 +265,9 @@ it("blocks local credential paths even if an old password and recovery code are 
     },
     dir,
   );
+  const federated = await active(sid);
+  expect(federated).not.toHaveProperty("recoveryExpires");
+  expect(federated).not.toHaveProperty("recoveryRevision");
   const identity = { code: workspace, name: w.actor.name };
   const local = await execute(
     { action: "login", ...identity, password },

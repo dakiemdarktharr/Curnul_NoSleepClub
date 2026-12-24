@@ -124,3 +124,115 @@ test('Recovery codes are shown once and reset only the intended account', async 
     await remote.close()
   }
 })
+
+test('A stale device cannot replace or revoke a newer code, even with clock skew', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(60000)
+  // Keep the existing password-reset suite within its own burst budget.
+  const origin = 'http://127.0.0.1:43175'
+  const remote = await browser.newPage({
+    locale: 'en-US',
+    viewport: { width: 320, height: 812 },
+  })
+  const password = randomUUID()
+  const name = 'Synthetic device pair'
+  const call = async (p: Page, data: object) => {
+    const r = await p.request.post(origin + '/api/workspace', {
+      headers: { Origin: origin },
+      data,
+      maxRedirects: 0,
+    })
+    expect(r.status()).toBe(200)
+    return r.json()
+  }
+  try {
+    const { workspace: first } = await call(page, {
+      action: 'register',
+      name,
+      password,
+      organization: 'Demo revision',
+    })
+    const { workspace: other } = await call(remote, {
+      action: 'login',
+      name,
+      password,
+      code: first.code,
+    })
+    const read = async () => (await call(page, { action: 'state' })).workspace
+    const rotate = async () => {
+      const { recoveryRevision: expectedRecovery } = await read()
+      const { workspace: w } = await call(page, {
+        action: 'issueRecovery',
+        actorId: first.actor.id,
+        sessionTag: first.sessionTag,
+        currentPassword: password,
+        expectedRecovery,
+      })
+      return w.recoveryRevision
+    }
+    await rotate()
+    await remote.clock.setFixedTime(new Date(Date.now() + 35 * 86400000))
+    await remote.goto(origin + '/#workspace')
+    const button = (name: string) =>
+      remote.getByRole('button', { name, exact: true })
+    await button('Account').click()
+    const revoke = button('Revoke recovery code')
+    await expect(revoke).toBeVisible()
+    const generate = button('Generate recovery code')
+    const field = remote.getByLabel('Password for recovery code', {
+      exact: true,
+    })
+    const changed = remote.getByText(/Recovery settings changed/)
+    let writes = 0
+    remote.on('request', (r) => {
+      if (
+        r.url().endsWith('/api/workspace') &&
+        ['issueRecovery', 'revokeRecovery'].includes(r.postDataJSON()?.action)
+      )
+        writes++
+    })
+    for (const action of ['issueRecovery', 'revokeRecovery']) {
+      const current = await rotate()
+      if (action === 'issueRecovery') await field.fill(password)
+      const response = remote.waitForResponse(
+        (r) =>
+          r.url().endsWith('/api/workspace') &&
+          r.request().postDataJSON()?.action === action,
+      )
+      let confirmation = ''
+      remote.once('dialog', async (d) => {
+        confirmation = d.message()
+        await d.accept()
+      })
+      await (action === 'issueRecovery' ? generate : revoke).click()
+      const stale = await response
+      expect(stale.status()).toBe(409)
+      expect((await stale.json()).error).toBe('STALE_VERSION')
+      expect(confirmation).toContain('unfinished two-step setup')
+      await expect(changed).toBeVisible()
+      await expect(field).toHaveValue('')
+      await expect(remote.locator('.ws-recovery-secret')).toHaveCount(0)
+      expect((await read()).recoveryRevision === current).toBe(true)
+    }
+    expect(writes).toBe(2)
+    remote.once('dialog', (d) => d.accept())
+    await revoke.click()
+    await expect(revoke).toHaveCount(0)
+    expect((await read()).recoveryRevision).toBeUndefined()
+    expect(writes).toBe(3)
+    await call(remote, {
+      action: 'logout',
+      actorId: other.actor.id,
+      sessionTag: other.sessionTag,
+    })
+    await call(page, {
+      action: 'logout',
+      actorId: first.actor.id,
+      sessionTag: first.sessionTag,
+    })
+  } finally {
+    await remote.close()
+  }
+})

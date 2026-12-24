@@ -18,15 +18,68 @@ function digest(code: string) {
     .digest("hex");
 }
 
-export function recoveryExpiry(
+function activeRecovery(db: DatabaseSync, uid: string, now: number) {
+  if (!initialized(db)) return;
+  return db
+    .prepare(
+      "SELECT expiry,digest FROM account_recovery WHERE uid=? AND expiry>?",
+    )
+    .get(uid, now);
+}
+
+export function recoveryState(db: DatabaseSync, uid: string) {
+  const now = Date.now();
+  const row = activeRecovery(db, uid, now);
+  if (!row) return;
+  // Both code actions cancel pending enrollment across sessions. Bind the
+  // sealed generation, never the session or a changing active OTP counter.
+  const pending = db
+    .prepare(
+      "SELECT 1 FROM sqlite_schema WHERE type='table' AND name='account_totp'",
+    )
+    .get()
+    ? db
+        .prepare(
+          "SELECT sealed FROM account_totp WHERE uid=? AND active=0 AND expires>?",
+        )
+        .get(uid, now)
+    : undefined;
+  // Two codes can have the same expiry. Bind the revision to the stored
+  // verifier without sending either the verifier or the code to the browser.
+  const recoveryExpires = Number(row.expiry);
+  const recoveryRevision = createHash("sha256")
+    .update(
+      JSON.stringify([
+        "curnul:recovery-revision:v1",
+        uid,
+        recoveryExpires,
+        row.digest,
+        pending?.sealed ?? null,
+      ]),
+    )
+    .digest("hex");
+  return { recoveryExpires, recoveryRevision };
+}
+
+export function recoveryExpiry(db: DatabaseSync, uid: string) {
+  const row = activeRecovery(db, uid, Date.now());
+  return row ? Number(row.expiry) : undefined;
+}
+
+// Check after authentication, within the same transaction as any OTP use.
+// Internal invalidation on password or role changes remains unconditional.
+export function checkRecoveryRevision(
   db: DatabaseSync,
   uid: string,
-): number | undefined {
-  if (!initialized(db)) return;
-  const row = db
-    .prepare("SELECT expiry FROM account_recovery WHERE uid=? AND expiry>?")
-    .get(uid, Date.now());
-  return row ? Number(row.expiry) : undefined;
+  expected: unknown,
+) {
+  if (
+    expected !== undefined &&
+    (typeof expected !== "string" || !/^[a-f0-9]{64}$/.test(expected))
+  )
+    throw Error("INVALID_INPUT");
+  if (expected !== recoveryState(db, uid)?.recoveryRevision)
+    throw Error("STALE_VERSION");
 }
 
 export function issueRecovery(db: DatabaseSync, uid: string) {

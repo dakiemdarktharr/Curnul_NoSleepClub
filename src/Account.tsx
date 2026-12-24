@@ -6,6 +6,7 @@ import "./account.css";
 
 type Props = {
   vi: boolean;
+  clockOffset: number;
   data: WorkspaceData;
   busy: boolean;
   send: (action: string, fields: Record<string, unknown>) => Promise<boolean>;
@@ -15,6 +16,7 @@ type Props = {
 };
 
 export default function Account({
+  clockOffset,
   vi,
   data,
   busy,
@@ -204,6 +206,8 @@ export default function Account({
       ) : (
         <>
           <RecoverySettings
+            key={data.recoveryRevision ?? "empty"}
+            revision={data.recoveryRevision}
             totpEnabled={data.totpEnabled}
             vi={vi}
             expires={data.recoveryExpires}
@@ -213,6 +217,7 @@ export default function Account({
             hide={hideRecovery}
           />
           <TwoStep
+            clockOffset={clockOffset}
             key={data.totpPendingUntil ?? 0}
             vi={vi}
             busy={busy}
