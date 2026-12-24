@@ -92,7 +92,7 @@
 }
 .cc-chart > div {
   display: grid;
-  grid-template-columns: 110px minmax(0, 1fr);
+  grid-template-columns: 110px minmax(0, 1fr) 20ch;
   gap: 8px;
   align-items: center;
 }
@@ -100,11 +100,12 @@
 .cc-chart i {
   border-radius: 12px;
   background: #eae5df;
-  height: 16px;
+  height: 24px;
   display: block;
 }
 .cc-chart i {
   background: #ff743e;
+  overflow: hidden;
 }
 .cc-chart > div:last-child i {
   background: #b6a4ff;
@@ -119,13 +120,14 @@
   gap: 8px;
   padding: 14px;
   border-radius: 14px;
-  background: #f6eada;
+  background: #ff8047;
+  min-height: 134px;
 }
 .cc-summary div:nth-child(2) {
-  background: #e2dbff;
+  background: #b6a4ff;
 }
 .cc-summary div:last-child {
-  background: #ffb68e;
+  background: #daf2bc;
 }
 .cc-summary dt {
   font-size: 13px;
@@ -133,7 +135,7 @@
 }
 .cc-summary dd {
   margin: 0;
-  font-size: clamp(20px, 2.5vw, 26px);
+  font-size: clamp(28px, 4.1vw, 54px);
   letter-spacing: -0.04em;
   font-weight: 480;
   overflow-wrap: anywhere;
@@ -166,8 +168,66 @@
   }
   .cc-summary dd {
     text-align: right;
+    font-size: 24px;
   }
   .cc-results td {
     font-size: 12px;
+  }
+}
+
+.cc-chart i {
+  position: relative;
+}
+.cc-chart i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    120deg,
+    transparent 0 4px,
+    #16151780 4px 6px
+  );
+}
+.cc-chart i span {
+  display: block;
+  position: relative;
+  height: 100%;
+  background: inherit;
+}
+.cc-chart b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.cc-help {
+  font-size: 14px;
+}
+.cc-help summary {
+  cursor: pointer;
+  width: fit-content;
+  font-weight: 550;
+}
+.cc-help p {
+  margin-top: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cc-chart i,
+  .cc-chart i span {
+    transition: width 0.28s ease-out;
+  }
+}
+@media (max-width: 700px) {
+  .cc-summary div {
+    min-height: 64px;
+  }
+  .cc-chart > div {
+    grid-template-columns: 1fr 1fr;
+  }
+  .cc-chart b {
+    text-align: right;
+  }
+  .cc-chart > div > div {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 }

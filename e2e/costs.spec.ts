@@ -48,6 +48,14 @@ test('90-day comparison is owner-only and preserves a stale draft across sibling
       await expect(btn(p, 'Save scenario')).toBeDisabled()
       await btn(p, 'Load synthetic example').click()
     }
+    await expect(page.locator('.cc-chart b')).toHaveText(['14,970,000', '15,220,000'])
+    const fraction = await page.locator('.cc-chart i span').first().evaluate(
+      (segment) => parseFloat((segment as HTMLElement).style.width) / 100,
+    )
+    expect(fraction).toBeCloseTo(11520000 / 14970000, 4)
+    await expect(page.locator('.cc-help p').first()).toBeHidden()
+    await page.locator('.cc-help summary').click()
+    await expect(page.locator('.cc-help p').first()).toBeVisible()
     const cases = sibling.getByLabel('Cases in 90 days', { exact: true })
     await cases.fill('222')
     await btn(page, 'Save scenario').click()

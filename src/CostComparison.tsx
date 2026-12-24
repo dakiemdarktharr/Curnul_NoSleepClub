@@ -206,12 +206,82 @@ export default function CostComparison({
             {t("Load synthetic example", "Nạp ví dụ giả lập")}
           </button>
         </div>
-        <p>
-          {t(
-            "Synthetic estimates only. Leave unknown values blank. Enter 0 only for a confirmed zero.",
-            "Chỉ dùng dữ liệu giả lập. Để trống nếu chưa biết. Chỉ nhập 0 khi đã xác nhận giá trị bằng 0.",
-          )}
-        </p>
+        {!invalid && (
+          <>
+            <h3>{t("Combined tools minus Curnul", "Bộ công cụ trừ Curnul")}</h3>
+            <dl className="cc-summary" aria-live="polite">
+              <div>
+                <dt>{t("90 days · VND", "90 ngày · VND")}</dt>
+                <dd>{number(result.difference)}</dd>
+              </div>
+              <div>
+                <dt>{t("With obligations · VND", "Gồm cam kết · VND")}</dt>
+                <dd>{number(result.committedDifference)}</dd>
+              </div>
+              <div>
+                <dt>{t("Break-even hours", "Số giờ hòa vốn")}</dt>
+                <dd>{number(result.breakEvenHours)}</dd>
+              </div>
+            </dl>
+            {peak !== null && peak > 0 && (
+              <div className="cc-chart" aria-hidden="true">
+                <strong>{t("90-day total · VND", "Tổng 90 ngày · VND")}</strong>
+                <span className="cc-key">
+                  {t("Solid · Labor", "Màu đặc · Nhân công")}　
+                  {t("Striped · Fees", "Kẻ sọc · Chi phí khác")}
+                </span>
+                {sides.map((side) => (
+                  <div key={side}>
+                    <span>{names[side]}</span>
+                    <div>
+                      <i
+                        style={{
+                          width: (100 * (result[side].total ?? 0)) / peak + "%",
+                        }}
+                      >
+                        <span
+                          style={{
+                            width:
+                              (100 * (result[side].labor ?? 0)) /
+                                (result[side].total || 1) +
+                              "%",
+                          }}
+                        />
+                      </i>
+                    </div>
+                    <b>{number(result[side].total)}</b>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
+        <details className="cc-help">
+          <summary>
+            {t(
+              "Synthetic data · Calculation rules",
+              "Dữ liệu giả lập · Cách tính",
+            )}
+          </summary>
+          <p>
+            {t(
+              "Synthetic estimates only. Leave unknown values blank. Enter 0 only for a confirmed zero.",
+              "Chỉ dùng dữ liệu giả lập. Để trống nếu chưa biết. Chỉ nhập 0 khi đã xác nhận giá trị bằng 0.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Enter 90-day amounts in VND and active hours only. Exclude labor from operating costs and waiting from hours. Enter later obligations separately.",
+              "Nhập số tiền 90 ngày bằng VND và số giờ thực làm. Loại nhân công khỏi chi phí vận hành và giờ chờ khỏi giờ làm. Ghi riêng cam kết sau kỳ.",
+            )}
+          </p>
+          <p>
+            {t(
+              "Break-even hours are the hours Curnul would need to save to cover any extra nonlabor cost within 90 days. Later obligations are excluded.",
+              "Số giờ hòa vốn là số giờ Curnul cần tiết kiệm để bù chi phí tăng thêm ngoài nhân công trong 90 ngày. Phép tính này loại trừ cam kết sau kỳ.",
+            )}
+          </p>
+        </details>
         {current.example && (
           <strong role="status">
             {t("Draft based on synthetic data", "Bản nháp từ dữ liệu giả lập")}
@@ -227,12 +297,6 @@ export default function CostComparison({
             {input("hourly", hourly)}
           </label>
         </div>
-        <p>
-          {t(
-            "Enter 90-day amounts in VND and active hours only. Exclude labor from operating costs and waiting from hours. Enter later obligations separately.",
-            "Nhập số tiền 90 ngày bằng VND và số giờ thực làm. Loại nhân công khỏi chi phí vận hành và giờ chờ khỏi giờ làm. Ghi riêng cam kết sau kỳ.",
-          )}
-        </p>
         <table aria-label={t("Cost inputs", "Thông số chi phí")}>
           <thead>
             <tr>
@@ -390,44 +454,6 @@ export default function CostComparison({
               ))}
             </tbody>
           </table>
-          {peak !== null && peak > 0 && (
-            <div className="cc-chart" aria-hidden="true">
-              <strong>{t("90-day total · VND", "Tổng 90 ngày · VND")}</strong>
-              {sides.map((side) => (
-                <div key={side}>
-                  <span>{names[side]}</span>
-                  <div>
-                    <i
-                      style={{
-                        width: (100 * (result[side].total ?? 0)) / peak + "%",
-                      }}
-                    />
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          <h3>{t("Combined tools minus Curnul", "Bộ công cụ trừ Curnul")}</h3>
-          <dl className="cc-summary" aria-live="polite">
-            <div>
-              <dt>{t("90 days · VND", "90 ngày · VND")}</dt>
-              <dd>{number(result.difference)}</dd>
-            </div>
-            <div>
-              <dt>{t("With obligations · VND", "Gồm cam kết · VND")}</dt>
-              <dd>{number(result.committedDifference)}</dd>
-            </div>
-            <div>
-              <dt>{t("Break-even hours", "Số giờ hòa vốn")}</dt>
-              <dd>{number(result.breakEvenHours)}</dd>
-            </div>
-          </dl>
-          <p>
-            {t(
-              "Break-even hours are the hours Curnul would need to save to cover any extra nonlabor cost within 90 days. Later obligations are excluded.",
-              "Số giờ hòa vốn là số giờ Curnul cần tiết kiệm để bù chi phí tăng thêm ngoài nhân công trong 90 ngày. Phép tính này loại trừ cam kết sau kỳ.",
-            )}
-          </p>
         </section>
       )}
       {!!revisions.length && (
