@@ -1,5 +1,10 @@
 import { get, head, put } from "@vercel/blob";
 
+// The SDK reads this process-wide setting on each API call. A hidden PUT
+// retry after a lost success response could return 412 for our own write.
+// Configure once for online storage and recovery, never per request.
+process.env.VERCEL_BLOB_RETRIES = "0";
+
 const limit = 4 * 1024 * 1024;
 
 function workspaceKey(code: string, env: "prod" | "dev") {

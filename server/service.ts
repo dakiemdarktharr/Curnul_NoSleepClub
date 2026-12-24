@@ -436,6 +436,7 @@ async function switchWorkspace(
 
   // Finish the source write before taking the destination lock. Never
   // restore the consumed session, even if provisioning or publication fails.
+  const retry = { serverOnlySince: performance.now() };
   const { key, expiry } = await access(
     source,
     false,
@@ -462,6 +463,7 @@ async function switchWorkspace(
     },
     dir,
     true,
+    retry,
   ).catch((error) => {
     if (error instanceof Error && error.message === "INVALID_LOGIN")
       return fail("UNAUTHORIZED");
@@ -493,6 +495,7 @@ async function switchWorkspace(
     },
     dir,
     () => (existing ? "session" : false),
+    retry,
   ).catch(() => fail("FORBIDDEN"));
 }
 

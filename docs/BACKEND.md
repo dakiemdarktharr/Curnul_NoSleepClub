@@ -554,3 +554,9 @@ Khi có nhiều nhóm, GET /api/organization/status trả thêm requiresWorkspac
 ## Chuyển nhóm trong phiên OIDC
 
 POST /api/workspace nhận action switchWorkspace, actorId và sessionTag của phiên hiện tại cùng workspace là mã nhóm đích. Máy chủ kiểm tra danh tính thuộc cả hai danh sách, đối chiếu phiên và thu hồi phiên nguồn trước khi mở kho đích. Phiên mới không kéo dài thời hạn ban đầu. Chủ nhóm vẫn cấp quyền tại từng nhóm. Hai kho ghi độc lập nên lỗi sau bước thu hồi có thể buộc người dùng đăng nhập lại. Kiểm tra phiên hiện tại trước khi thao tác tiếp. Không tự gửi lại yêu cầu.
+
+Khi Blob xác nhận ETag đã thay đổi và từ chối ghi, máy chủ chỉ thử lại bước bị từ chối, tối đa ba lần sau lượt đầu. Mỗi lần mở lại kho tương ứng và kiểm tra phiên hoặc quyền đích trên bản mới. Hai bước dùng chung ngân sách 24 giây kể cả chờ hàng đợi. Sau 21 giây máy chủ ngừng lên lịch thử lại. Đây là ngân sách xử lý, không bảo đảm thời gian phản hồi mạng.
+
+Nếu mất phản hồi sau khi Blob nhận bản ghi, kết quả có thể đã có hiệu lực. Không tự gửi lại lệnh. Phiên nguồn có thể đã bị thu hồi và phiên đích có thể tồn tại mà trình duyệt chưa nhận cookie. Khi đăng nhập lại, kiểm tra danh sách phiên và thu hồi phiên không cần giữ.
+
+Máy chủ đặt VERCEL_BLOB_RETRIES=0 một lần khi nạp server/drBlob.ts. Chính sách áp dụng cho toàn bộ SDK Blob trong tiến trình, gồm cả đọc và phục hồi. Lỗi mạng thoáng qua có thể trả về sớm hơn. Nếu SDK tự lặp PUT đã thành công nhưng mất phản hồi, chính lần ghi trước có thể làm ETag cũ nhận HTTP 412 và khiến ứng dụng chạy lại giao dịch. Khi nâng SDK, chạy lại tests/blobTransport.test.ts để đảm bảo một lần gửi cho tình huống này.

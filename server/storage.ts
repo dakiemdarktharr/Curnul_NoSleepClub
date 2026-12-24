@@ -45,20 +45,24 @@ export async function access<T>(
   task: Operation<T>,
   localDir?: string,
   reserveAccess: Budget | ((result: T) => Budget) = false,
-  replaySafe = false,
+  replaySafe: boolean | { serverOnlySince: number } = false,
 ): Promise<T> {
   if (!/^[a-f0-9]{20}$/.test(code)) throw Error("INVALID_LOGIN");
   const namespace =
     process.env.VERCEL && !localDir
       ? "remote:" + (process.env.VERCEL_ENV === "production" ? "prod" : "dev")
       : "local:" + resolve(localDir || join(homedir(), ".curnul-local"));
-  const start = performance.now();
+  // A multi-workspace operation may retry one rejected step internally.
+  // Share its clock across queues and never advertise a whole-request replay.
+  const start =
+    typeof replaySafe === "object" ? replaySafe.serverOnlySince : performance.now();
+  const deadline = start + 24000;
   return withWorkspaceQueue(
     namespace + ":" + code,
     async () => {
       // Only retry a rejected conditional write or discarded read. Reopen from scratch and run the
       // entire transaction including session and role checks against fresh state.
-      const remaining = Math.floor(24000 - (performance.now() - start));
+      const remaining = Math.floor(deadline - performance.now());
       if (remaining <= 0) throw Error("CONFLICT");
       const signal = AbortSignal.timeout(remaining);
       for (let attempt = 0; ; attempt++) {
@@ -82,7 +86,7 @@ export async function access<T>(
             attempt >= 3 ||
             performance.now() - start > 21000
           ) {
-            if (!discardedRead && replaySafe && !create)
+            if (!discardedRead && replaySafe === true && !create)
               throw new RejectedWrite();
             throw Error("CONFLICT");
           }
@@ -99,6 +103,7 @@ export async function access<T>(
       if (telemetry.hasSubscribers)
         telemetry.publish({ type: "queue", depth, waitMs });
     },
+    deadline,
   );
 }
 async function once<T>(

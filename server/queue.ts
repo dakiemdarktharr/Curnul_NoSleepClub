@@ -59,6 +59,7 @@ export async function withWorkspaceQueue<T>(
   workspace: string,
   operation: () => Promise<T>,
   observe?: (depth: number, waitMs: number) => void,
+  deadline = Infinity,
 ): Promise<T> {
   const queue = queues.get(workspace) ?? {
     workspace,
@@ -68,6 +69,8 @@ export async function withWorkspaceQueue<T>(
   const depth = Number(queue.running) + queue.waiting.size
   if (depth >= maxPerWorkspace || total >= maxTotal) throw Error('CONFLICT')
   const start = performance.now()
+  const waitLimit = Math.min(maxWaitMs, deadline - start)
+  if (waitLimit <= 0) throw Error('CONFLICT')
   queues.set(workspace, queue)
   total++
   if (!depth && active < maxActive) {
@@ -78,8 +81,8 @@ export async function withWorkspaceQueue<T>(
       const entry: Waiter = {
         admit,
         reject,
-        deadline: start + maxWaitMs,
-        timer: setTimeout(() => expire(queue, entry), maxWaitMs),
+        deadline: start + waitLimit,
+        timer: setTimeout(() => expire(queue, entry), waitLimit),
       }
       queue.waiting.add(entry)
       if (!queue.running) ready.add(queue)
@@ -87,7 +90,7 @@ export async function withWorkspaceQueue<T>(
   }
   try {
     const waitMs = performance.now() - start
-    if (waitMs >= maxWaitMs) throw Error('CONFLICT')
+    if (waitMs >= waitLimit) throw Error('CONFLICT')
     // Depth counts earlier requests for this workspace at arrival, including
     // its current writer. Telemetry must never change a storage result.
     if (observe) {

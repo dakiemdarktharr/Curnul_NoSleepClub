@@ -76,3 +76,29 @@ Khi gộp, phải kiểm tra lại đầu ra chung. Bảng giả định đầu 
 [VERYFY Pricing](https://www.veryfy.io/pricing) niêm yết Workforce Intelligence tối thiểu 50 người, lần lượt £4, £3 và £2 mỗi người mỗi tháng khi không cam kết, cam kết 6 tháng và 12 tháng. Với 100 người cam kết năm, phần này là £200/tháng, đã bao gồm nếu mua Full View. API và webhook cần báo giá. Đừng lấy giá tháng có cam kết năm làm chi phí hủy sau 90 ngày. Ghi riêng chi phí sử dụng 90 ngày và nghĩa vụ còn lại, cộng cấu hình, vận hành, sửa sai và bảo trì. Theo J07–J08, đảo thứ tự thử giữa nhóm, báo trung vị và phân vị 90 từ lúc tiếp nhận đến duyệt xong, lỗi nghiêm trọng, khiếu nại và tỷ lệ tự nguyện nhận chứng nhận theo vai trò.
 
 Đợt rà soát ngày 24/12/2026 dùng trang tiếng Anh công khai của nhà cung cấp và tiêu chí tiếng Việt của ban tổ chức, không giới hạn năm phát hành. Tìm theo nhóm xác minh công việc, lập lịch khi vắng người, hạn mức duyệt, phụ thuộc, quản lý phiên bản và kiểm thử luật. Chọn nguồn mô tả trực tiếp từng thao tác, loại bài tổng hợp và số liệu hiệu quả không có đối chứng. Tài liệu kỹ thuật cho biết hành vi được mô tả ở phiên bản nêu trên trang. Trang bán hàng chỉ cho biết cam kết của hãng. Nhiều trang cùng hãng là một nguồn. Chưa khảo sát toàn bộ thị trường hoặc triển khai trên dữ liệu ngân hàng.
+
+## Kỳ thi và bằng chứng vòng 2
+
+[Age of AInicorns](https://vnptai.io/age-of-ainicorns) ghi lịch Dreamer tháng 12/2025. [Sovereign Intelligence, NOW!](https://vnptai.io/sovereign-intelligence-now#section-criterias) là nguồn 2026 mà proposal v5 dẫn cho Dreamer 01 BFSI. Ngưỡng 30% ở trên thuộc mục 3.2 vòng ý tưởng của nguồn 2026. Chưa có xác nhận đội đã vào vòng nào. Không dùng lịch hoặc cách tính điểm của hai kỳ thay thế cho nhau.
+
+| Nhóm tiêu chí vòng 2 năm 2026 | Điểm tối đa | Bằng chứng cần trình |
+| --- | ---: | --- |
+| Ứng dụng AI | 25 | Lần chạy VNPT được phép, so với luật trên cùng ca, chứng minh cơ chế dừng và chuyển người kiểm tra. Mock chỉ chứng minh đường xử lý. |
+| Chức năng và trải nghiệm | 30 | Thao tác từ thay đổi SOP đến duyệt, thử mất phản hồi, đổi người và kiểm lại sau đăng nhập. Tách phần mô phỏng khỏi dữ liệu đã lưu. |
+| Triển khai | 20 | Đo P90 và chi phí trên hạ tầng được cấp, phục hồi, thu hồi quyền và thử liên nhóm. |
+| Thị trường và kinh doanh | 25 | Xác định người mua, so chi phí 90 ngày, kiểm chứng kênh tiếp cận và ý định trả tiền. |
+
+### Đối chiếu mã nguồn cho sáu bài thử
+
+Chạy `npx vitest run tests/engine.test.ts` trên dữ liệu giả. Các kiểm tra sau chỉ chứng minh từng phần của Curnul. Chúng chưa đo mức tương đương của VERYFY.
+
+| Bài | Bằng chứng trong [bộ kiểm thử](../tests/engine.test.ts) | Giới hạn cần ghi khi chấm |
+| --- | --- | --- |
+| A | T4 dẫn §4 hai phiên bản và kiểm tra ba mức tiền sát ngưỡng | Đo riêng OCR và trường hợp thiếu ngữ cảnh. |
+| B | T5 đảo và lặp tám sự kiện, kiểm tra bốn vai trò và mã trùng khác đơn vị | Cần kiểm tra dữ liệu thiếu mã từ hai hệ thống độc lập. |
+| C | T6 mở lại phụ thuộc khi khôi phục nội dung và kiểm tra phiên bản quyền | Thử kèm liên kết chia sẻ đã phát hành. |
+| D | T9 chỉ cho Hà nhận OPS-44, tăng một đồng thì không ai đủ quyền | Khóa trước thành phần nhóm vì mẫu còn có người vắng. |
+| E | T10 truy OPS-43 → OPS-42 → OPS-41, kiểm tra sau từng bước | Chạy thêm đúng đồ thị A–E đã đăng ký. |
+| F | T9–11 kiểm tra vắng người và thiếu một suất khi hai bước cùng giờ | Chứng minh dự báo hoạt động độc lập với phiếu hiện tại. |
+
+[VERYFY Pricing](https://www.veryfy.io/pricing) còn nêu chương trình thử ba tháng miễn phí có xét duyệt. Với 100 người, so riêng trường hợp được nhận (£0 phí gói trong kỳ thử), thuê không cam kết (£1.200 cho ba tháng) và cam kết năm (£600 cho ba tháng đầu, £1.800 còn lại). Chưa gồm tích hợp và công vận hành. So với mức miễn phí giúp kiểm tra liệu lợi ích xử lý SOP có đủ để khách hàng đổi công cụ.

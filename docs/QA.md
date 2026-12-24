@@ -484,3 +484,13 @@ tests/orgScopes.test.ts kiểm tra giới hạn cấu hình, vai trò, phiên, n
 ## Chuyển nhóm trong phiên OIDC
 
 tests/orgScopes.test.ts kiểm tra thời hạn, cạnh tranh khi dùng cùng một phiên, tài khoản bị gỡ và quyền mới khi quay lại. e2e/organization.spec.ts mở hai thẻ, hủy rồi xác nhận chuyển nhóm, kiểm tra bản nháp, thử mã chưa cấp và làm hỏng nội dung phản hồi sau khi nhận cookie. Kiểm tra chỉ gửi một lần, không gọi lại nhà cung cấp và cả hai thẻ đọc đúng nhóm. Giữ lại phản hồi thành công cho đến khi thẻ thứ hai dùng phiên đã thu hồi. Khi trả cookie, cả hai thẻ phải thấy nhóm đích. Khi mất cả cookie, cả hai thẻ phải về đăng nhập. tests/transport.test.ts kiểm tra máy chủ giữ lại dữ liệu và cookie khi thời hạn còn dưới một giây.
+
+Chạy `npx vitest run tests/switchStorage.test.ts tests/queue.test.ts`. Blob giả lập từ chối ghi theo ETag, đổi quyền, gỡ tài khoản hoặc thu hồi phiên giữa hai lần đọc. Kiểm tra đúng một lần ra và vào khi thành công, phiên khác nguyên vẹn nếu quyền không đổi, không trả thông tin nguồn trong kết quả đích. Mỗi kho thử tối đa bốn lần. Mất phản hồi trước hoặc sau ghi không được tự gửi lại. Sau khi chờ 10 giây và xử lý nguồn 13 giây, kho đích chỉ còn một giây. Kiểm tra cả thời hạn khi đang xếp hàng và khi hàng trống.
+
+Trên d41c85a, cùng hai tệp kiểm thử cho 7 ca lỗi và 13 ca đạt. Bài thử tải riêng trên d41c85a dùng CURNUL_GROUPS=10, CURNUL_WRITERS=6, CURNUL_ROUNDS=3 với npm run load:processes. Mỗi chế độ cache giữ đủ 180 bản ghi sau 540 yêu cầu. P90 tắt/bật là 391,31/489,90 ms. Chromium chạy organization.spec.ts 10 lần liên tiếp với một worker và không retry, cả 10 đạt. Các số này chỉ áp dụng cho môi trường giả lập.
+
+Chạy thêm `npx vitest run tests/blobTransport.test.ts` với SDK đã khóa trong package-lock và fetch giả. Trên bản cũ, mất phản hồi sau ghi dẫn tới ba PUT theo các ETag v1, v1, v2. Yêu cầu mới là một PUT, một lần tăng và báo lỗi chưa xác định kết quả. Khi kho thực sự từ chối lượt đầu bằng HTTP 412, cần hai PUT dùng v1 rồi v2 và chỉ tăng một lần.
+
+Lần hồi quy đầu báo CONFLICT khi dựng lịch sử đánh giá để thử khôi phục (tests/dr.test.ts). Máy chủ phát hiện thời điểm gửi sớm hơn mốc đã lưu. Ca dựng lịch sử dùng đồng hồ tăng dần riêng, khôi phục sau kiểm thử. Giữ hai ca từ chối đồng hồ chạy lùi trong tests/trials.test.ts.
+
+Bản sửa ngày 24/12 đạt 778 kiểm thử, build, 50 ca Chromium và load:processes mặc định ở hai chế độ cache. Kiểm toán độc lập chạy lại 97 ca trong 9 tệp, build, một ca OIDC Chromium và mô phỏng mất phản hồi qua SDK. Chưa chạy trên kho Blob thật.

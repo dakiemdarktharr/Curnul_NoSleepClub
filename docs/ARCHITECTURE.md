@@ -311,3 +311,5 @@ Một nhà cung cấp OIDC có thể phục vụ nhiều nhóm. Cookie đăng nh
 ## Chuyển nhóm trong phiên OIDC
 
 Giao diện chỉ nhận cờ canSwitchWorkspace khi cấu hình có nhóm khác cho cùng danh tính OIDC. Không gửi danh sách nhóm đích. Nhật ký hai bên ghi thao tác ra hoặc vào, không kèm mã nhóm bên kia. Khi chuyển phiên, các thẻ cùng trình duyệt nhận tín hiệu và đọc lại quyền từ máy chủ. Yêu cầu cũ vẫn chịu kiểm tra ràng buộc phiên.
+
+Hai lần ghi dùng chung đồng hồ đơn điệu. Mỗi hàng đợi chờ tối đa 12 giây và không vượt phần còn lại trong 24 giây. Khi Blob từ chối vì phiên bản thay đổi, máy chủ mở lại đúng kho bị từ chối. Lỗi ở đích không chạy lại bước thu hồi nguồn. Không phát tín hiệu cho trình duyệt gửi lại toàn bộ yêu cầu. Hai kho vẫn có thể ở trạng thái đã ra khỏi nhóm cũ nhưng chưa vào nhóm mới.

@@ -196,3 +196,30 @@ it('drops a workspace waiting only on global capacity without running it late', 
   expect(await run('global-wait', late)).toBe(true)
   expect(vi.getTimerCount()).toBe(0)
 })
+
+it('bounds queue admission by the remaining request budget, including immediate starts', async () => {
+  vi.useFakeTimers()
+  const { wait, release } = gate()
+  const first = run('short', () => wait)
+  const work = vi.fn(async () => true)
+  const deadline = performance.now() + 400
+  const stale = expect(run('short', work, undefined, deadline)).rejects.toThrow(
+    'CONFLICT',
+  )
+  vi.advanceTimersByTime(399)
+  expect(vi.getTimerCount()).toBe(1)
+  vi.advanceTimersByTime(1)
+  try {
+    expect(vi.getTimerCount()).toBe(0)
+    await stale
+    await expect(run('idle', work, undefined, deadline)).rejects.toThrow(
+      'CONFLICT',
+    )
+    expect(work).not.toHaveBeenCalled()
+  } finally {
+    release()
+    await first
+    await stale
+  }
+  expect(await run('short', work)).toBe(true)
+})

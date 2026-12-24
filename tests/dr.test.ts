@@ -921,6 +921,9 @@ it.each([
     const destination = 'd'.repeat(20)
     writeFileSync(file(destination), readFileSync(file()), { flag: 'wx' })
     const db = new DatabaseSync(file(destination))
+    // Build an ordered history even if the host clock steps backwards.
+    let now = Date.now()
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => ++now)
     try {
       const admin = owner.w.actor
       const people = ['labeler', 'first', 'second', 'third'].map((id) => {
@@ -990,6 +993,7 @@ it.each([
         db.prepare("SELECT 1 FROM auth_log WHERE action='stopTrials'").all(),
       ).toHaveLength(unsafe ? 1 : 0)
     } finally {
+      clock.mockRestore()
       db.close()
     }
   },

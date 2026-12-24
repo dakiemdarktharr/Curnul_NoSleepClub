@@ -315,3 +315,5 @@ Mở #workspace và chọn đăng nhập tổ chức. Nếu có nhiều nhóm, n
 ## Chuyển nhóm trong phiên OIDC
 
 Trong #workspace chọn Chuyển nhóm cạnh mã không gian. Lưu các thay đổi ở mọi thẻ trước khi xác nhận. Dùng mã nhóm đích đã được cấp. Nếu hủy, bản nháp vẫn còn. Nếu xác nhận, kiểm tra tên nhóm và vai trò ở đầu trang trước khi tiếp tục. Khi gặp lỗi, kiểm tra lại nhóm hiện tại và đăng nhập lại nếu cần.
+
+Nếu người dùng bị đăng xuất trong lúc chuyển nhóm, hãy kiểm tra trạng thái hiện tại trước khi thao tác tiếp. Máy chủ đã xử lý xung đột phiên bản ở từng kho. Không tự động gửi lại lệnh khi mất phản hồi. Xem tests/switchStorage.test.ts để tái hiện lỗi trước và sau khi ghi bằng Blob giả lập.
